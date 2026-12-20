@@ -56,7 +56,7 @@ class PageTitle extends StatelessWidget {
     return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: T.title.copyWith(color: c.fg)),
+          Text(title, style: T.title.copyWith(color: c.fg, height: 1.02)), // admin h1: 20px, line-height 1.02
           if (sub != null) Text(sub!, style: T.sm.copyWith(color: c.muted)),
         ]),
       ),

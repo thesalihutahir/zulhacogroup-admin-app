@@ -24,7 +24,7 @@ Widget pageFor(String href) {
   if (path == '/admin/requests/new') return const NewRequestScreen();
   if (path == '/admin/requests') return RequestsPage(status: q['status'], division: q['division'], source: q['source']);
   if (p.length == 3 && p[1] == 'requests') return RequestDetailScreen(id: p[2]);
-  if (path == '/admin/orders') return const OrdersScreen();
+  if (path == '/admin/orders') return OrdersPage(division: q['division']);
   if (p.length == 3 && p[1] == 'orders') return OrderDetailScreen(id: p[2]);
   if (path == '/admin/tasks') return const TasksScreen();
   if (path == '/admin/scan') return const ScanScreen();

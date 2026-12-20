@@ -848,3 +848,12 @@ class BottomTabs extends StatelessWidget {
     );
   }
 }
+
+/// --c-primary of each division's world (app/tokens.css), light and dark.
+Color worldPrimary(String? division, bool dark) => switch (division) {
+      'prints' => const Color(0xFF108287),
+      'multimedia' => dark ? const Color(0xFFE5C690) : const Color(0xFF183630),
+      'apparel' => dark ? const Color(0xFFB89A7D) : const Color(0xFF2F455C),
+      'aid' => dark ? const Color(0xFF96BF8A) : const Color(0xFF00412E),
+      _ => Z.primary,
+    };

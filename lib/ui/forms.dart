@@ -410,3 +410,77 @@ class ZBoard extends StatelessWidget {
     );
   }
 }
+
+/// Switch (forms.jsx): 48x28 track, primary when on, line when off; 24px card knob with shadow-sm.
+class ZSwitch extends StatelessWidget {
+  const ZSwitch({super.key, required this.value, required this.onChanged, this.label});
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final String? label;
+  @override
+  Widget build(BuildContext context) {
+    final c = C.of(context);
+    return Semantics(
+      toggled: value,
+      label: label,
+      child: InkWell(
+        onTap: () => onChanged(!value),
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: EdgeInsets.zero,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 48,
+              height: 28,
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(color: value ? c.primary : c.line, borderRadius: BorderRadius.circular(999)),
+              child: AnimatedAlign(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+                child: Container(width: 24, height: 24, decoration: BoxDecoration(color: c.card, shape: BoxShape.circle, boxShadow: c.shadowSm)),
+              ),
+            ),
+            if (label != null) ...[const SizedBox(width: 12), Text(label!, style: T.base.copyWith(color: c.fg))],
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Drawer (overlay.jsx) on a phone: full-width panel sliding in from the right, title row with close, scrolling body.
+Future<void> showZDrawer(BuildContext context, {required String title, required Widget Function(BuildContext) body}) =>
+    Navigator.of(context, rootNavigator: true).push(PageRouteBuilder(
+      opaque: false,
+      barrierColor: const Color(0xFF0C1D32).withValues(alpha: .6),
+      barrierDismissible: true,
+      transitionDuration: const Duration(milliseconds: 250),
+      pageBuilder: (ctx, _, _) {
+        final c = C.of(ctx);
+        return Align(
+          alignment: Alignment.centerRight,
+          child: Material(
+            color: c.card,
+            child: SafeArea(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(24, 12, 12, 12),
+                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
+                  child: Row(children: [
+                    Expanded(child: Text(title, style: T.xl.copyWith(fontWeight: FontWeight.w600, color: c.fg))),
+                    RoundButton('close', label: 'Close', onTap: () => Navigator.of(ctx).pop()),
+                  ]),
+                ),
+                Expanded(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(24, 16, 24, 16), child: body(ctx))),
+              ]),
+            ),
+          ),
+        );
+      },
+      transitionsBuilder: (_, a, _, child) => SlideTransition(
+        position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: const Cubic(.22, 1, .36, 1))),
+        child: child,
+      ),
+    ));
