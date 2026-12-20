@@ -14,7 +14,9 @@ import 'package:zulhaco_admin/screens/scan.dart';
 import 'package:zulhaco_admin/screens/order_detail.dart';
 import 'package:zulhaco_admin/screens/request_detail.dart';
 import 'package:zulhaco_admin/screens/shell.dart';
+import 'package:zulhaco_admin/screens/content.dart';
 import 'package:zulhaco_admin/screens/sign_in.dart';
+import 'package:zulhaco_admin/screens/work.dart';
 import 'package:zulhaco_admin/screens/tasks.dart';
 import 'package:zulhaco_admin/ui/kit.dart';
 
@@ -167,6 +169,12 @@ final _data = <String, Object>{
     ],
   },
   '/api/app/security': {'enabled': true, 'recoveryLeft': 7, 'enrolledOn': '01/12/2026', 'policy': true, 'forced': false},
+  '/api/app/approvals': {'items': [{'id': 'V6lSCVIZBAmJiKKUGpGO', 'ref': 'ZG-AP-2026-0001', 'requestId': 'YLKB219vf7Zc1t6bNvlq', 'canOpen': false, 'divisionLabel': 'Apparel', 'line': 'Version 1 by Test CEO · 20 Dec 2026, 15:15 · 0 of 1 approvals', 'total': '₦260,000', 'items': [{'description': 'Polo shirt with logo', 'qty': 40, 'amount': '₦260,000'}], 'notes': 'Test quote', 'override': null, 'ok': true, 'completes': true, 'reason': ''}]},
+  '/api/app/customers': {'items': [{'id': 'phone:2348000000115', 'name': 'Fatima Yusuf (test)', 'organisation': '', 'email': '–', 'phone': '+234 800 000 0115', 'city': 'Kano', 'lastRequest': '20 Dec 2026, 15:15'}, {'id': 'emeka@zulhaco.test', 'name': 'Emeka Obi (test)', 'organisation': '', 'email': 'emeka@zulhaco.test', 'phone': '+234 800 000 0114', 'city': 'Kano', 'lastRequest': '20 Dec 2026, 15:15'}]},
+  '/api/app/pricing': {'items': [{'id': 'lhElHg0yP7dnvg1dMe7n', 'name': 'Branded jotter (A5)', 'division': 'prints', 'category': 'Printed materials', 'unit': 'pcs', 'materialPerUnit': 1200, 'labourPerUnit': 150, 'setupCost': 5000, 'overheadPct': null, 'profitPct': null, 'marketPerUnit': 2500, 'minQty': 50, 'options': [{'label': 'Gold foil logo', 'costPerUnit': 200}], 'notes': '', 'active': true, 'updatedBy': 'Test Prints Head', 'row': {'subtitle': 'Printed materials · cost ₦1,350 per pcs · profit 30%', 'total': '₦200,500', 'forQty': 'for 100 pcs'}, 'sampleQty': 100}], 'divisions': [{'slug': 'prints', 'name': 'Prints'}], 'editDivisions': ['prints'], 'canRules': true, 'rulesForm': {'overheadPct': '10', 'profitPct': '30', 'floorPct': '25', 'marketFlagPct': '15', 'minMarginPct': '', 'roundTotalTo': '500', 'urgentPct': '20', 'designMin': '5000', 'quoteValidDays': '7', 'depositPct': '70', 'fullUpfrontUnder': '50000', 'tiers': [{'under': '1000', 'step': '10'}, {'under': '10000', 'step': '50'}, {'under': '', 'step': '100'}]}, 'ruleFields': [{'key': 'overheadPct', 'label': 'Overheads (%)', 'hint': 'Added on top of the job cost for rent, power and data.'}, {'key': 'profitPct', 'label': 'Profit (%)', 'hint': 'Added on top of cost plus overheads.'}, {'key': 'floorPct', 'label': 'Lowest price: job cost plus (%)', 'hint': 'Either director may lower a price down to this. Below it needs both directors and a reason.'}, {'key': 'marketFlagPct', 'label': 'Warn when above market by (%)', 'hint': 'The price is flagged, never cut automatically.'}, {'key': 'minMarginPct', 'label': 'Warn when profit is below (% of price)', 'hint': 'Leave empty for no warning.'}, {'key': 'roundTotalTo', 'label': 'Round the job total up to (₦)', 'hint': '0 rounds the unit price by the steps below instead.'}, {'key': 'urgentPct', 'label': 'Urgent jobs, under 48 hours (+%)', 'hint': ''}, {'key': 'designMin', 'label': 'Smallest design fee (₦)', 'hint': 'Design is always its own line.'}, {'key': 'quoteValidDays', 'label': 'Quotes are valid for (days)', 'hint': ''}, {'key': 'depositPct', 'label': 'Deposit before any supplier is paid (%)', 'hint': ''}, {'key': 'fullUpfrontUnder', 'label': 'Paid in full first when the job is under (₦)', 'hint': ''}], 'defaults': {'overheadPct': 10, 'profitPct': 30}},
+  '/api/app/price': {'price': {'qty': 100, 'perUnitCost': 1350, 'breakdown': {'materials': 120000, 'labour': 15000, 'options': 0, 'setup': 5000, 'overheads': 14000, 'urgent': 0}, 'direct': 140000, 'overheadPct': 10, 'profitPct': 30, 'cost': 154000, 'unitPrice': 2005, 'total': 200500, 'floor': 175000, 'floorUnit': 1750, 'designFee': 0, 'jobTotal': 200500, 'deposit': 140350, 'urgent': false, 'profit': 46500, 'marginPct': 23.19, 'market': 250000, 'vsMarketPct': -19.8, 'optionLabels': [], 'warnings': []}, 'view': {'rows': [{'label': 'Materials', 'value': '₦120,000'}, {'label': 'Labour', 'value': '₦15,000'}, {'label': 'Setup', 'value': '₦5,000'}, {'label': 'Overheads', 'value': '₦14,000'}], 'cost': '₦154,000', 'profitLabel': 'Profit (23.19% of the price)', 'profit': '₦46,500', 'each': '₦2,005 each × 100', 'total': '₦200,500', 'design': null, 'floor': 'Lowest price: ₦175,000 (₦1,750 each). Only a director may go lower than the list price, and only both directors, with a reason, below this.', 'deposit': 'Deposit before any supplier is paid: ₦140,350 of ₦200,500.', 'market': 'Market price for this quantity: ₦250,000 (-19.8%)', 'warnings': []}, 'lines': [{'description': 'Branded jotter (A5)', 'qty': 100, 'unitPrice': 2005, 'listUnitPrice': 2005, 'floorUnitPrice': 1750}]},
+  '/api/app/content/services': {'label': 'Services', 'hasDivision': true, 'rows': [{'id': 'EC3cHsUrS28MCxutO018', 'title': 'Flex banners', 'division': 'Zulhaco Prints', 'published': false}]},
+  '/api/app/content/services/EC3cHsUrS28MCxutO018': {'label': 'Services', 'fields': [{'key': 'title', 'label': 'Title', 'type': 'text', 'required': true}, {'key': 'division', 'label': 'Division', 'type': 'division', 'required': true}, {'key': 'slug', 'label': 'URL slug (auto if empty)', 'type': 'text'}, {'key': 'summary', 'label': 'Short summary', 'type': 'textarea'}, {'key': 'body', 'label': 'Full description', 'type': 'textarea', 'rows': 8}, {'key': 'images', 'label': 'Images', 'type': 'images'}, {'key': 'order', 'label': 'Display order (small first)', 'type': 'number'}, {'key': 'published', 'label': 'Published', 'type': 'checkbox'}], 'initial': {'id': 'EC3cHsUrS28MCxutO018', 'title': 'Flex banners', 'division': 'prints', 'slug': 'flex-banners', 'summary': 'Large banners for events', 'body': '', 'images': [], 'order': 1, 'published': false, 'createdBy': 'uayt9wif31z', 'date': ''}, 'canPublish': true, 'divisionOptions': [{'value': 'prints', 'label': 'Zulhaco Prints'}, {'value': 'multimedia', 'label': 'Zulhaco Multimedia'}, {'value': 'apparel', 'label': 'Zulhaco Apparel'}, {'value': 'aid', 'label': 'Zulhaco Aid'}, {'value': 'group', 'label': 'Group (general)'}]},
   '/api/app/verify': {
     'ok': true, 'paper': false, 'title': 'Collection code for ZG-PR-2026-0004', 'sub': "Check the client's name, then confirm the handover.",
     'rows': [['Client', 'Musa Danjuma'], ['Balance', '₦22,500']],
@@ -313,6 +321,39 @@ void main() {
     await _pump(t, const VerifyScreen(kind: 'o', keyRef: 'ZG-PR-2026-0004', sig: 'AB12CD34'));
     expect(find.text('There is still ₦22,500 to pay. Collect it before handing over.'), findsOneWidget);
     expect(find.text('Mark as collected'), findsOneWidget);
+  });
+
+  testWidgets('Approvals, customers, pricing and content', (t) async {
+    await _pump(t, const ApprovalsPage());
+    expect(find.textContaining('ZG-AP-2026-0001', findRichText: true), findsOneWidget);
+    expect(find.text('₦260,000'), findsWidgets);
+    expect(find.text('Approve and send'), findsOneWidget);
+    await _pump(t, const CustomersPage());
+    expect(find.text('Fatima Yusuf (test)'), findsOneWidget);
+    expect(find.text('Last request'), findsWidgets);
+    await _pump(t, const PricingPage());
+    expect(find.text('₦200,500'), findsOneWidget);
+    expect(find.text('for 100 pcs'), findsOneWidget);
+    expect(find.text('Rules'), findsOneWidget);
+    await t.tap(find.textContaining('Branded jotter', findRichText: true));
+    await t.pumpAndSettle();
+    expect(find.text('Edit product'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Price to customer'), 200, scrollable: find.byType(Scrollable).last);
+    expect(find.text('Profit (23.19% of the price)'), findsOneWidget);
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Rules'));
+    await t.pumpAndSettle();
+    expect(find.text('Pricing rules'), findsOneWidget);
+    expect(find.text('Overheads (%)'), findsOneWidget);
+    await _pump(t, const ContentListPage(type: 'services'));
+    expect(find.text('Flex banners'), findsOneWidget);
+    expect(find.text('Draft'), findsOneWidget);
+    await _pump(t, const ContentEditPage(type: 'services', id: 'EC3cHsUrS28MCxutO018'));
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Zulhaco Prints'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Drop images or tap to choose'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Delete'), findsOneWidget);
   });
 
   testWidgets('Sign in and code screens', (t) async {

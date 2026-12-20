@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/kit.dart';
+import 'content.dart';
 import 'home.dart';
 import 'new_request.dart';
 import 'order_detail.dart';
@@ -10,6 +11,7 @@ import 'request_detail.dart';
 import 'requests.dart';
 import 'scan.dart';
 import 'tasks.dart';
+import 'work.dart';
 
 /// The admin frame's own navigator: pages open inside it, so the top bar and bottom tabs stay, as on the website.
 final shellNav = GlobalKey<NavigatorState>();
@@ -28,6 +30,11 @@ Widget pageFor(String href) {
   if (p.length == 3 && p[1] == 'orders') return OrderDetailScreen(id: p[2]);
   if (path == '/admin/tasks') return const TasksScreen();
   if (path == '/admin/scan') return const ScanScreen();
+  if (path == '/admin/approvals') return const ApprovalsPage();
+  if (path == '/admin/customers') return const CustomersPage();
+  if (path == '/admin/pricing') return const PricingPage();
+  if (p.length == 3 && p[1] == 'content') return ContentListPage(type: p[2]);
+  if (p.length == 4 && p[1] == 'content') return ContentEditPage(type: p[2], id: p[3]);
   if (path == '/admin/me') return const MyProfilePage();
   if (path == '/admin/me/pay') return const MyPayPage();
   if (path == '/admin/security') return const SecurityPage();

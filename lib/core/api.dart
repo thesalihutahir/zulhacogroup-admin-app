@@ -166,9 +166,16 @@ class Api extends ChangeNotifier {
   /// Sends a picked file straight to Cloud Storage through a one-off upload URL from the website
   /// (POST /api/app/upload), in the same staff folder the website uses. Returns the stored path.
   Future<String> uploadFile({required String name, required int size, required Stream<List<int>> bytes, String? contentType,
-      void Function(int pct)? onProgress}) async {
-    final s = await post('/api/app/upload', {'name': name, 'size': size, 'contentType': contentType ?? 'application/octet-stream'},
-        idempotent: false);
+      void Function(int pct)? onProgress}) async =>
+      '${(await _upload({'name': name, 'size': size, 'contentType': contentType ?? 'application/octet-stream'}, size, bytes, onProgress))['path']}';
+
+  /// A public website picture for the content editor (purpose "content", under public/{type}). Returns its address.
+  Future<String> uploadContentImage(String type,
+          {required String name, required int size, required Stream<List<int>> bytes, required String contentType, void Function(int pct)? onProgress}) async =>
+      '${(await _upload({'purpose': 'content', 'type': type, 'name': name, 'size': size, 'contentType': contentType}, size, bytes, onProgress))['publicUrl']}';
+
+  Future<Map<String, dynamic>> _upload(Map<String, dynamic> body, int size, Stream<List<int>> bytes, void Function(int pct)? onProgress) async {
+    final s = await post('/api/app/upload', body, idempotent: false);
     final req = http.StreamedRequest('PUT', Uri.parse('${s['url']}'))
       ..headers['content-type'] = '${s['contentType']}'
       ..contentLength = size;
@@ -180,7 +187,7 @@ class Api extends ChangeNotifier {
     }, onDone: req.sink.close, onError: req.sink.addError, cancelOnError: true);
     final r = await _http.send(req).timeout(const Duration(minutes: 10));
     if (r.statusCode >= 300) throw ApiError('The upload did not finish (${r.statusCode}). Try again.');
-    return '${s['path']}';
+    return s;
   }
 
   /// Writes carry an Idempotency-Key, so a double tap or a retry on a bad network never records anything twice.
