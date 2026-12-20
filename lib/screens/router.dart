@@ -3,13 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import '../ui/kit.dart';
 import 'content.dart';
 import 'home.dart';
+import 'hub.dart';
 import 'new_request.dart';
 import 'order_detail.dart';
 import 'orders.dart';
 import 'me.dart';
+import 'reports.dart';
 import 'request_detail.dart';
 import 'requests.dart';
 import 'scan.dart';
+import 'targets.dart';
 import 'tasks.dart';
 import 'work.dart';
 
@@ -30,6 +33,10 @@ Widget pageFor(String href) {
   if (p.length == 3 && p[1] == 'orders') return OrderDetailScreen(id: p[2]);
   if (path == '/admin/tasks') return const TasksScreen();
   if (path == '/admin/scan') return const ScanScreen();
+  if (p.length == 3 && p[1] == 'hub') return HubPage(hub: p[2]);
+  if (path == '/admin/targets') return TargetsPage(month: q['month']);
+  if (path == '/admin/reports') return const ReportsPage();
+  if (p.length == 4 && p[1] == 'reports') return ReportPage(division: p[2], month: p[3]);
   if (path == '/admin/approvals') return const ApprovalsPage();
   if (path == '/admin/customers') return const CustomersPage();
   if (path == '/admin/pricing') return const PricingPage();

@@ -15,6 +15,9 @@ import 'package:zulhaco_admin/screens/order_detail.dart';
 import 'package:zulhaco_admin/screens/request_detail.dart';
 import 'package:zulhaco_admin/screens/shell.dart';
 import 'package:zulhaco_admin/screens/content.dart';
+import 'package:zulhaco_admin/screens/hub.dart';
+import 'package:zulhaco_admin/screens/reports.dart';
+import 'package:zulhaco_admin/screens/targets.dart';
 import 'package:zulhaco_admin/screens/sign_in.dart';
 import 'package:zulhaco_admin/screens/work.dart';
 import 'package:zulhaco_admin/screens/tasks.dart';
@@ -175,6 +178,9 @@ final _data = <String, Object>{
   '/api/app/price': {'price': {'qty': 100, 'perUnitCost': 1350, 'breakdown': {'materials': 120000, 'labour': 15000, 'options': 0, 'setup': 5000, 'overheads': 14000, 'urgent': 0}, 'direct': 140000, 'overheadPct': 10, 'profitPct': 30, 'cost': 154000, 'unitPrice': 2005, 'total': 200500, 'floor': 175000, 'floorUnit': 1750, 'designFee': 0, 'jobTotal': 200500, 'deposit': 140350, 'urgent': false, 'profit': 46500, 'marginPct': 23.19, 'market': 250000, 'vsMarketPct': -19.8, 'optionLabels': [], 'warnings': []}, 'view': {'rows': [{'label': 'Materials', 'value': '₦120,000'}, {'label': 'Labour', 'value': '₦15,000'}, {'label': 'Setup', 'value': '₦5,000'}, {'label': 'Overheads', 'value': '₦14,000'}], 'cost': '₦154,000', 'profitLabel': 'Profit (23.19% of the price)', 'profit': '₦46,500', 'each': '₦2,005 each × 100', 'total': '₦200,500', 'design': null, 'floor': 'Lowest price: ₦175,000 (₦1,750 each). Only a director may go lower than the list price, and only both directors, with a reason, below this.', 'deposit': 'Deposit before any supplier is paid: ₦140,350 of ₦200,500.', 'market': 'Market price for this quantity: ₦250,000 (-19.8%)', 'warnings': []}, 'lines': [{'description': 'Branded jotter (A5)', 'qty': 100, 'unitPrice': 2005, 'listUnitPrice': 2005, 'floorUnitPrice': 1750}]},
   '/api/app/content/services': {'label': 'Services', 'hasDivision': true, 'rows': [{'id': 'EC3cHsUrS28MCxutO018', 'title': 'Flex banners', 'division': 'Zulhaco Prints', 'published': false}]},
   '/api/app/content/services/EC3cHsUrS28MCxutO018': {'label': 'Services', 'fields': [{'key': 'title', 'label': 'Title', 'type': 'text', 'required': true}, {'key': 'division', 'label': 'Division', 'type': 'division', 'required': true}, {'key': 'slug', 'label': 'URL slug (auto if empty)', 'type': 'text'}, {'key': 'summary', 'label': 'Short summary', 'type': 'textarea'}, {'key': 'body', 'label': 'Full description', 'type': 'textarea', 'rows': 8}, {'key': 'images', 'label': 'Images', 'type': 'images'}, {'key': 'order', 'label': 'Display order (small first)', 'type': 'number'}, {'key': 'published', 'label': 'Published', 'type': 'checkbox'}], 'initial': {'id': 'EC3cHsUrS28MCxutO018', 'title': 'Flex banners', 'division': 'prints', 'slug': 'flex-banners', 'summary': 'Large banners for events', 'body': '', 'images': [], 'order': 1, 'published': false, 'createdBy': 'uayt9wif31z', 'date': ''}, 'canPublish': true, 'divisionOptions': [{'value': 'prints', 'label': 'Zulhaco Prints'}, {'value': 'multimedia', 'label': 'Zulhaco Multimedia'}, {'value': 'apparel', 'label': 'Zulhaco Apparel'}, {'value': 'aid', 'label': 'Zulhaco Aid'}, {'value': 'group', 'label': 'Group (general)'}]},
+  '/api/app/targets': {'month': '2026-12', 'months': [{'value': '2026-12', 'label': 'December 2026'}, {'value': '2026-11', 'label': 'November 2026'}, {'value': '2026-10', 'label': 'October 2026'}, {'value': '2026-09', 'label': 'September 2026'}, {'value': '2026-08', 'label': 'August 2026'}, {'value': '2026-07', 'label': 'July 2026'}], 'cards': [{'slug': 'prints', 'name': 'Zulhaco Prints', 'actuals': {'requests': 5, 'orders': 3, 'revenue': 22500, 'responseMinutes': 0, 'quoteAcceptRate': 100}, 'targets': {}, 'rows': [{'key': 'requests', 'label': 'New requests', 'value': '5 · no target', 'target': null, 'progress': null, 'done': false}, {'key': 'orders', 'label': 'Orders created', 'value': '3 · no target', 'target': null, 'progress': null, 'done': false}, {'key': 'revenue', 'label': 'Revenue collected', 'value': '₦22,500 · no target', 'target': null, 'progress': null, 'done': false}, {'key': 'responseMinutes', 'label': 'Average first response (minutes)', 'value': '0 · no target', 'target': null, 'progress': null, 'done': false}, {'key': 'quoteAcceptRate', 'label': 'Quotes accepted (%)', 'value': '100 · no target', 'target': null, 'progress': null, 'done': false}]}], 'canManage': true, 'metrics': [{'key': 'requests', 'label': 'New requests'}, {'key': 'orders', 'label': 'Orders created'}, {'key': 'revenue', 'label': 'Revenue collected'}, {'key': 'responseMinutes', 'label': 'Average first response (minutes)'}, {'key': 'quoteAcceptRate', 'label': 'Quotes accepted (%)'}]},
+  '/api/app/reports': {'sections': [{'slug': 'prints', 'name': 'Zulhaco Prints', 'months': [{'month': '2026-12', 'label': 'December 2026', 'status': 'Not started', 'tone': 'neutral'}, {'month': '2026-11', 'label': 'November 2026', 'status': 'Not started', 'tone': 'neutral'}, {'month': '2026-10', 'label': 'October 2026', 'status': 'Not started', 'tone': 'neutral'}, {'month': '2026-09', 'label': 'September 2026', 'status': 'Not started', 'tone': 'neutral'}, {'month': '2026-08', 'label': 'August 2026', 'status': 'Not started', 'tone': 'neutral'}, {'month': '2026-07', 'label': 'July 2026', 'status': 'Not started', 'tone': 'neutral'}]}]},
+  '/api/app/reports/prints/2026-12': {'division': 'prints', 'month': '2026-12', 'title': 'Zulhaco Prints: December 2026', 'status': null, 'statusLabel': 'Not started', 'statusTone': 'neutral', 'note': 'Numbers are live until the report is submitted.', 'sheet': {'world': 'prints', 'type': 'report', 'name': 'Zulhaco Prints', 'stamp': null, 'title': 'Monthly report', 'titleSize': 'long', 'number': null, 'subtitle': 'December 2026 · Draft, numbers live', 'panel': [['Division', 'Zulhaco Prints'], ['Month', 'December 2026'], ['Status', 'Draft'], ['Numbers', 'Live']], 'to': {'label': 'For', 'lines': ['CEO', 'Directors']}, 'boxes': [['New requests', '5'], ['Orders created', '3']], 'side': null, 'qr': {'url': 'http://localhost:3000/admin/reports/prints/2026-12', 'caption': 'Scan to open this report (staff sign-in)'}, 'thanks': 'Division monthly report', 'terms': 'For internal use. Numbers stay live until the division submits the report.', 'contact': {'email': 'zulhacogroup@gmail.com', 'phones': ['09061753717', '07036030662'], 'address': 'A05 Clara Street, Rafin Guza, Kaduna'}, 'company': 'Zulhaco Horizon Ltd · RC 7960361', 'footLine': 'Zulhaco Prints is a division of Zulhaco Horizon Ltd · RC 7960361', 'fileName': 'Zulhaco-Prints_Monthly-report_December-2026.pdf'}, 'table': {'columns': ['Measure', 'Result', 'Target', 'Progress'], 'rows': [['New requests', '5', 'No target', '–'], ['Orders created', '3', 'No target', '–'], ['Revenue collected', '₦22,500', 'No target', '–'], ['Average first response (minutes)', '0', 'No target', '–'], ['Quotes accepted (%)', '100', 'No target', '–']]}, 'comment': '', 'reviewComment': '', 'canSubmit': true, 'canReview': false},
   '/api/app/verify': {
     'ok': true, 'paper': false, 'title': 'Collection code for ZG-PR-2026-0004', 'sub': "Check the client's name, then confirm the handover.",
     'rows': [['Client', 'Musa Danjuma'], ['Balance', '₦22,500']],
@@ -354,6 +360,28 @@ void main() {
     expect(find.text('Zulhaco Prints'), findsOneWidget);
     await t.scrollUntilVisible(find.text('Drop images or tap to choose'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('Delete'), findsOneWidget);
+  });
+
+  testWidgets('Hub, targets and monthly reports', (t) async {
+    await _pump(t, const HubPage(hub: 'work'));
+    expect(find.text('Requests'), findsWidgets);
+    await _pump(t, const TargetsPage());
+    expect(find.text('Zulhaco Prints'), findsOneWidget);
+    expect(find.text('5 · no target'), findsOneWidget);
+    await t.tap(find.text('Set targets'));
+    await t.pumpAndSettle();
+    expect(find.text('Zulhaco Prints: targets'), findsOneWidget);
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    await _pump(t, const ReportsPage());
+    expect(find.text('December 2026'), findsOneWidget);
+    await _pump(t, const ReportPage(division: 'prints', month: '2026-12'));
+    expect(find.text('MONTHLY REPORT'), findsOneWidget);
+    expect(find.text('Revenue collected'), findsWidgets);
+    await t.scrollUntilVisible(find.text('Submit for review'), 300,
+        scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first);
+    expect(find.text('Submit for review'), findsOneWidget);
+    expect(find.text('Save draft'), findsOneWidget);
   });
 
   testWidgets('Sign in and code screens', (t) async {

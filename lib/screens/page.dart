@@ -15,7 +15,11 @@ Map? currentItem(List<Map> menu, String path) {
   return best;
 }
 
-String hubOf(List<Map> menu, String path) => path == '/admin' ? 'today' : '${currentItem(menu, path)?['hub'] ?? ''}';
+String hubOf(List<Map> menu, String path) => path == '/admin'
+    ? 'today'
+    : path.startsWith('/admin/hub/')
+        ? path.split('/')[3]
+        : '${currentItem(menu, path)?['hub'] ?? ''}';
 
 /// HubChips: the pages of this hub as chips under the top bar (only when the hub has two or more).
 class HubChips extends StatelessWidget {

@@ -11,24 +11,32 @@ import '../core/theme.dart';
 
 /// Colour roles of the Group world (app/tokens.css), light or dark.
 class C {
-  C._(this.dark);
+  C._(this.dark, [this.world]);
   final bool dark;
-  static C of(BuildContext context) => C._(Theme.of(context).brightness == Brightness.dark);
+  final String? world; // a division's world (`data-world`), whose own colours win
+  static C of(BuildContext context) =>
+      C._(Theme.of(context).brightness == Brightness.dark, context.dependOnInheritedWidgetOfExactType<World>()?.division);
 
-  Color get canvas => dark ? Z.dPage : Z.panel; // --c-canvas
-  Color get page => dark ? Z.dPage : Z.page;
-  Color get card => dark ? Z.dCard : Z.card;
-  Color get panel => dark ? Z.dPanel : Z.panel;
-  Color get tint => dark ? Z.dPanel : Z.tint;
-  Color get fg => dark ? Z.dFg : Z.fg;
-  Color get muted => dark ? Z.dMuted : Z.muted;
-  Color get line => dark ? Z.dLine : Z.line;
-  Color get link => dark ? const Color(0xFF3C99C0) : const Color(0xFF0173A4);
-  Color get primary => Z.primary;
+  Map<String, int>? get _w => _worlds['$world-${dark ? 'dark' : 'light'}'];
+  Color _t(String k, Color base) => _w?[k] == null ? base : Color(_w![k]!);
+
+  Color get canvas => _t('page', dark ? Z.dPage : Z.panel); // --c-canvas
+  Color get page => _t('page', dark ? Z.dPage : Z.page);
+  Color get card => _t('card', dark ? Z.dCard : Z.card);
+  Color get panel => _t('panel', dark ? Z.dPanel : Z.panel);
+  Color get tint => _t('tint', dark ? Z.dPanel : Z.tint);
+  Color get fg => _t('fg', dark ? Z.dFg : Z.fg);
+  /// Body text inside a world: text with no colour class keeps the page's own ink, not the world's --c-fg.
+  Color get ink => dark ? Z.dFg : Z.fg;
+  Color get muted => _t('muted', dark ? Z.dMuted : Z.muted);
+  Color get line => _t('line', dark ? Z.dLine : Z.line);
+  Color get link => _t('link', dark ? const Color(0xFF3C99C0) : const Color(0xFF0173A4));
+  Color get primary => _t('primary', Z.primary);
   Color get onPrimary => Colors.white;
-  Color get band => dark ? Z.dCard : Z.fg;
-  Color get onBand => dark ? Z.dFg : Z.page;
+  Color get band => _t('band', dark ? Z.dCard : Z.fg);
+  Color get onBand => _t('onBand', dark ? Z.dFg : Z.page);
   Color get dangerSolid => dark ? const Color(0xFFD13840) : Z.errorSolid;
+  Color get successSolid => dark ? const Color(0xFF2FB872) : const Color(0xFF1A7F4F);
 
   /// --shadow-sm / --shadow-md
   List<BoxShadow> get shadowSm => [
@@ -870,3 +878,31 @@ Color worldPrimary(String? division, bool dark) => switch (division) {
       'aid' => dark ? const Color(0xFF96BF8A) : const Color(0xFF00412E),
       _ => Z.primary,
     };
+
+/// --c-link of each division's world (app/tokens.css), light and dark.
+Color worldLink(String? division, bool dark) => switch (division) {
+      'prints' => dark ? const Color(0xFF65B6B9) : const Color(0xFF0E7A80),
+      'multimedia' => dark ? const Color(0xFFA8B5A0) : const Color(0xFF486055),
+      'apparel' => dark ? const Color(0xFFBA9D80) : const Color(0xFF2F455C),
+      'aid' => dark ? const Color(0xFF96BF8A) : const Color(0xFF457B59),
+      _ => dark ? const Color(0xFF3C99C0) : const Color(0xFF0173A4),
+    };
+
+/// `data-world`: a division's own colours (app/tokens.css) for everything inside.
+class World extends InheritedWidget {
+  const World({super.key, required this.division, required super.child});
+  final String? division;
+  @override
+  bool updateShouldNotify(World old) => old.division != division;
+}
+
+const _worlds = <String, Map<String, int>>{
+  'prints-light': {'page': 0xFFFFFFFF, 'card': 0xFFFFFFFF, 'panel': 0xFFEAF5FA, 'tint': 0xFFF1F8FC, 'fg': 0xFF064F55, 'muted': 0xFF336F74, 'line': 0xFFD7E3E4, 'link': 0xFF0E7A80, 'primary': 0xFF108287, 'band': 0xFF064F55, 'onBand': 0xFFFFFFFF},
+  'prints-dark': {'page': 0xFF032B2F, 'card': 0xFF12383B, 'panel': 0xFF1F4246, 'tint': 0xFF1F4246, 'fg': 0xFFFFFFFF, 'muted': 0xFFB3BFC1, 'line': 0xFF305154, 'link': 0xFF65B6B9, 'primary': 0xFF108287, 'band': 0xFF12383B, 'onBand': 0xFFFFFFFF},
+  'multimedia-light': {'page': 0xFFE3DAC9, 'card': 0xFFF2EEE7, 'panel': 0xFFE4D1AF, 'tint': 0xFFE4D4B8, 'fg': 0xFF183630, 'muted': 0xFF3D544C, 'line': 0xFFC3C0B1, 'link': 0xFF486055, 'primary': 0xFF183630, 'band': 0xFF183630, 'onBand': 0xFFE3DAC9},
+  'multimedia-dark': {'page': 0xFF0C1B18, 'card': 0xFF192623, 'panel': 0xFF24302B, 'tint': 0xFF24302B, 'fg': 0xFFE3DAC9, 'muted': 0xFFA2A194, 'line': 0xFF333D38, 'link': 0xFFA8B5A0, 'primary': 0xFFE5C690, 'band': 0xFF192623, 'onBand': 0xFFE3DAC9},
+  'apparel-light': {'page': 0xFFF8F8F8, 'card': 0xFFFFFFFF, 'panel': 0xFFECE8E4, 'tint': 0xFFF0EEEB, 'fg': 0xFF2F455C, 'muted': 0xFF536578, 'line': 0xFFD8DBDF, 'link': 0xFF2F455C, 'primary': 0xFF2F455C, 'band': 0xFF2F455C, 'onBand': 0xFFF8F8F8},
+  'apparel-dark': {'page': 0xFF18222E, 'card': 0xFF252F3A, 'panel': 0xFF313A44, 'tint': 0xFF313A44, 'fg': 0xFFF8F8F8, 'muted': 0xFFB5B8BB, 'line': 0xFF404952, 'link': 0xFFBA9D80, 'primary': 0xFFB89A7D, 'band': 0xFF252F3A, 'onBand': 0xFFF8F8F8},
+  'aid-light': {'page': 0xFFFFFFFF, 'card': 0xFFFFFFFF, 'panel': 0xFFF5F6F3, 'tint': 0xFFF8F9F7, 'fg': 0xFF00412E, 'muted': 0xFF2E6354, 'line': 0xFFD6E1DE, 'link': 0xFF457B59, 'primary': 0xFF00412E, 'band': 0xFF00412E, 'onBand': 0xFFFFFFFF},
+  'aid-dark': {'page': 0xFF002017, 'card': 0xFF0F2D25, 'panel': 0xFF1C3931, 'tint': 0xFF1C3931, 'fg': 0xFFFFFFFF, 'muted': 0xFFB2BCB9, 'line': 0xFF2E4841, 'link': 0xFF96BF8A, 'primary': 0xFF96BF8A, 'band': 0xFF0F2D25, 'onBand': 0xFFFFFFFF},
+};
