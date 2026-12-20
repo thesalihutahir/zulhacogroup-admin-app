@@ -112,6 +112,11 @@ final _data = <String, Object>{
     'id': 'o1', 'ref': 'ZP-0002', 'name': 'Kano Traders Ltd', 'phone': '08030000000', 'divisionLabel': 'Zulhaco Prints',
     'status': 'in_production', 'total': 450000, 'paid': 315000, 'dueDate': '2026-12-01', 'createdMs': 1,
     'history': [{'at': 1, 'by': 'Ada', 'to': 'confirmed'}], 'canEdit': true,
+    'progress': [{'id': 'confirmed', 'label': 'Confirmed'}, {'id': 'in_production', 'label': 'In production'}, {'id': 'ready', 'label': 'Ready'}],
+    'payments': [{'at': 1, 'amount': 315000, 'method': 'transfer', 'reference': 'TRF1', 'recordedBy': 'Ada'}],
+    'invoicesShown': true,
+    'invoices': [{'id': 'i1', 'number': 'INV-1', 'kind': 'deposit', 'total': 315000, 'paid': 315000, 'credited': 0, 'status': 'paid', 'statusLabel': 'Paid', 'tone': 'success', 'open': 0}],
+    'defaults': {'depositPercent': 70, 'vatRate': 7.5},
     'statusOptions': [{'value': 'in_production', 'label': 'In production'}, {'value': 'ready', 'label': 'Ready'}],
   },
 };
@@ -206,7 +211,9 @@ void main() {
     await t.scrollUntilVisible(find.text('Handle this request'), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text('Send to customer'), findsOneWidget);
     await _pump(t, const OrderDetailScreen(id: 'o1'));
-    expect(find.text('₦135,000'), findsOneWidget);
+    expect(find.textContaining('Balance ₦135,000', findRichText: true), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Delivery and timing'), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Record a payment'), findsNothing); // only with payments:record
   });
 
   testWidgets('large text and dark mode still fit', (t) async {

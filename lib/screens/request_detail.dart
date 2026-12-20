@@ -37,7 +37,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
         final messages = List<Map>.from(d['messages'] ?? const []);
         final history = List<Map>.from(d['history'] ?? const []);
         final details = List<Map>.from(d['details'] ?? d['answers'] ?? const []);
-        final muted = T.base.copyWith(color: c.muted);
+        final muted = T.base.copyWith(color: c.muted, height: 1.5); // plain <p>: body line-height 1.5
         return [
           // Header: back link, reference, division · service · date; status (and Open order) on the right
           Wrap(spacing: 12, runSpacing: 12, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [

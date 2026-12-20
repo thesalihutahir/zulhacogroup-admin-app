@@ -442,7 +442,7 @@ class ZSwitch extends StatelessWidget {
                 child: Container(width: 24, height: 24, decoration: BoxDecoration(color: c.card, shape: BoxShape.circle, boxShadow: c.shadowSm)),
               ),
             ),
-            if (label != null) ...[const SizedBox(width: 12), Text(label!, style: T.base.copyWith(color: c.fg))],
+            if (label != null) ...[const SizedBox(width: 12), Flexible(child: Text(label!, style: T.base.copyWith(color: c.fg)))],
           ]),
         ),
       ),
@@ -451,8 +451,9 @@ class ZSwitch extends StatelessWidget {
 }
 
 /// Drawer (overlay.jsx) on a phone: full-width panel sliding in from the right, title row with close, scrolling body.
-Future<void> showZDrawer(BuildContext context, {required String title, required Widget Function(BuildContext) body}) =>
-    Navigator.of(context, rootNavigator: true).push(PageRouteBuilder(
+Future<R?> showZDrawer<R>(BuildContext context,
+        {required String title, required Widget Function(BuildContext) body, List<Widget> Function(BuildContext)? footer}) =>
+    Navigator.of(context, rootNavigator: true).push<R>(PageRouteBuilder(
       opaque: false,
       barrierColor: const Color(0xFF0C1D32).withValues(alpha: .6),
       barrierDismissible: true,
@@ -474,6 +475,12 @@ Future<void> showZDrawer(BuildContext context, {required String title, required 
                   ]),
                 ),
                 Expanded(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(24, 16, 24, 16), child: body(ctx))),
+                if (footer != null)
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+                    decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
+                    child: Wrap(alignment: WrapAlignment.end, spacing: 12, runSpacing: 12, children: footer(ctx)),
+                  ),
               ]),
             ),
           ),
@@ -599,5 +606,165 @@ class SectionCard extends StatelessWidget {
         ...children,
       ]),
     );
+  }
+}
+
+
+/// useDialogs().confirm: a small sheet with the message, Cancel and the confirm button (red when dangerous).
+Future<bool> confirmSheet(BuildContext context,
+    {required String title, String? message, String confirmLabel = 'Confirm', bool danger = false}) async {
+  final r = await showZSheet<bool>(context,
+      title: title,
+      body: (ctx) => message == null ? const SizedBox.shrink() : Text(message, style: T.base.copyWith(color: C.of(ctx).muted)),
+      footer: (ctx) => [
+            ZButton('Cancel', size: 'sm', variant: BtnVariant.outline, onPressed: () => Navigator.of(ctx).pop(false)),
+            ZButton(confirmLabel, size: 'sm', variant: danger ? BtnVariant.danger : BtnVariant.primary, onPressed: () => Navigator.of(ctx).pop(true)),
+          ]);
+  return r == true;
+}
+
+const _monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const _monthsLong = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/// lib/format.js fmtISO: "2026-12-24" → "24 Dec 2026".
+String fmtISO(String? v) {
+  final p = (v ?? '').split('-').map(int.tryParse).toList();
+  if (p.length != 3 || p.contains(null) || p[1]! < 1 || p[1]! > 12) return '';
+  return '${p[2]} ${_monthsShort[p[1]! - 1]} ${p[0]}';
+}
+
+String _iso(int y, int m, int d) => '$y-${'$m'.padLeft(2, '0')}-${'$d'.padLeft(2, '0')}';
+
+/// DatePicker (forms.jsx): looks like the input with a calendar icon; opens the month calendar in a sheet.
+/// Value is "YYYY-MM-DD" or "".
+class ZDatePicker extends StatelessWidget {
+  const ZDatePicker({super.key, required this.value, required this.onChanged, this.placeholder = 'Choose a date', this.title, this.min, this.max});
+  final String value;
+  final ValueChanged<String> onChanged;
+  final String placeholder;
+  final String? title, min, max;
+  @override
+  Widget build(BuildContext context) {
+    final c = C.of(context);
+    return Material(
+      color: c.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: c.line)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () async {
+          final v = await showZSheet<String>(context,
+              title: title ?? placeholder, body: (ctx) => _Calendar(value: value, min: min, max: max));
+          if (v != null) onChanged(v);
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(children: [
+              Expanded(
+                child: Text(value.isEmpty ? placeholder : fmtISO(value),
+                    style: T.base.copyWith(fontSize: 16, color: value.isEmpty ? c.muted.withValues(alpha: .7) : c.fg)),
+              ),
+              ZIcon('calendar', size: 18, color: c.muted),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Calendar extends StatefulWidget {
+  const _Calendar({required this.value, this.min, this.max});
+  final String value;
+  final String? min, max;
+  @override
+  State<_Calendar> createState() => _CalendarState();
+}
+
+class _CalendarState extends State<_Calendar> {
+  late int _y, _m;
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.value.split('-').map(int.tryParse).toList();
+    final now = DateTime.now();
+    _y = p.length == 3 && p[0] != null ? p[0]! : now.year;
+    _m = p.length == 3 && p[1] != null ? p[1]! : now.month;
+  }
+
+  bool _off(String s) => (widget.min != null && s.compareTo(widget.min!) < 0) || (widget.max != null && s.compareTo(widget.max!) > 0);
+  void _go(int n) => setState(() {
+        final d = DateTime(_y, _m + n);
+        _y = d.year;
+        _m = d.month;
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = C.of(context);
+    final now = DateTime.now();
+    final today = _iso(now.year, now.month, now.day);
+    final lead = (DateTime(_y, _m, 1).weekday + 6) % 7, days = DateTime(_y, _m + 1, 0).day;
+    Widget small(String icon, String label, VoidCallback on) =>
+        Semantics(label: label, button: true, child: InkResponse(onTap: on, radius: 14, child: SizedBox(width: 28, height: 28, child: Center(child: ZIcon(icon, size: 14, color: c.muted)))));
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
+        RoundButton('left', label: 'Previous month', onTap: () => _go(-1), size: 36),
+        Expanded(
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text(_monthsLong[_m - 1], style: T.base.copyWith(color: c.fg)),
+            const SizedBox(width: 4),
+            small('minus', 'Previous year', () => setState(() => _y--)),
+            Text('$_y', style: T.base.copyWith(color: c.fg)),
+            small('plus', 'Next year', () => setState(() => _y++)),
+          ]),
+        ),
+        RoundButton('right', label: 'Next month', onTap: () => _go(1), size: 36),
+      ]),
+      const SizedBox(height: 8),
+      Row(children: [
+        for (final d in const ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'])
+          Expanded(child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(d, textAlign: TextAlign.center, style: T.xs.copyWith(color: c.muted)))),
+      ]),
+      LayoutBuilder(builder: (context, box) {
+        final w = box.maxWidth / 7;
+        return Wrap(runSpacing: 4, children: [
+          for (var i = 0; i < lead; i++) SizedBox(width: w, height: 40),
+          for (var d = 1; d <= days; d++)
+            Builder(builder: (context) {
+              final s = _iso(_y, _m, d), sel = s == widget.value, dis = _off(s);
+              return SizedBox(
+                width: w,
+                child: Center(
+                  child: Opacity(
+                    opacity: dis ? .3 : 1,
+                    child: Material(
+                      color: sel ? c.primary : Colors.transparent,
+                      shape: CircleBorder(side: !sel && s == today ? BorderSide(color: c.link) : BorderSide.none),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: dis ? null : () => Navigator.of(context).pop(s),
+                        child: SizedBox(width: 40, height: 40, child: Center(child: Text('$d', style: T.sm.copyWith(color: sel ? c.onPrimary : c.fg)))),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+        ]);
+      }),
+      const SizedBox(height: 8),
+      Divider(height: 1, color: c.line),
+      const SizedBox(height: 8),
+      Row(children: [
+        TextButton(
+            onPressed: _off(today) ? null : () => Navigator.of(context).pop(today),
+            style: TextButton.styleFrom(foregroundColor: c.link, textStyle: T.sm),
+            child: const Text('Today')),
+        const Spacer(),
+        TextButton(onPressed: () => Navigator.of(context).pop(''), style: TextButton.styleFrom(foregroundColor: c.muted, textStyle: T.sm), child: const Text('Clear')),
+      ]),
+    ]);
   }
 }
