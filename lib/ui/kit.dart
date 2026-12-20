@@ -60,6 +60,9 @@ class T {
   static const title = TextStyle(fontFamily: 'Inter', fontSize: 20, height: 1.25, fontWeight: FontWeight.w600, letterSpacing: -0.4);
   static const section = TextStyle(fontFamily: 'Inter', fontSize: 16, height: 22 / 16, fontWeight: FontWeight.w600, letterSpacing: -0.16);
   static const tabular = [FontFeature.tabularFigures()];
+
+  /// A global h2/h3 with `!text-lg`: semibold, -0.03em, line-height 1.1.
+  static const h = TextStyle(fontFamily: 'Inter', fontSize: 16, height: 1.1, fontWeight: FontWeight.w600, letterSpacing: -0.48);
 }
 
 /// Solid icon from the website's set (Phosphor fill).

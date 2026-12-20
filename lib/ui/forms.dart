@@ -298,7 +298,7 @@ class DataCards<R> extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(columns[i].label, style: T.sm.copyWith(color: c.muted)),
+                    if (columns[i].label.isEmpty) const SizedBox() else Text(columns[i].label, style: T.sm.copyWith(color: c.muted)),
                     const SizedBox(width: 16),
                     Expanded(
                       child: Align(
@@ -337,13 +337,14 @@ class TwoLine extends StatelessWidget {
 
 /// Underlined link text (`className="underline"`).
 class LinkText extends StatelessWidget {
-  const LinkText(this.text, {super.key, this.onTap});
+  const LinkText(this.text, {super.key, this.onTap, this.align});
   final String text;
   final VoidCallback? onTap;
+  final TextAlign? align; // a link button keeps `text-left` inside a right-aligned cell
   @override
   Widget build(BuildContext context) => GestureDetector(
         onTap: onTap,
-        child: Text(text, style: const TextStyle(decoration: TextDecoration.underline)),
+        child: Text(text, textAlign: align, style: const TextStyle(decoration: TextDecoration.underline)),
       );
 }
 
@@ -788,4 +789,74 @@ class _CalendarState extends State<_Calendar> {
       ]),
     ]);
   }
+}
+
+/// Frees a drawer's controllers once its closing slide has finished, not while it still shows them.
+void disposeLater(List<ChangeNotifier> l) => Future.delayed(const Duration(milliseconds: 400), () {
+      for (final x in l) {
+        x.dispose();
+      }
+    });
+
+/// useDialogs().prompt on a phone: a sheet with one text box. Returns the text, or null when cancelled.
+Future<String?> promptSheet(BuildContext context,
+    {required String title, required String label, String confirmLabel = 'OK', bool multiline = false, bool danger = false}) async {
+  final text = TextEditingController();
+  final r = await showZSheet<String>(context,
+      title: title,
+      body: (ctx) => Field(label: label, child: ZInput(controller: text, lines: multiline ? 3 : 1, autofocus: true)),
+      footer: (ctx) => [
+            ZButton('Cancel', size: 'sm', variant: BtnVariant.outline, onPressed: () => Navigator.of(ctx).pop()),
+            ZButton(confirmLabel,
+                size: 'sm',
+                variant: danger ? BtnVariant.danger : BtnVariant.primary,
+                onPressed: () => Navigator.of(ctx).pop(text.text.trim())),
+          ]);
+  disposeLater([text]);
+  return r;
+}
+
+/// A drawer (or sheet) whose main button posts something: Cancel, then [submit] with a spinner while [run] works.
+/// [run] returns true when done; the drawer then closes and this returns true.
+Future<bool> actionDrawer(BuildContext context,
+    {required String title,
+    required Widget Function(BuildContext ctx, StateSetter set) body,
+    required String submit,
+    required Future<bool> Function(BuildContext ctx) run,
+    bool Function()? ready,
+    Widget Function(BuildContext ctx)? lead,
+    bool sheet = false,
+    BtnVariant variant = BtnVariant.primary}) async {
+  final busy = ValueNotifier(false);
+  final tick = ValueNotifier(0);
+  Widget content(BuildContext ctx) => StatefulBuilder(builder: (ctx, set) {
+        return body(ctx, (fn) {
+          set(fn);
+          tick.value++;
+        });
+      });
+  List<Widget> footer(BuildContext ctx) => [
+        if (lead != null) ListenableBuilder(listenable: tick, builder: (ctx, _) => lead(ctx)),
+        ZButton('Cancel', size: 'sm', variant: BtnVariant.outline, onPressed: () => Navigator.of(ctx).pop(false)),
+        ListenableBuilder(
+          listenable: Listenable.merge([busy, tick]),
+          builder: (_, _) => ZButton(submit,
+              size: 'sm',
+              variant: variant,
+              loading: busy.value,
+              onPressed: ready != null && !ready()
+                  ? null
+                  : () async {
+                      busy.value = true;
+                      final ok = await run(ctx);
+                      busy.value = false;
+                      if (ok && ctx.mounted) Navigator.of(ctx).pop(true);
+                    }),
+        ),
+      ];
+  final r = sheet
+      ? await showZSheet<bool>(context, title: title, body: content, footer: footer)
+      : await showZDrawer<bool>(context, title: title, body: content, footer: footer);
+  disposeLater([busy, tick]);
+  return r == true;
 }

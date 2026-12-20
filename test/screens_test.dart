@@ -8,12 +8,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zulhaco_admin/core/api.dart';
 import 'package:zulhaco_admin/core/theme.dart';
 import 'package:zulhaco_admin/main.dart';
+import 'package:zulhaco_admin/screens/finance.dart';
+import 'package:zulhaco_admin/screens/finance_desks.dart';
+import 'package:zulhaco_admin/screens/invoices.dart';
 import 'package:zulhaco_admin/screens/marketing.dart';
 import 'package:zulhaco_admin/screens/me.dart';
 import 'package:zulhaco_admin/screens/new_request.dart';
 import 'package:zulhaco_admin/screens/scan.dart';
 import 'package:zulhaco_admin/screens/order_detail.dart';
 import 'package:zulhaco_admin/screens/request_detail.dart';
+import 'package:zulhaco_admin/screens/router.dart';
 import 'package:zulhaco_admin/screens/shell.dart';
 import 'package:zulhaco_admin/screens/content.dart';
 import 'package:zulhaco_admin/screens/hub.dart';
@@ -23,6 +27,8 @@ import 'package:zulhaco_admin/screens/sign_in.dart';
 import 'package:zulhaco_admin/screens/work.dart';
 import 'package:zulhaco_admin/screens/tasks.dart';
 import 'package:zulhaco_admin/ui/kit.dart';
+
+import 'finance_fixtures.dart';
 
 /// Fake website answers shaped like the real /api/app/* routes, to catch layout errors on a phone-sized screen.
 final _data = <String, Object>{
@@ -195,9 +201,14 @@ final _data = <String, Object>{
   },
 };
 
+final _posts = <(String, dynamic)>[];
+
 Api _api() {
-  final api = Api(client: MockClient((r) async => http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? {})), 200,
-      headers: {'content-type': 'application/json; charset=utf-8'})));
+  final api = Api(client: MockClient((r) async {
+    if (r.method == 'POST') _posts.add((r.url.path, jsonDecode(r.body)));
+    return http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? financeData[r.url.path] ?? {})), 200,
+        headers: {'content-type': 'application/json; charset=utf-8'});
+  }));
   api.state = AuthState.signedIn;
   api.me = {
     'name': 'Ada Lovelace',
@@ -249,6 +260,9 @@ void main() {
     await _pump(t, const Shell());
     await t.scrollUntilVisible(find.text('Money'), 200, scrollable: find.byType(Scrollable).first);
     await t.tap(find.text('Money'));
+    await t.pumpAndSettle();
+    expect(find.text('Overview'), findsWidgets); // Finance is native now
+    openHref(t.element(find.text('Overview').first), '/admin/inventory');
     await t.pumpAndSettle();
     expect(find.text('This page is being built'), findsOneWidget);
   });
@@ -418,6 +432,81 @@ void main() {
     expect(find.text('New year printing offer'), findsOneWidget);
     expect(find.text('0 customers agreed to receive news and offers.'), findsOneWidget);
     expect(slugify('Eid Flyers 2026 — Kano', 30), 'eid-flyers-2026-kano');
+  });
+
+  testWidgets('Finance: overview, invoices, ledger, expenses, budgets, payments', (t) async {
+    await _pump(t, const FinancePage());
+    expect(find.text('Finance'), findsWidgets);
+    await _pump(t, const InvoicesPage());
+    expect(find.text('INV-2026-0004'), findsOneWidget);
+    expect(find.text('INV-2026-0005'), findsNothing); // paid: not on Open
+    await t.tap(find.text('Paid'));
+    await t.pumpAndSettle();
+    expect(find.text('INV-2026-0005'), findsOneWidget);
+    await _pump(t, const InvoicePage(id: '9DWUmgcTZDNxxPNRjBQF'));
+    expect(find.text('INVOICE'), findsOneWidget);
+    expect(find.text('Show the receipt'), findsOneWidget);
+
+    await _pump(t, const LedgerPage());
+    expect(find.text('Books are closed through'), findsOneWidget);
+    await t.tap(find.text('Manual journal'));
+    await t.pumpAndSettle();
+    expect(find.text('Debits ₦0 · Credits ₦0'), findsOneWidget);
+    await t.enterText(find.byType(TextField).at(0), 'Owner top-up');
+    await t.enterText(find.byType(TextField).at(1), '5,000');
+    await t.enterText(find.byType(TextField).at(4), '5000');
+    await t.pump();
+    expect(find.text('Balanced'), findsOneWidget);
+    _posts.clear();
+    await t.tap(find.text('Post journal'));
+    await t.pumpAndSettle();
+    expect(_posts.single.$1, '/api/admin/ledger');
+    expect(_posts.single.$2['lines'], [
+      {'account': '1000', 'debit': 5000, 'credit': 0, 'division': null},
+      {'account': '4900', 'debit': 0, 'credit': 5000, 'division': null},
+    ]);
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.text('Payment ZG-AP-2026-0002 (INV-2026-0005)'));
+    await t.pumpAndSettle();
+    expect(find.text('Reverse journal'), findsOneWidget);
+    expect(find.text('1000 Moniepoint operating account'), findsOneWidget);
+    Navigator.of(t.element(find.text('Reverse journal')), rootNavigator: true).pop();
+    await t.pumpAndSettle();
+
+    await _pump(t, const ExpensesPage());
+    expect(find.text('Delivery to Barnawa'), findsOneWidget);
+    expect(find.text('Vinyl roll for banners'), findsNothing); // approved: on To pay
+    _posts.clear();
+    await t.tap(find.text('Reject'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, 'Use the van');
+    await t.tap(find.text('Reject').last);
+    await t.pumpAndSettle();
+    expect(_posts.single.$2, {'action': 'reject', 'id': 'HcQch9iebp4olhCNLsSu', 'note': 'Use the van'});
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.text('To pay'));
+    await t.pumpAndSettle();
+    expect(find.text('Mark paid'), findsOneWidget);
+    await t.tap(find.text('New expense'));
+    await t.pumpAndSettle();
+    expect(find.text('Request an expense'), findsOneWidget);
+    expect(find.text('Charge to fund'), findsNothing);
+    Navigator.of(t.element(find.text('Request an expense')), rootNavigator: true).pop();
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 500));
+
+    await _pump(t, const BudgetsPage());
+    expect(find.text('₦45,000 of ₦50,000'), findsOneWidget);
+    expect(find.text('Set budget'), findsNWidgets(5));
+
+    await _pump(t, const PaymentsPage());
+    expect(find.text('Paystack is not configured yet. Add the keys in the hosting settings (see the README).'), findsNothing);
+    expect(find.text('Needs a person (1)'), findsOneWidget);
+    expect(find.text('The invoice was already paid by transfer.'), findsOneWidget);
+    await t.ensureVisible(find.text('Refunds'));
+    await t.tap(find.text('Refunds'));
+    await t.pumpAndSettle();
+    expect(find.text('Refund'), findsOneWidget);
   });
 
   testWidgets('Sign in and code screens', (t) async {

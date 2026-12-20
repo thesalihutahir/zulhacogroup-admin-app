@@ -452,3 +452,37 @@ class DocHeading extends StatelessWidget {
     );
   }
 }
+
+/// DocumentLayout on a phone: the sheet, its item table, then the note and the totals (`.doc-after`, one column,
+/// 16px apart). `d` is the website's documentData(): {sheet, columns, rows, totals, notes}.
+class DocumentView extends StatelessWidget {
+  const DocumentView({super.key, required this.d, this.children = const []});
+  final Map d;
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) {
+    final rows = [
+      for (final r in List<List>.from(d['rows'] ?? const [])) [for (final x in r) '$x'],
+    ];
+    final totals = [
+      for (final t in List<List>.from(d['totals'] ?? const [])) ('${t[0]}', '${t[1]}', t[2] == true),
+    ];
+    final notes = d['notes'] == null ? null : '${d['notes']}';
+    return DocSheet(sheet: Map.from(d['sheet'] ?? const {}), children: [
+      if (rows.isNotEmpty) DocTable(columns: [for (final x in List.from(d['columns'] ?? const [])) '$x'], rows: rows),
+      if (totals.isNotEmpty || notes != null)
+        Builder(builder: (context) {
+          final k = DocScope.of(context).colors;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (notes != null) ...[
+              Text('Note', style: _doc(k.deep).copyWith(fontSize: 12, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              Text(notes, style: _doc(k.muted).copyWith(fontSize: 12.5)),
+            ],
+            if (totals.isNotEmpty) ...[const SizedBox(height: 16), DocTotals(totals: totals)],
+          ]);
+        }),
+      ...children,
+    ]);
+  }
+}

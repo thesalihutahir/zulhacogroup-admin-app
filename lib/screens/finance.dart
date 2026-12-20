@@ -74,7 +74,9 @@ class _Overview extends StatelessWidget {
       Text('Figures come from the ledger; balances include bank, cash and Paystack.', style: T.base.copyWith(color: c.muted, height: 1.5)),
       gap,
       Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        Container(
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Container(
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(999), boxShadow: c.shadowSm),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -93,6 +95,7 @@ class _Overview extends StatelessWidget {
                 ),
               ),
           ]),
+        ),
         ),
         if (divisions.length > 1) _PillSelect(value: '${o['division']}', options: divisions, onChanged: (v) => go({'d': v})),
       ]),
