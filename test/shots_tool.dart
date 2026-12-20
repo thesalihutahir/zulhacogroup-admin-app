@@ -47,7 +47,8 @@ void main() {
   testWidgets('shots', (t) async {
     await t.runAsync(_fonts);
     final data = _load();
-    for (final b in [Brightness.light, Brightness.dark]) for (final path in paths.split(',')) {
+    final runs = [for (final b in [Brightness.light, Brightness.dark]) for (final path in paths.split(',')) (b, path)];
+    for (final (b, path) in runs) {
       t.view.physicalSize = Size(390 * 2, height * 2.0);
       t.view.devicePixelRatio = 2;
       final api = Api(
