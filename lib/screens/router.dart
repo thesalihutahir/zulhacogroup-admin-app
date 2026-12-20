@@ -7,6 +7,7 @@ import 'hub.dart';
 import 'new_request.dart';
 import 'order_detail.dart';
 import 'orders.dart';
+import 'marketing.dart';
 import 'me.dart';
 import 'reports.dart';
 import 'request_detail.dart';
@@ -42,6 +43,8 @@ Widget pageFor(String href) {
   if (path == '/admin/pricing') return const PricingPage();
   if (p.length == 3 && p[1] == 'content') return ContentListPage(type: p[2]);
   if (p.length == 4 && p[1] == 'content') return ContentEditPage(type: p[2], id: p[3]);
+  if (path == '/admin/marketing') return const MarketingPage();
+  if (p.length == 3 && p[1] == 'marketing') return MarketingPage(view: p[2]);
   if (path == '/admin/me') return const MyProfilePage();
   if (path == '/admin/me/pay') return const MyPayPage();
   if (path == '/admin/security') return const SecurityPage();

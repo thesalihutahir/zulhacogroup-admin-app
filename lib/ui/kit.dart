@@ -36,6 +36,7 @@ class C {
   Color get band => _t('band', dark ? Z.dCard : Z.fg);
   Color get onBand => _t('onBand', dark ? Z.dFg : Z.page);
   Color get dangerSolid => dark ? const Color(0xFFD13840) : Z.errorSolid;
+  Color get warningSolid => const Color(0xFFF2B84B);
   Color get successSolid => dark ? const Color(0xFF2FB872) : const Color(0xFF1A7F4F);
 
   /// --shadow-sm / --shadow-md
@@ -54,6 +55,7 @@ class T {
   static const base = TextStyle(fontFamily: 'Inter', fontSize: 14, height: 20 / 14);
   static const lg = TextStyle(fontFamily: 'Inter', fontSize: 16, height: 22 / 16);
   static const xl = TextStyle(fontFamily: 'Inter', fontSize: 18, height: 24 / 18);
+  static const x2 = TextStyle(fontFamily: 'Inter', fontSize: 20, height: 26 / 20);
   static const x3 = TextStyle(fontFamily: 'Inter', fontSize: 24, height: 30 / 24);
   static const title = TextStyle(fontFamily: 'Inter', fontSize: 20, height: 1.25, fontWeight: FontWeight.w600, letterSpacing: -0.4);
   static const section = TextStyle(fontFamily: 'Inter', fontSize: 16, height: 22 / 16, fontWeight: FontWeight.w600, letterSpacing: -0.16);
