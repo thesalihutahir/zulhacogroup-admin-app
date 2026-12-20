@@ -1,46 +1,65 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/kit.dart';
+import 'home.dart';
 import 'new_request.dart';
 import 'order_detail.dart';
 import 'orders.dart';
+import 'profile.dart';
 import 'request_detail.dart';
 import 'requests.dart';
 import 'scan.dart';
 import 'tasks.dart';
 
-/// Opens an admin link (as the website writes them) on the matching native screen.
-Future<void> openHref(BuildContext context, String href) {
+/// The admin frame's own navigator: pages open inside it, so the top bar and bottom tabs stay, as on the website.
+final shellNav = GlobalKey<NavigatorState>();
+
+/// The native page for a website admin link.
+Widget pageFor(String href) {
   final u = Uri.parse(href);
   final p = u.pathSegments;
-  Widget screen;
-  if (u.path == '/admin/requests/new') {
-    screen = const NewRequestScreen();
-  } else if (p.length == 3 && p[1] == 'requests') {
-    screen = RequestDetailScreen(id: p[2]);
-  } else if (u.path == '/admin/requests') {
-    screen = const RequestsScreen();
-  } else if (p.length == 3 && p[1] == 'orders') {
-    screen = OrderDetailScreen(id: p[2]);
-  } else if (u.path == '/admin/orders') {
-    screen = const OrdersScreen();
-  } else if (u.path == '/admin/tasks') {
-    screen = const TasksScreen();
-  } else if (u.path == '/admin/scan') {
-    screen = const ScanScreen();
-  } else {
-    screen = NotBuiltYet(path: u.path);
-  }
-  return Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+  final q = u.queryParameters;
+  final path = u.path;
+  if (path == '/admin' || path == '/admin/') return const HomeScreen();
+  if (path == '/admin/requests/new') return const NewRequestScreen();
+  if (path == '/admin/requests') return RequestsPage(status: q['status'], division: q['division'], source: q['source']);
+  if (p.length == 3 && p[1] == 'requests') return RequestDetailScreen(id: p[2]);
+  if (path == '/admin/orders') return const OrdersScreen();
+  if (p.length == 3 && p[1] == 'orders') return OrderDetailScreen(id: p[2]);
+  if (path == '/admin/tasks') return const TasksScreen();
+  if (path == '/admin/scan') return const ScanScreen();
+  if (path == '/admin/me') return const ProfileScreen();
+  return NotBuiltYet(path: path);
 }
 
-/// Test builds only: a module whose native screen is still being built. No release ships with this.
+Route<void> routeFor(String href) => MaterialPageRoute(settings: RouteSettings(name: href), builder: (_) => _Framed(pageFor(href)));
+
+class _Framed extends StatelessWidget {
+  const _Framed(this.child);
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Material(color: C.of(context).canvas, child: child);
+}
+
+/// Opens an admin link (as the website writes them) on its native page, inside the frame when there is one.
+/// `tab`: a bottom tab, which starts again from Home (Home itself goes back to the first page).
+Future<void> openHref(BuildContext context, String href, {bool tab = false}) async {
+  final nav = shellNav.currentState ?? Navigator.of(context);
+  if (tab && href == '/admin') {
+    nav.popUntil((r) => r.isFirst);
+  } else if (tab) {
+    nav.pushAndRemoveUntil(routeFor(href), (r) => r.isFirst);
+  } else {
+    await nav.push(routeFor(href));
+  }
+}
+
+/// Test builds only: a module whose native page is still being built. No release ships with this.
 class NotBuiltYet extends StatelessWidget {
   const NotBuiltYet({super.key, required this.path});
   final String path;
   @override
-  Widget build(BuildContext context) => Screen(children: [
-        const PageHeader(title: 'Coming in a later build', back: true),
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
         EmptyState(
           icon: 'clock',
           title: 'This page is being built',

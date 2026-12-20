@@ -128,10 +128,11 @@ Future<bool> act(BuildContext context, Future<void> Function() fn, {String? done
 Future<void> callNumber(String phone) => launchUrl(Uri(scheme: 'tel', path: phone));
 
 /// Opens WhatsApp with a Nigerian number written either way (0803…, +234803…, 234803…).
-Future<void> whatsapp(String phone) {
+Future<void> whatsapp(String phone, [String? text]) {
   var d = phone.replaceAll(RegExp(r'\D'), '');
   if (d.startsWith('0') && d.length == 11) d = '234${d.substring(1)}';
-  return launchUrl(Uri.parse('https://wa.me/$d'), mode: LaunchMode.externalApplication);
+  final q = text == null ? '' : '?text=${Uri.encodeComponent(text)}';
+  return launchUrl(Uri.parse('https://wa.me/$d$q'), mode: LaunchMode.externalApplication);
 }
 
 class CardTile extends StatelessWidget {
@@ -215,3 +216,6 @@ Future<String?> askNote(BuildContext context, String title, {String hint = 'Note
     ),
   );
 }
+
+/// Opens a link in the phone's browser.
+Future<void> openExternal(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);

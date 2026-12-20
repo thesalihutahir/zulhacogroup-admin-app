@@ -39,7 +39,16 @@ class Api extends ChangeNotifier {
 
   String? get token => _token;
 
+  /// Appearance (Light, Dark or follow this device), kept on this phone like the website's ThemeToggle.
+  String theme = 'system';
+  Future<void> setTheme(String t) async {
+    theme = t;
+    await _store.write(key: 'theme', value: t);
+    notifyListeners();
+  }
+
   Future<void> start() async {
+    theme = await _store.read(key: 'theme') ?? 'system';
     _token = await _store.read(key: _kToken);
     final exp = int.tryParse(await _store.read(key: _kExpires) ?? '') ?? 0;
     final saved = await _store.read(key: _kState);
@@ -192,7 +201,9 @@ class Api extends ChangeNotifier {
     _token = null;
     me = null;
     state = AuthState.signedOut;
-    await _store.deleteAll();
+    for (final k in [_kToken, _kExpires, _kState]) {
+      await _store.delete(key: k);
+    }
   }
 
   static final _rnd = Random.secure();

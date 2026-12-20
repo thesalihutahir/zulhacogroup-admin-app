@@ -71,8 +71,16 @@ final _data = <String, Object>{
   },
   '/api/app/requests': {
     'items': [
-      {'id': 'r1', 'ref': 'ZP-0001', 'name': 'Amina Bello', 'divisionLabel': 'Zulhaco Prints', 'service': 'Flex banner', 'status': 'new', 'createdMs': 1, 'source': 'online'}
-    ]
+      {'id': 'r1', 'ref': 'ZP-0001', 'name': 'Amina Bello', 'phone': '08030000000', 'division': 'prints', 'divisionLabel': 'Zulhaco Prints',
+       'serviceTitle': 'Flex banner', 'status': 'new', 'createdMs': 1, 'source': 'walk-in', 'waiting': 75, 'target': 60, 'warn': 30}
+    ],
+    'leads': [{'id': 'l1', 'name': 'Musa', 'phone': '08030000000', 'need': 'Business cards', 'division': 'prints', 'contactBy': 'whatsapp', 'createdMs': 1}],
+    'canCreate': true,
+    'sources': [{'value': '', 'label': 'All sources'}, {'value': 'walk-in', 'label': 'Walk-in'}],
+    'sourceLabels': {'walk-in': 'Walk-in'},
+    'statuses': [{'value': 'new', 'label': 'New'}, {'value': 'contacted', 'label': 'Contacted'}],
+    'divisions': [{'value': 'prints', 'label': 'Zulhaco Prints'}],
+    'divisionNames': {'prints': 'Zulhaco Prints'},
   },
   '/api/app/leads': {'items': [{'id': 'l1', 'name': 'Musa', 'phone': '08030000000', 'need': 'Business cards', 'division': 'prints', 'contactBy': 'whatsapp', 'createdMs': 1}]},
   '/api/app/orders': {
@@ -104,7 +112,13 @@ Api _api() {
   api.me = {
     'name': 'Ada Lovelace',
     'can': {'requests:view': true, 'requests:create': true, 'orders:view': true, 'tasks:view_own': true},
-    'menu': [{'href': '/admin/finance', 'label': 'Money', 'icon': 'wallet', 'section': 'Money'}],
+    'roles': 'Sales and Support',
+    'menu': [
+      {'href': '/admin/requests', 'label': 'Requests', 'icon': 'list', 'section': 'Work', 'hub': 'work'},
+      {'href': '/admin/orders', 'label': 'Orders', 'icon': 'box', 'section': 'Work', 'hub': 'work'},
+      {'href': '/admin/finance', 'label': 'Money', 'icon': 'wallet', 'section': 'Money', 'hub': 'money'}
+    ],
+    'hubs': [{'id': 'work', 'label': 'Work'}, {'id': 'money', 'label': 'Money'}],
     'labels': {'request': {'new': 'New'}, 'order': {'in_production': 'In production'}},
   };
   return api;
@@ -149,20 +163,29 @@ void main() {
     expect(find.text('This page is being built'), findsOneWidget);
   });
 
-  testWidgets('Requests, call-backs, orders and profile tabs render', (t) async {
+  testWidgets('Requests page: hub chips, call-backs, filters, cards, board; profile menu', (t) async {
     await _pump(t, const Shell());
     await t.tap(find.text('Requests').last);
     await t.pumpAndSettle();
-    expect(find.text('ZP-0001'), findsOneWidget);
-    await t.tap(find.text('Call-backs'));
-    await t.pumpAndSettle();
+    expect(find.text('Work'), findsOneWidget); // top bar shows the hub
+    expect(find.text('Call-back requests'), findsOneWidget);
     expect(find.text('Record as request'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('ZP-0001'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('75 min'), findsOneWidget); // waiting badge
+    expect(find.text('Walk-in'), findsOneWidget); // source badge
+    await t.enterText(find.byType(TextField).first, 'nobody');
+    await t.pumpAndSettle();
+    expect(find.text('No requests match'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, '');
+    await t.tap(find.text('Board'));
+    await t.pumpAndSettle();
+    expect(find.text('75 min waiting'), findsOneWidget);
     await t.tap(find.text('Orders').last);
     await t.pumpAndSettle();
     expect(find.text('Kano Traders Ltd'), findsOneWidget);
     await t.tap(find.text('Profile').last);
     await t.pumpAndSettle();
-    expect(find.text('Money'), findsWidgets);
+    expect(find.text('Sales and Support'), findsOneWidget);
     expect(find.text('Sign out'), findsOneWidget);
   });
 

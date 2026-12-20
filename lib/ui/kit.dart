@@ -687,24 +687,25 @@ class Chips extends StatelessWidget {
     final c = C.of(context);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(children: [
         for (final (id, label) in items)
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: Material(
-              color: id == current ? c.band : c.card,
-              shape: const StadiumBorder(),
-              elevation: 0,
-              child: InkWell(
-                customBorder: const StadiumBorder(),
-                onTap: () => onChanged(id),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), boxShadow: c.shadowSm),
-                  child: Text(label, style: T.sm.copyWith(fontWeight: FontWeight.w500, color: id == current ? c.onBand : c.fg)),
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: id == current ? c.band : c.card, borderRadius: BorderRadius.circular(999), boxShadow: c.shadowSm),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: () => onChanged(id),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    alignment: Alignment.center,
+                    child: Text(label, style: T.sm.copyWith(fontWeight: FontWeight.w500, color: id == current ? c.onBand : c.fg)),
+                  ),
                 ),
               ),
             ),

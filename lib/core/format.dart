@@ -25,6 +25,14 @@ String fmtDateTime(int? ms) {
   return '${fmtDate(ms)}, ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 }
 
+/// The website's fmtDate (lib/format.js): "05 Dec 2026, 15:04", Lagos time.
+String webDate(int? ms) {
+  if (ms == null || ms == 0) return '';
+  final d = lagos(ms);
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(d.day)} ${_months[d.month - 1]} ${d.year}, ${two(d.hour)}:${two(d.minute)}';
+}
+
 /// "2026-12-24" → "24 Dec 2026".
 String fmtIsoDate(String? iso) {
   if (iso == null || iso.length < 10) return iso ?? '';
