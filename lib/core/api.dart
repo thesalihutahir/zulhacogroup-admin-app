@@ -1,0 +1,202 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+
+import 'config.dart';
+
+/// An error the person can read (the website's own message where it gave one).
+class ApiError implements Exception {
+  ApiError(this.message, [this.status = 0]);
+  final String message;
+  final int status;
+  @override
+  String toString() => message;
+}
+
+enum AuthState { loading, signedOut, needsCode, needsEnroll, signedIn }
+
+/// Talks to the website. The session is the website's own signed session, kept in the phone's encrypted storage and
+/// sent as "Authorization: Bearer". It lasts 14 days; "Sign out everywhere" on the website ends it at once.
+class Api extends ChangeNotifier {
+  Api({http.Client? client, FlutterSecureStorage? storage})
+      : _http = client ?? http.Client(),
+        _store = storage ?? const FlutterSecureStorage();
+
+  final http.Client _http;
+  final FlutterSecureStorage _store;
+  static const _kToken = 'session', _kExpires = 'expires', _kState = 'state';
+  static const _timeout = Duration(seconds: 25);
+
+  String? _token;
+  AuthState state = AuthState.loading;
+  Map<String, dynamic>? me;
+  String? _firebaseKey;
+  int minBuild = 0;
+
+  String? get token => _token;
+
+  Future<void> start() async {
+    _token = await _store.read(key: _kToken);
+    final exp = int.tryParse(await _store.read(key: _kExpires) ?? '') ?? 0;
+    final saved = await _store.read(key: _kState);
+    if (_token == null || exp < DateTime.now().millisecondsSinceEpoch) {
+      await _clear();
+    } else if (saved == 'pending') {
+      state = AuthState.needsCode; // password done, code not yet
+    } else {
+      try {
+        me = await get('/api/app/me');
+        state = me?['mustEnroll'] == true ? AuthState.needsEnroll : AuthState.signedIn;
+      } on ApiError catch (e) {
+        if (e.status == 401) {
+          await _clear();
+        } else {
+          state = AuthState.signedIn; // offline: keep the session, screens show their own errors
+        }
+      }
+    }
+    unawaited(_loadConfig());
+    notifyListeners();
+  }
+
+  Future<void> _loadConfig() async {
+    try {
+      final c = await _send('GET', '/api/app/config', auth: false);
+      _firebaseKey = c['firebaseApiKey'] as String?;
+      minBuild = (c['minAppBuild'] as num?)?.toInt() ?? 0;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  /// Step 1: email and password with Firebase (the same accounts as the website), then a website session.
+  Future<void> signIn(String email, String password) async {
+    if (_firebaseKey == null) await _loadConfig();
+    final key = _firebaseKey;
+    if (key == null) throw ApiError('Could not reach the website. Check your connection.');
+    final r = await _http
+        .post(
+          Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$key'),
+          headers: {'content-type': 'application/json', 'referer': '$siteUrl/'},
+          body: jsonEncode({'email': email.trim().toLowerCase(), 'password': password, 'returnSecureToken': true}),
+        )
+        .timeout(_timeout);
+    final body = _decode(r.body);
+    if (r.statusCode != 200) {
+      final code = (body['error']?['message'] ?? '').toString();
+      if (code.startsWith('TOO_MANY_ATTEMPTS')) throw ApiError('Too many attempts. Wait a few minutes and try again.');
+      if (code.startsWith('USER_DISABLED')) throw ApiError('This account is disabled.');
+      throw ApiError('Email or password is incorrect.');
+    }
+    final s = await _send('POST', '/api/session',
+        body: {'idToken': body['idToken'], 'kind': 'staff', 'client': 'app'}, auth: false);
+    final mfa = s['mfa'] as String? ?? 'ok';
+    await _save(s, mfa == 'pending' ? 'pending' : 'ok');
+    if (mfa == 'pending') {
+      state = AuthState.needsCode;
+    } else {
+      me = await get('/api/app/me');
+      state = mfa == 'enroll' || me?['mustEnroll'] == true ? AuthState.needsEnroll : AuthState.signedIn;
+    }
+    notifyListeners();
+  }
+
+  /// Step 2: the code from the authenticator app, or a recovery code.
+  Future<Map<String, dynamic>> verifyCode(String code, {bool recovery = false}) async {
+    final r = await post('/api/session/mfa', recovery ? {'recovery': code.trim()} : {'code': code.replaceAll(' ', '')},
+        idempotent: false);
+    await _save(r, 'ok');
+    me = await get('/api/app/me');
+    state = AuthState.signedIn;
+    notifyListeners();
+    return r;
+  }
+
+  Future<void> sendPasswordReset(String email) async {
+    if (_firebaseKey == null) await _loadConfig();
+    final key = _firebaseKey;
+    if (key == null) throw ApiError('Could not reach the website. Check your connection.');
+    await _http
+        .post(Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=$key'),
+            headers: {'content-type': 'application/json', 'referer': '$siteUrl/'},
+            body: jsonEncode({'requestType': 'PASSWORD_RESET', 'email': email.trim().toLowerCase()}))
+        .timeout(_timeout);
+  }
+
+  Future<void> signOut() async {
+    await _clear();
+    notifyListeners();
+  }
+
+  Future<void> refreshMe() async {
+    me = await get('/api/app/me');
+    notifyListeners();
+  }
+
+  Future<dynamic> get(String path, [Map<String, String>? query]) => _send('GET', path, query: query);
+
+  /// Writes carry an Idempotency-Key, so a double tap or a retry on a bad network never records anything twice.
+  Future<Map<String, dynamic>> post(String path, Map<String, dynamic> body, {bool idempotent = true}) async =>
+      Map<String, dynamic>.from(await _send('POST', path, body: body, idempotent: idempotent) as Map);
+
+  Future<dynamic> _send(String method, String path,
+      {Map<String, String>? query, Map<String, dynamic>? body, bool auth = true, bool idempotent = false}) async {
+    final headers = <String, String>{'accept': 'application/json'};
+    if (auth && _token != null) headers['authorization'] = 'Bearer $_token';
+    if (body != null) headers['content-type'] = 'application/json';
+    if (idempotent) headers['idempotency-key'] = _key();
+    http.Response r;
+    try {
+      final req = http.Request(method, site(path, query))..headers.addAll(headers);
+      if (body != null) req.body = jsonEncode(body);
+      r = await http.Response.fromStream(await _http.send(req).timeout(_timeout));
+    } on TimeoutException {
+      throw ApiError('The website took too long to answer. Try again.');
+    } catch (_) {
+      throw ApiError('No connection. Check your internet and try again.');
+    }
+    final data = _decode(r.body);
+    if (r.statusCode == 401 && auth && path != '/api/session/mfa') {
+      await _clear();
+      notifyListeners();
+      throw ApiError('Your sign-in has ended. Please sign in again.', 401);
+    }
+    if (r.statusCode >= 400) {
+      throw ApiError((data is Map ? data['error'] : null)?.toString() ?? 'Something went wrong (${r.statusCode}).',
+          r.statusCode);
+    }
+    return data;
+  }
+
+  dynamic _decode(String s) {
+    try {
+      return jsonDecode(s);
+    } catch (_) {
+      return <String, dynamic>{};
+    }
+  }
+
+  Future<void> _save(Map r, String st) async {
+    _token = r['token'] as String?;
+    final secs = (r['expiresIn'] as num?)?.toInt() ?? 0;
+    await _store.write(key: _kToken, value: _token);
+    await _store.write(
+        key: _kExpires, value: '${DateTime.now().millisecondsSinceEpoch + secs * 1000 - 60000}');
+    await _store.write(key: _kState, value: st);
+  }
+
+  Future<void> _clear() async {
+    _token = null;
+    me = null;
+    state = AuthState.signedOut;
+    await _store.deleteAll();
+  }
+
+  static final _rnd = Random.secure();
+  static String _key() => List.generate(16, (_) => _rnd.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+
+  bool can(String cap) => me?['can']?[cap] == true;
+}
