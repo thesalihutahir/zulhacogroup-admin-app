@@ -58,10 +58,20 @@ class Field extends StatelessWidget {
 
 class ZInput extends StatelessWidget {
   const ZInput(
-      {super.key, this.controller, this.hint, this.onChanged, this.keyboard, this.lines = 1, this.autofocus = false, this.enabled = true});
+      {super.key,
+      this.controller,
+      this.hint,
+      this.onChanged,
+      this.onSubmitted,
+      this.keyboard,
+      this.lines = 1,
+      this.autofocus = false,
+      this.enabled = true,
+      this.caps = false});
   final TextEditingController? controller;
   final String? hint;
-  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onChanged, onSubmitted;
+  final bool caps; // autoCapitalize="characters"
   final TextInputType? keyboard;
   final int lines;
   final bool autofocus, enabled;
@@ -69,6 +79,8 @@ class ZInput extends StatelessWidget {
   Widget build(BuildContext context) => TextField(
         controller: controller,
         onChanged: onChanged,
+        onSubmitted: onSubmitted,
+        textCapitalization: caps ? TextCapitalization.characters : TextCapitalization.none,
         keyboardType: lines > 1 ? TextInputType.multiline : keyboard,
         minLines: lines,
         maxLines: lines == 1 ? 1 : lines + 4,

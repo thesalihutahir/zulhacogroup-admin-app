@@ -5,7 +5,7 @@ import 'home.dart';
 import 'new_request.dart';
 import 'order_detail.dart';
 import 'orders.dart';
-import 'profile.dart';
+import 'me.dart';
 import 'request_detail.dart';
 import 'requests.dart';
 import 'scan.dart';
@@ -28,7 +28,10 @@ Widget pageFor(String href) {
   if (p.length == 3 && p[1] == 'orders') return OrderDetailScreen(id: p[2]);
   if (path == '/admin/tasks') return const TasksScreen();
   if (path == '/admin/scan') return const ScanScreen();
-  if (path == '/admin/me') return const ProfileScreen();
+  if (path == '/admin/me') return const MyProfilePage();
+  if (path == '/admin/me/pay') return const MyPayPage();
+  if (path == '/admin/security') return const SecurityPage();
+  if (p.length == 4 && p[0] == 'v') return VerifyScreen(kind: p[1], keyRef: p[2], sig: p[3]);
   return NotBuiltYet(path: path);
 }
 

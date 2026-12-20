@@ -9,6 +9,7 @@ Map? currentItem(List<Map> menu, String path) {
   Map? best;
   for (final i in menu) {
     final h = '${i['href']}';
+    if (h == '/admin' && path != '/admin') continue; // Home is only Home itself
     if ((path == h || path.startsWith('$h/')) && (best == null || h.length > '${best['href']}'.length)) best = i;
   }
   return best;
@@ -126,4 +127,20 @@ class DataPageState extends State<DataPage> {
       ),
     );
   }
+}
+
+/// A page with no data to load: the hub chips, then its blocks `gap` apart.
+class PageList extends StatelessWidget {
+  const PageList({super.key, required this.path, required this.children, this.gap = 20});
+  final String path;
+  final List<Widget> children;
+  final double gap;
+  @override
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: [
+          HubChips(path: path),
+          for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]],
+        ],
+      );
 }

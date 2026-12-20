@@ -119,7 +119,7 @@ class _ShellState extends State<Shell> {
         onLogo: () => openHref(context, '/admin', tab: true),
         onSearch: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
         onBell: () async {
-          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InboxScreen()));
+          await showInbox(context);
           _count();
         },
         unread: _unread,

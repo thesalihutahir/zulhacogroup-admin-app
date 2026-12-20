@@ -46,6 +46,7 @@ class T {
   static const base = TextStyle(fontFamily: 'Inter', fontSize: 14, height: 20 / 14);
   static const lg = TextStyle(fontFamily: 'Inter', fontSize: 16, height: 22 / 16);
   static const xl = TextStyle(fontFamily: 'Inter', fontSize: 18, height: 24 / 18);
+  static const x3 = TextStyle(fontFamily: 'Inter', fontSize: 24, height: 30 / 24);
   static const title = TextStyle(fontFamily: 'Inter', fontSize: 20, height: 1.25, fontWeight: FontWeight.w600, letterSpacing: -0.4);
   static const section = TextStyle(fontFamily: 'Inter', fontSize: 16, height: 22 / 16, fontWeight: FontWeight.w600, letterSpacing: -0.16);
   static const tabular = [FontFeature.tabularFigures()];
@@ -164,7 +165,7 @@ class StatusPill extends StatelessWidget {
           Container(width: 6, height: 6, decoration: BoxDecoration(color: fg, shape: BoxShape.circle)),
           const SizedBox(width: 6),
         ],
-        Text(label, style: T.xs.copyWith(color: fg)),
+        Flexible(child: Text(label, style: T.xs.copyWith(color: fg))),
       ]),
     );
   }
@@ -230,8 +231,8 @@ class ZButton extends StatelessWidget {
         child: InkWell(
           onTap: disabled ? null : onPressed,
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: h - 4, minWidth: block ? double.infinity : 0),
-            child: Padding(padding: EdgeInsets.symmetric(horizontal: px - 2), child: Center(widthFactor: 1, child: child)),
+            constraints: BoxConstraints(minHeight: h, minWidth: block ? double.infinity : 0), // border-2 is painted inside, as with box-sizing
+            child: Padding(padding: EdgeInsets.symmetric(horizontal: px), child: Center(widthFactor: 1, child: child)),
           ),
         ),
       ),

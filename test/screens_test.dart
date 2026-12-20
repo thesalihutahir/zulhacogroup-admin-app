@@ -8,7 +8,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zulhaco_admin/core/api.dart';
 import 'package:zulhaco_admin/core/theme.dart';
 import 'package:zulhaco_admin/main.dart';
+import 'package:zulhaco_admin/screens/me.dart';
 import 'package:zulhaco_admin/screens/new_request.dart';
+import 'package:zulhaco_admin/screens/scan.dart';
 import 'package:zulhaco_admin/screens/order_detail.dart';
 import 'package:zulhaco_admin/screens/request_detail.dart';
 import 'package:zulhaco_admin/screens/shell.dart';
@@ -152,6 +154,23 @@ final _data = <String, Object>{
     'lead': {'id': 'l1', 'name': 'Kabir Sani', 'phone': '08030000000', 'need': '500 flyers', 'division': 'prints'},
     'sources': [{'value': 'walk-in', 'label': 'Walk-in'}, {'value': 'website', 'label': 'Website call-back'}],
   },
+  '/api/app/me/profile': {
+    'me': {'name': 'Ada Lovelace', 'email': 'ada@zulhaco.test', 'title': '', 'roles': ['Sales and Support'], 'photo': null, 'uploaded': false},
+    'profile': {'phone': '0803', 'emergencyName': '', 'emergencyPhone': '', 'employmentType': 'Full time', 'employmentDateLabel': ''},
+    'managerName': 'Musa',
+  },
+  '/api/app/me/pay': {
+    'totals': {'ytd': 15000000, 'total': 15000000, 'count': 2},
+    'slips': [
+      {'id': 'p1', 'label': 'November 2026', 'month': '2026-11', 'status': 'paid', 'gross': 16000000, 'deductions': 1000000, 'net': 15000000, 'paidOn': '30 Nov 2026', 'badge': {'tone': 'success', 'text': 'Paid 30 Nov 2026'}},
+    ],
+  },
+  '/api/app/security': {'enabled': true, 'recoveryLeft': 7, 'enrolledOn': '01/12/2026', 'policy': true, 'forced': false},
+  '/api/app/verify': {
+    'ok': true, 'paper': false, 'title': 'Collection code for ZG-PR-2026-0004', 'sub': "Check the client's name, then confirm the handover.",
+    'rows': [['Client', 'Musa Danjuma'], ['Balance', '₦22,500']],
+    'collect': {'id': 'o1', 'state': 'ready', 'owed': '₦22,500'},
+  },
 };
 
 Api _api() {
@@ -279,11 +298,38 @@ void main() {
     expect(btn.onPressed, isNotNull);
   });
 
+  testWidgets('My profile, My pay, Security, a collection code', (t) async {
+    await _pump(t, const MyProfilePage());
+    expect(find.text('No title set'), findsOneWidget);
+    expect(find.text('Musa'), findsOneWidget); // reports to
+    expect(find.text('Add photo'), findsOneWidget);
+    await _pump(t, const MyPayPage());
+    expect(find.text('₦150,000'), findsWidgets);
+    expect(find.text('Export as CSV'), findsOneWidget);
+    await _pump(t, const SecurityPage());
+    expect(find.text('Since 01/12/2026 · 7 recovery codes left'), findsOneWidget);
+    expect(find.text('Turn off'), findsNothing); // the role requires two-factor
+    await _pump(t, const VerifyScreen(kind: 'o', keyRef: 'ZG-PR-2026-0004', sig: 'AB12CD34'));
+    expect(find.text('There is still ₦22,500 to pay. Collect it before handing over.'), findsOneWidget);
+    expect(find.text('Mark as collected'), findsOneWidget);
+  });
+
+  test('scanned and typed codes', () {
+    expect(typedCode('zg-pr-2026-0004 · ab12cd34'), '/v/o/ZG-PR-2026-0004/AB12CD34');
+    expect(typedCode('hello'), isNull);
+    expect(scanTarget('https://evil.example/admin/orders/1'), isNull);
+    expect(scanTarget('/admin/orders/1'), '/admin/orders/1');
+    expect(scanTarget('/elsewhere'), isNull);
+  });
+
   testWidgets('large text and dark mode still fit', (t) async {
     await _pump(t, const Shell(), scale: 1.3, b: Brightness.dark);
     await _pump(t, const RequestDetailScreen(id: 'r1'), scale: 1.3);
     await _pump(t, const OrderDetailScreen(id: 'o1'), scale: 1.3);
     await _pump(t, const TasksScreen(), scale: 1.3, b: Brightness.dark);
     await _pump(t, const NewRequestScreen(), scale: 1.3);
+    await _pump(t, const SecurityPage(), scale: 1.3, b: Brightness.dark);
+    await _pump(t, const MyPayPage(), scale: 1.3);
+    await _pump(t, const ScanScreen(), scale: 1.3);
   });
 }

@@ -147,6 +147,22 @@ class Api extends ChangeNotifier {
 
   Future<dynamic> get(String path, [Map<String, String>? query]) => _send('GET', path, query: query);
 
+  /// Raw bytes in the body (the profile picture upload takes the image itself, as on the website).
+  Future<dynamic> postBytes(String path, List<int> bytes, String contentType) =>
+      _send('POST', path, bytes: bytes, contentType: contentType);
+
+  Future<dynamic> delete(String path) => _send('DELETE', path);
+
+  /// Two-factor was just turned on from the app: the website hands back an upgraded session token.
+  Future<void> adoptSession(Map r) async {
+    if (r['token'] is! String) return;
+    await _save(r, 'ok');
+    me = await get('/api/app/me');
+    state = AuthState.signedIn;
+    notifyListeners();
+  }
+
+
   /// Sends a picked file straight to Cloud Storage through a one-off upload URL from the website
   /// (POST /api/app/upload), in the same staff folder the website uses. Returns the stored path.
   Future<String> uploadFile({required String name, required int size, required Stream<List<int>> bytes, String? contentType,
@@ -172,15 +188,22 @@ class Api extends ChangeNotifier {
       Map<String, dynamic>.from(await _send('POST', path, body: body, idempotent: idempotent) as Map);
 
   Future<dynamic> _send(String method, String path,
-      {Map<String, String>? query, Map<String, dynamic>? body, bool auth = true, bool idempotent = false}) async {
+      {Map<String, String>? query,
+      Map<String, dynamic>? body,
+      List<int>? bytes,
+      String? contentType,
+      bool auth = true,
+      bool idempotent = false}) async {
     final headers = <String, String>{'accept': 'application/json'};
     if (auth && _token != null) headers['authorization'] = 'Bearer $_token';
     if (body != null) headers['content-type'] = 'application/json';
+    if (bytes != null) headers['content-type'] = contentType ?? 'application/octet-stream';
     if (idempotent) headers['idempotency-key'] = _key();
     http.Response r;
     try {
       final req = http.Request(method, site(path, query))..headers.addAll(headers);
       if (body != null) req.body = jsonEncode(body);
+      if (bytes != null) req.bodyBytes = bytes;
       r = await http.Response.fromStream(await _http.send(req).timeout(_timeout));
     } on TimeoutException {
       throw ApiError('The website took too long to answer. Try again.');
