@@ -2,149 +2,164 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/widgets.dart';
 import '../main.dart';
-import 'request_detail.dart';
+import '../ui/forms.dart';
+import '../ui/kit.dart';
+import 'page.dart';
+import 'router.dart';
 
-/// Record a request for a customer who walked in, phoned or messaged (or from a website call-back).
-class NewRequestScreen extends StatefulWidget {
-  const NewRequestScreen({super.key, this.lead});
-  final Map? lead;
+/// /admin/requests/new, as on the website (NewRequestForm): record a customer who walked in, phoned or messaged,
+/// or a website call-back (`?lead=`). Data: GET /api/app/requests/new. Saves with POST /api/admin/requests/new,
+/// then opens the new request.
+class NewRequestScreen extends StatelessWidget {
+  const NewRequestScreen({super.key, this.leadId});
+  final String? leadId;
   @override
-  State<NewRequestScreen> createState() => _NewRequestScreenState();
+  Widget build(BuildContext context) {
+    final api = ApiScope.of(context);
+    return DataPage(
+      path: '/admin/requests/new',
+      load: (_) async => Map<String, dynamic>.from(await api.get('/api/app/requests/new', {if ((leadId ?? '').isNotEmpty) 'lead': leadId!}) as Map),
+      builder: (context, d, _) => [
+        const PageTitle('New request',
+            sub: 'Record a customer who walked in, phoned or messaged. They can be sent a quote like any other request.'),
+        _NewRequestForm(d: d),
+      ],
+    );
+  }
 }
 
-class _NewRequestScreenState extends State<NewRequestScreen> {
-  static const _sources = {
-    'walk-in': 'Walked in',
-    'phone': 'Phone call',
-    'whatsapp': 'WhatsApp',
-    'website': 'Website',
-    'referral': 'Referral',
-    'other': 'Other',
-  };
-  final _form = GlobalKey<FormState>();
-  final _name = TextEditingController(), _phone = TextEditingController(), _email = TextEditingController();
-  final _org = TextEditingController(), _service = TextEditingController(), _city = TextEditingController();
-  final _notes = TextEditingController();
-  String? _division;
-  String _source = 'walk-in';
-  DateTime? _deadline;
-  bool _busy = false;
+class _NewRequestForm extends StatefulWidget {
+  const _NewRequestForm({required this.d});
+  final Map<String, dynamic> d;
+  @override
+  State<_NewRequestForm> createState() => _NewRequestFormState();
+}
+
+class _NewRequestFormState extends State<_NewRequestForm> {
+  late final Map? lead = widget.d['lead'] as Map?;
+  late final List<Map> divisions = List<Map>.from(widget.d['divisions'] ?? const []);
+  late String division =
+      '${lead != null && divisions.any((x) => x['slug'] == lead!['division']) ? lead!['division'] : (divisions.isEmpty ? '' : divisions.first['slug'])}';
+  String serviceSlug = '', deadline = '';
+  late String source = lead != null ? 'website' : 'walk-in';
+  late final name = TextEditingController(text: '${lead?['name'] ?? ''}');
+  late final phone = TextEditingController(text: '${lead?['phone'] ?? ''}');
+  late final notes = TextEditingController(text: '${lead?['need'] ?? ''}');
+  final email = TextEditingController(), organisation = TextEditingController(), city = TextEditingController();
+  bool busy = false;
 
   @override
-  void initState() {
-    super.initState();
-    final l = widget.lead;
-    if (l != null) {
-      _name.text = l['name'] ?? '';
-      _phone.text = l['phone'] ?? '';
-      _notes.text = l['need'] ?? '';
-      _division = l['division'];
-      _source = 'website';
+  void dispose() {
+    for (final c in [name, phone, notes, email, organisation, city]) {
+      c.dispose();
     }
+    super.dispose();
   }
 
+  bool get _ready =>
+      name.text.trim().length >= 2 && phone.text.replaceAll(RegExp(r'\D'), '').length >= 7 && notes.text.trim().length >= 2;
+
   Future<void> _save() async {
-    if (!_form.currentState!.validate() || _division == null) {
-      if (_division == null) toast(context, 'Choose the division.', error: true);
-      return;
-    }
-    setState(() => _busy = true);
-    final api = ApiScope.read(context);
-    Map<String, dynamic>? r;
+    final services = List<Map>.from(widget.d['services'] ?? const []);
+    final svc = services.where((x) => x['slug'] == serviceSlug).firstOrNull;
+    setState(() => busy = true);
+    Map? r;
     final ok = await act(context, () async {
-      r = await api.post('/api/admin/requests/new', {
-        'division': _division,
-        'source': _source,
-        'serviceTitle': _service.text.trim().isEmpty ? null : _service.text.trim(),
+      r = await ApiScope.read(context).post('/api/admin/requests/new', {
+        'division': division,
+        'serviceSlug': serviceSlug.isEmpty ? null : serviceSlug,
+        'serviceTitle': svc?['title'],
+        'source': source,
         'contact': {
-          'name': _name.text.trim(),
-          'phone': _phone.text.trim(),
-          'email': _email.text.trim(),
-          'organisation': _org.text.trim().isEmpty ? null : _org.text.trim(),
+          'name': name.text,
+          'phone': phone.text,
+          'email': email.text,
+          'organisation': organisation.text.isEmpty ? null : organisation.text,
         },
-        'city': _city.text.trim().isEmpty ? null : _city.text.trim(),
-        'deadline': _deadline?.toIso8601String().substring(0, 10),
-        'notes': _notes.text.trim(),
-        if (widget.lead != null) 'leadId': widget.lead!['id'],
-      });
-    }, done: 'Request recorded');
+        'city': city.text.isEmpty ? null : city.text,
+        'deadline': deadline.isEmpty ? null : deadline,
+        'notes': notes.text,
+        'leadId': lead?['id'],
+      }) as Map?;
+    }, done: 'Request created.');
     if (!mounted) return;
-    setState(() => _busy = false);
-    if (!ok) return;
-    final id = r?['id'] as String?;
-    if (widget.lead != null || id == null) {
-      Navigator.of(context).pop(true);
-    } else {
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => RequestDetailScreen(id: id)));
-    }
+    setState(() => busy = false);
+    final id = r?['id'];
+    if (ok && id != null) (shellNav.currentState ?? Navigator.of(context)).pushReplacement(routeFor('/admin/requests/$id'));
   }
 
   @override
   Widget build(BuildContext context) {
-    final divisions = List<Map>.from(ApiScope.read(context).me?['divisions'] ?? []);
-    String? need(String? v, [int min = 2]) => (v ?? '').trim().length < min ? 'Required' : null;
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.lead != null ? 'Record call-back' : 'New request')),
-      body: SafeArea(
-        child: Form(
-          key: _form,
-          child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-            DropdownButtonFormField<String>(
-              initialValue: _division,
-              decoration: const InputDecoration(labelText: 'Division'),
-              items: [for (final d in divisions) DropdownMenuItem(value: d['slug'] as String, child: Text(d['name']))],
-              onChanged: (v) => setState(() => _division = v),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: _source,
-              decoration: const InputDecoration(labelText: 'How they reached us'),
-              items: [for (final e in _sources.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
-              onChanged: (v) => setState(() => _source = v ?? 'walk-in'),
-            ),
-            const SectionTitle('Customer'),
-            TextFormField(controller: _name, decoration: const InputDecoration(labelText: 'Full name'), validator: need,
-                textCapitalization: TextCapitalization.words),
-            const SizedBox(height: 12),
-            TextFormField(controller: _phone, decoration: const InputDecoration(labelText: 'Phone'),
-                keyboardType: TextInputType.phone, validator: (v) => need(v, 7)),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _email,
-              decoration: const InputDecoration(labelText: 'Email (optional)', helperText: 'They get updates and can follow the job in their account'),
-              keyboardType: TextInputType.emailAddress,
-              validator: (v) => (v ?? '').trim().isEmpty || RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v!.trim()) ? null : 'Check the email',
-            ),
-            const SizedBox(height: 12),
-            TextFormField(controller: _org, decoration: const InputDecoration(labelText: 'Organisation (optional)')),
-            const SectionTitle('What they need'),
-            TextFormField(controller: _service, decoration: const InputDecoration(labelText: 'Service (optional)')),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _notes,
-              decoration: const InputDecoration(labelText: 'Details', alignLabelWithHint: true),
-              minLines: 4,
-              maxLines: 8,
-              validator: need,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(controller: _city, decoration: const InputDecoration(labelText: 'City (optional)')),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.event_outlined, size: 18),
-              label: Text(_deadline == null ? 'Needed by (optional)' : 'Needed by ${_deadline!.toIso8601String().substring(0, 10)}'),
-              onPressed: () async {
-                final now = DateTime.now();
-                final d = await showDatePicker(
-                    context: context, firstDate: now, lastDate: now.add(const Duration(days: 365)), initialDate: _deadline ?? now);
-                if (d != null) setState(() => _deadline = d);
-              },
-            ),
-            const SizedBox(height: 24),
-            FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'Saving…' : 'Record request')),
-          ]),
+    final services = List<Map>.from(widget.d['services'] ?? const []);
+    const gap = SizedBox(height: 16);
+    return ZCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Field(
+          label: 'Division',
+          required: true,
+          child: ZSelect(
+            title: 'Division',
+            value: division,
+            options: [for (final x in divisions) (value: '${x['slug']}', label: '${x['name']}')],
+            onChanged: (v) => setState(() {
+              division = v;
+              serviceSlug = '';
+            }),
+          ),
         ),
-      ),
+        gap,
+        Field(
+          label: 'Service (optional)',
+          child: ZSelect(
+            title: 'Service',
+            value: serviceSlug,
+            placeholder: 'Not sure / other',
+            options: [
+              (value: '', label: 'Not sure / other'),
+              for (final x in services)
+                if (x['division'] == division) (value: '${x['slug']}', label: '${x['title']}'),
+            ],
+            onChanged: (v) => setState(() => serviceSlug = v),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Field(
+          label: 'How did they reach us?',
+          child: ZSelect(title: 'Source', value: source, options: optsFrom(widget.d['sources']), onChanged: (v) => setState(() => source = v)),
+        ),
+        const SizedBox(height: 20),
+        Field(label: 'Customer name', required: true, child: ZInput(controller: name, onChanged: (_) => setState(() {}))),
+        gap,
+        Field(
+            label: 'Phone / WhatsApp',
+            required: true,
+            child: ZInput(controller: phone, keyboard: TextInputType.phone, onChanged: (_) => setState(() {}))),
+        gap,
+        Field(
+            label: 'Email',
+            hint: 'Optional. With an email they get a tracking link.',
+            child: ZInput(controller: email, keyboard: TextInputType.emailAddress)),
+        gap,
+        Field(label: 'Organisation', child: ZInput(controller: organisation)),
+        gap,
+        Field(label: 'City / delivery location', child: ZInput(controller: city)),
+        gap,
+        Field(label: 'Needed by', child: ZDatePicker(value: deadline, onChanged: (v) => setState(() => deadline = v))),
+        const SizedBox(height: 20),
+        Field(
+          label: 'What do they need?',
+          required: true,
+          child: ZInput(
+            controller: notes,
+            lines: 5,
+            hint: 'Quantity, size, material, deadline, anything agreed so far…',
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        const SizedBox(height: 20),
+        ZButton('Create request', loading: busy, onPressed: _ready ? _save : null),
+      ]),
     );
   }
 }

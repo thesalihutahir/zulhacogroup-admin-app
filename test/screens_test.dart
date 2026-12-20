@@ -8,9 +8,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zulhaco_admin/core/api.dart';
 import 'package:zulhaco_admin/core/theme.dart';
 import 'package:zulhaco_admin/main.dart';
+import 'package:zulhaco_admin/screens/new_request.dart';
 import 'package:zulhaco_admin/screens/order_detail.dart';
 import 'package:zulhaco_admin/screens/request_detail.dart';
 import 'package:zulhaco_admin/screens/shell.dart';
+import 'package:zulhaco_admin/screens/tasks.dart';
+import 'package:zulhaco_admin/ui/kit.dart';
 
 /// Fake website answers shaped like the real /api/app/* routes, to catch layout errors on a phone-sized screen.
 final _data = <String, Object>{
@@ -119,6 +122,36 @@ final _data = <String, Object>{
     'defaults': {'depositPercent': 70, 'vatRate': 7.5},
     'statusOptions': [{'value': 'in_production', 'label': 'In production'}, {'value': 'ready', 'label': 'Ready'}],
   },
+  '/api/app/tasks': {
+    'items': [
+      {
+        'id': 't1', 'title': 'Call the printer about stock', 'description': '', 'division': 'prints', 'assignedTo': 'me',
+        'assignedName': 'Ada Lovelace', 'dueDate': '2026-12-01', 'priority': 'high', 'status': 'todo',
+        'checklist': [{'id': 'c1', 'text': 'Ask for prices', 'done': true}, {'id': 'c2', 'text': 'Book', 'done': false}],
+        'mine': true, 'overdue': true, 'progress': '1/2', 'subtitle': 'Ada Lovelace · due 2026-12-01 · 1/2',
+        'badge': {'tone': 'danger', 'text': 'Overdue'}, 'statusLabel': 'To do', 'statusTone': 'neutral', 'canEdit': true,
+      },
+      {
+        'id': 't2', 'title': 'Send proof for letterheads', 'division': 'prints', 'assignedTo': 'u2', 'assignedName': 'Musa',
+        'dueDate': '', 'priority': 'normal', 'status': 'doing', 'checklist': [], 'mine': false, 'overdue': false,
+        'subtitle': 'Musa', 'badge': null, 'statusLabel': 'In progress', 'statusTone': 'primary', 'canEdit': true,
+      },
+    ],
+    'staff': [{'uid': 'me', 'name': 'Ada Lovelace', 'divs': ['prints']}, {'uid': 'u2', 'name': 'Musa', 'divs': ['prints']}],
+    'divisions': [{'slug': 'prints', 'name': 'Zulhaco Prints'}, {'slug': 'group', 'name': 'Group (general)'}],
+    'me': 'me',
+    'canAssign': true,
+    'assignDivisions': ['prints'],
+    'canViewAll': true,
+    'columns': [{'id': 'todo', 'label': 'To do'}, {'id': 'doing', 'label': 'In progress'}, {'id': 'done', 'label': 'Done'}],
+    'priorities': [{'value': 'low', 'label': 'Low'}, {'value': 'normal', 'label': 'Normal'}, {'value': 'high', 'label': 'High'}],
+  },
+  '/api/app/requests/new': {
+    'divisions': [{'slug': 'prints', 'name': 'Zulhaco Prints'}],
+    'services': [{'slug': 'banners', 'title': 'Flex banners', 'division': 'prints'}],
+    'lead': {'id': 'l1', 'name': 'Kabir Sani', 'phone': '08030000000', 'need': '500 flyers', 'division': 'prints'},
+    'sources': [{'value': 'walk-in', 'label': 'Walk-in'}, {'value': 'website', 'label': 'Website call-back'}],
+  },
 };
 
 Api _api() {
@@ -149,7 +182,7 @@ Future<void> _pump(WidgetTester t, Widget w, {double scale = 1, Brightness b = B
       child: MaterialApp(
         theme: buildTheme(b),
         builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(scale)), child: child!),
-        home: w,
+        home: Material(child: w),
       )));
   await t.pumpAndSettle();
 }
@@ -216,9 +249,41 @@ void main() {
     expect(find.text('Record a payment'), findsNothing); // only with payments:record
   });
 
+  testWidgets('Tasks: tabs with count, board, list, task drawer', (t) async {
+    await _pump(t, const TasksScreen());
+    expect(find.text('Tasks'), findsOneWidget);
+    expect(find.text('1'), findsWidgets); // open tasks on My tasks
+    expect(find.text('Overdue'), findsOneWidget); // board badge
+    expect(find.text('Send proof for letterheads'), findsNothing); // not mine
+    await t.ensureVisible(find.text('All tasks')); // the tabs scroll sideways when they do not fit
+    await t.pumpAndSettle();
+    await t.tap(find.text('All tasks'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('List'));
+    await t.pumpAndSettle();
+    expect(find.text('Send proof for letterheads'), findsOneWidget);
+    await t.tap(find.text('Call the printer about stock'));
+    await t.pumpAndSettle();
+    expect(find.text('Checklist'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
+  });
+
+  testWidgets('New request: call-back prefill, button waits for the required fields', (t) async {
+    await _pump(t, const NewRequestScreen(leadId: 'l1'));
+    await t.scrollUntilVisible(find.textContaining('Customer name', findRichText: true), 300, scrollable: find.byType(Scrollable).first);
+    expect(t.widgetList<TextField>(find.byType(TextField)).any((f) => f.controller?.text == 'Kabir Sani'), isTrue);
+    expect(find.text('Website call-back'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Create request'), 300, scrollable: find.byType(Scrollable).first);
+    final btn = t.widget<ZButton>(find.widgetWithText(ZButton, 'Create request'));
+    expect(btn.onPressed, isNotNull);
+  });
+
   testWidgets('large text and dark mode still fit', (t) async {
     await _pump(t, const Shell(), scale: 1.3, b: Brightness.dark);
     await _pump(t, const RequestDetailScreen(id: 'r1'), scale: 1.3);
     await _pump(t, const OrderDetailScreen(id: 'o1'), scale: 1.3);
+    await _pump(t, const TasksScreen(), scale: 1.3, b: Brightness.dark);
+    await _pump(t, const NewRequestScreen(), scale: 1.3);
   });
 }

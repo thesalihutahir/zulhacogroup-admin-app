@@ -340,16 +340,17 @@ class PageHeader extends StatelessWidget {
 
 /// Segmented switch (lens tabs): pills in a white rounded bar, the active one navy.
 class Segmented extends StatelessWidget {
-  const Segmented({super.key, required this.items, required this.current, required this.onChanged});
+  const Segmented({super.key, required this.items, required this.current, required this.onChanged, this.badges = const {}, this.fill = false});
   final List<(String id, String label)> items;
   final String current;
   final ValueChanged<String> onChanged;
+  final Map<String, int> badges; // count after a tab's label (Tabs `badge`)
+  final bool fill; // the box takes the free width (`flex-1`); tabs stay on the left
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Container(
+    Widget box(double minWidth) => Container(
+        constraints: BoxConstraints(minWidth: minWidth),
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(999), boxShadow: c.shadowSm),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -366,15 +367,26 @@ class Segmented extends StatelessWidget {
                     constraints: const BoxConstraints(minHeight: 40),
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     alignment: Alignment.center,
-                    child: Text(label,
-                        style: T.sm.copyWith(fontWeight: FontWeight.w500, color: id == current ? c.onBand : c.muted)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(label, style: T.sm.copyWith(fontWeight: FontWeight.w500, color: id == current ? c.onBand : c.muted)),
+                      if ((badges[id] ?? 0) > 0)
+                        Container(
+                          margin: const EdgeInsets.only(left: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          decoration: BoxDecoration(
+                              color: id == current ? c.onBand.withValues(alpha: .2) : c.tint, borderRadius: BorderRadius.circular(999)),
+                          child: Text('${badges[id]}', style: T.xs.copyWith(color: id == current ? c.onBand : c.muted)),
+                        ),
+                    ]),
                   ),
                 ),
               ),
             ),
-        ]),
-      ),
-    );
+        ]));
+    // overflow-x-auto: scrolls sideways when the tabs do not fit.
+    if (!fill) return SingleChildScrollView(scrollDirection: Axis.horizontal, child: box(0));
+    return LayoutBuilder(
+        builder: (context, k) => SingleChildScrollView(scrollDirection: Axis.horizontal, child: box(k.maxWidth.isFinite ? k.maxWidth : 0)));
   }
 }
 

@@ -5,7 +5,6 @@ import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
-import 'new_request.dart';
 import 'page.dart';
 import 'router.dart';
 
@@ -209,9 +208,7 @@ class CallbackLeads extends StatelessWidget {
                 else
                   ZButton('Call', icon: 'phone', size: 'sm', variant: BtnVariant.outline, onPressed: () => callNumber('${leads[i]['phone']}')),
                 ZButton('Record as request', icon: 'plus', size: 'sm', onPressed: () async {
-                  await (shellNav.currentState ?? Navigator.of(context)).push(MaterialPageRoute(
-                      settings: const RouteSettings(name: '/admin/requests/new'),
-                      builder: (_) => NewRequestScreen(lead: leads[i])));
+                  await openHref(context, '/admin/requests/new?lead=${leads[i]['id']}');
                   await onChanged();
                 }),
                 ZButton('Dismiss', size: 'sm', variant: BtnVariant.ghost, onPressed: () async {

@@ -21,7 +21,7 @@ Widget pageFor(String href) {
   final q = u.queryParameters;
   final path = u.path;
   if (path == '/admin' || path == '/admin/') return const HomeScreen();
-  if (path == '/admin/requests/new') return const NewRequestScreen();
+  if (path == '/admin/requests/new') return NewRequestScreen(leadId: q['lead']);
   if (path == '/admin/requests') return RequestsPage(status: q['status'], division: q['division'], source: q['source']);
   if (p.length == 3 && p[1] == 'requests') return RequestDetailScreen(id: p[2]);
   if (path == '/admin/orders') return OrdersPage(division: q['division']);

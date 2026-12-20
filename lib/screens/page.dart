@@ -46,9 +46,10 @@ class HubChips extends StatelessWidget {
 
 /// Page title row (`h1` 20px semibold, action button on the right, items-end).
 class PageTitle extends StatelessWidget {
-  const PageTitle(this.title, {super.key, this.action, this.sub});
+  const PageTitle(this.title, {super.key, this.action, this.sub, this.subSmall = false});
   final String title;
   final String? sub;
+  final bool subSmall; // `text-sm text-muted` instead of a plain muted <p>
   final Widget? action;
   @override
   Widget build(BuildContext context) {
@@ -57,7 +58,7 @@ class PageTitle extends StatelessWidget {
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title, style: T.title.copyWith(color: c.fg, height: 1.02)), // admin h1: 20px, line-height 1.02
-          if (sub != null) Text(sub!, style: T.sm.copyWith(color: c.muted)),
+          if (sub != null) Text(sub!, style: (subSmall ? T.sm : T.base.copyWith(height: 1.5)).copyWith(color: c.muted)),
         ]),
       ),
       if (action != null) ...[const SizedBox(width: 12), action!],
