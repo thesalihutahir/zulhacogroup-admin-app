@@ -147,6 +147,26 @@ class Api extends ChangeNotifier {
 
   Future<dynamic> get(String path, [Map<String, String>? query]) => _send('GET', path, query: query);
 
+  /// Sends a picked file straight to Cloud Storage through a one-off upload URL from the website
+  /// (POST /api/app/upload), in the same staff folder the website uses. Returns the stored path.
+  Future<String> uploadFile({required String name, required int size, required Stream<List<int>> bytes, String? contentType,
+      void Function(int pct)? onProgress}) async {
+    final s = await post('/api/app/upload', {'name': name, 'size': size, 'contentType': contentType ?? 'application/octet-stream'},
+        idempotent: false);
+    final req = http.StreamedRequest('PUT', Uri.parse('${s['url']}'))
+      ..headers['content-type'] = '${s['contentType']}'
+      ..contentLength = size;
+    var sent = 0;
+    bytes.listen((chunk) {
+      sent += chunk.length;
+      onProgress?.call((sent * 100 / size).round());
+      req.sink.add(chunk);
+    }, onDone: req.sink.close, onError: req.sink.addError, cancelOnError: true);
+    final r = await _http.send(req).timeout(const Duration(minutes: 10));
+    if (r.statusCode >= 300) throw ApiError('The upload did not finish (${r.statusCode}). Try again.');
+    return '${s['path']}';
+  }
+
   /// Writes carry an Idempotency-Key, so a double tap or a retry on a bad network never records anything twice.
   Future<Map<String, dynamic>> post(String path, Map<String, dynamic> body, {bool idempotent = true}) async =>
       Map<String, dynamic>.from(await _send('POST', path, body: body, idempotent: idempotent) as Map);

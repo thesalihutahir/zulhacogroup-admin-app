@@ -96,6 +96,17 @@ final _data = <String, Object>{
     'messages': [{'at': 1, 'from': 'staff', 'by': 'Ada', 'text': 'Hello', 'internal': true}],
     'canEdit': true,
     'statusOptions': [{'value': 'new', 'label': 'New'}, {'value': 'contacted', 'label': 'Contacted'}],
+    'details': [{'label': 'Size', 'value': '6 ft x 3 ft'}],
+    'files': [{'id': 'f1', 'name': 'proof.pdf', 'status': 'clean', 'tone': 'success', 'source': 'staff', 'shared': true}],
+    'staffList': [{'uid': 'u1', 'name': 'Ada'}],
+    'quotesShown': true,
+    'canCreateQuote': true,
+    'tierLimit': 500000,
+    'quotes': [
+      {'id': 'q1', 'version': 1, 'total': 90000, 'status': 'pending_approval', 'statusLabel': 'Awaiting approval', 'tone': 'warning',
+       'createdByName': 'Ada', 'approvals': [], 'overrideNeed': 'none', 'items': [{'description': 'Banner', 'qty': 1, 'unitPrice': 90000}]}
+    ],
+    'priceList': [{'id': 'p1', 'name': 'Flex banner', 'unit': 'sq ft', 'minQty': 1, 'options': []}],
   },
   '/api/app/orders/o1': {
     'id': 'o1', 'ref': 'ZP-0002', 'name': 'Kano Traders Ltd', 'phone': '08030000000', 'divisionLabel': 'Zulhaco Prints',
@@ -192,7 +203,8 @@ void main() {
   testWidgets('Request and order details render', (t) async {
     await _pump(t, const RequestDetailScreen(id: 'r1'));
     expect(find.text('6 ft x 3 ft'), findsOneWidget);
-    expect(find.text('Change status'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Handle this request'), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Send to customer'), findsOneWidget);
     await _pump(t, const OrderDetailScreen(id: 'o1'));
     expect(find.text('₦135,000'), findsOneWidget);
   });

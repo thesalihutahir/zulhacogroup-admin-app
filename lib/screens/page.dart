@@ -67,7 +67,8 @@ class PageTitle extends StatelessWidget {
 
 /// A page inside the admin frame: loads its data, then shows the hub chips and its blocks 20px apart (space-y-5).
 class DataPage extends StatefulWidget {
-  const DataPage({super.key, required this.path, required this.load, required this.builder});
+  const DataPage({super.key, required this.path, required this.load, required this.builder, this.gap = 20});
+  final double gap; // space-y-5 on list pages, space-y-6 on detail pages
   final String path;
   final Future<Map<String, dynamic>> Function(BuildContext context) load;
   final List<Widget> Function(BuildContext context, Map<String, dynamic> d, Future<void> Function() reload) builder;
@@ -119,7 +120,7 @@ class DataPageState extends State<DataPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           HubChips(path: widget.path),
-          for (var i = 0; i < blocks.length; i++) ...[if (i > 0) const SizedBox(height: 20), blocks[i]],
+          for (var i = 0; i < blocks.length; i++) ...[if (i > 0) SizedBox(height: widget.gap), blocks[i]],
         ],
       ),
     );

@@ -484,3 +484,120 @@ Future<void> showZDrawer(BuildContext context, {required String title, required 
         child: child,
       ),
     ));
+
+/// Checkbox (forms.jsx): 20px box, rounded-md, 2px line border; primary fill with a tick when checked.
+class ZCheckbox extends StatelessWidget {
+  const ZCheckbox({super.key, required this.value, required this.onChanged, this.label});
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final String? label;
+  @override
+  Widget build(BuildContext context) {
+    final c = C.of(context);
+    return Semantics(
+      checked: value,
+      label: label,
+      child: InkWell(
+        onTap: () => onChanged(!value),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 28),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              margin: const EdgeInsets.only(top: 2),
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                color: value ? c.primary : c.card,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: value ? c.primary : c.line, width: 2),
+              ),
+              alignment: Alignment.center,
+              child: value ? ZIcon('check', size: 14, color: c.onPrimary) : null,
+            ),
+            if (label != null) ...[
+              const SizedBox(width: 12),
+              Expanded(child: Text(label!, style: T.base.copyWith(color: c.fg))),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// FileDropzone on a phone: dashed rounded-3xl box with the upload icon, a label and a hint; tap to choose.
+class ZDropzone extends StatelessWidget {
+  const ZDropzone({super.key, required this.onTap, this.label = 'Drop files here or tap to choose', this.hint, this.disabled = false});
+  final VoidCallback onTap;
+  final String label;
+  final String? hint;
+  final bool disabled;
+  @override
+  Widget build(BuildContext context) {
+    final c = C.of(context);
+    return Opacity(
+      opacity: disabled ? .5 : 1,
+      child: InkWell(
+        onTap: disabled ? null : onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: CustomPaint(
+          painter: _Dashed(c.line),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+            child: Column(children: [
+              ZIcon('upload', size: 28, color: c.link),
+              const SizedBox(height: 8),
+              Text(label, textAlign: TextAlign.center, style: T.base.copyWith(color: c.fg)),
+              if (hint != null) ...[
+                const SizedBox(height: 4),
+                Text(hint!, textAlign: TextAlign.center, style: T.sm.copyWith(color: c.muted)),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Dashed extends CustomPainter {
+  _Dashed(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(24)));
+    for (final m in path.computeMetrics()) {
+      for (double d = 0; d < m.length; d += 10) {
+        canvas.drawPath(m.extractPath(d, d + 5), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Dashed old) => old.color != color;
+}
+
+/// A white card (rounded-card, p-5, shadow-sm) with an h3 title: the website's section card.
+class SectionCard extends StatelessWidget {
+  const SectionCard({super.key, required this.title, required this.children, this.big = false, this.gap = 8});
+  final String title;
+  final List<Widget> children;
+  final bool big; // `!text-lg` titles on the action cards
+  final double gap;
+  @override
+  Widget build(BuildContext context) {
+    final c = C.of(context);
+    return ZCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(title,
+            style: T.lg.copyWith(fontWeight: FontWeight.w600, letterSpacing: big ? -0.35 : -0.24, height: big ? 22 / 16 : 1.1, color: c.fg)),
+        SizedBox(height: gap),
+        ...children,
+      ]),
+    );
+  }
+}
