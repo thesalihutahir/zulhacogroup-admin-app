@@ -14,6 +14,7 @@ import 'package:zulhaco_admin/screens/scan.dart';
 import 'package:zulhaco_admin/screens/order_detail.dart';
 import 'package:zulhaco_admin/screens/request_detail.dart';
 import 'package:zulhaco_admin/screens/shell.dart';
+import 'package:zulhaco_admin/screens/sign_in.dart';
 import 'package:zulhaco_admin/screens/tasks.dart';
 import 'package:zulhaco_admin/ui/kit.dart';
 
@@ -312,6 +313,16 @@ void main() {
     await _pump(t, const VerifyScreen(kind: 'o', keyRef: 'ZG-PR-2026-0004', sig: 'AB12CD34'));
     expect(find.text('There is still ₦22,500 to pay. Collect it before handing over.'), findsOneWidget);
     expect(find.text('Mark as collected'), findsOneWidget);
+  });
+
+  testWidgets('Sign in and code screens', (t) async {
+    await _pump(t, const LoginScreen());
+    expect(find.text('Staff sign in'), findsOneWidget);
+    expect(find.text('Forgot password?'), findsOneWidget);
+    await _pump(t, const CodeScreen());
+    await t.tap(find.text('I can’t use my phone'));
+    await t.pumpAndSettle();
+    expect(find.text('Recovery code'), findsOneWidget);
   });
 
   test('scanned and typed codes', () {

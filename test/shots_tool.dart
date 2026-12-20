@@ -18,6 +18,7 @@ import 'package:zulhaco_admin/core/theme.dart';
 import 'package:zulhaco_admin/main.dart';
 import 'package:zulhaco_admin/screens/router.dart';
 import 'package:zulhaco_admin/screens/shell.dart';
+import 'package:zulhaco_admin/screens/sign_in.dart';
 
 const fix = String.fromEnvironment('FIX', defaultValue: '/tmp/appfix');
 const out = String.fromEnvironment('OUT', defaultValue: '/tmp/appshots');
@@ -47,21 +48,44 @@ void main() {
   testWidgets('shots', (t) async {
     await t.runAsync(_fonts);
     final data = _load();
-    final runs = [for (final b in [Brightness.light, Brightness.dark]) for (final path in paths.split(',')) (b, path)];
+    final runs = [
+      for (final b in [Brightness.light, Brightness.dark])
+        for (final path in paths.split(',')) (b, path),
+    ];
     for (final (b, path) in runs) {
       t.view.physicalSize = Size(390 * 2, height * 2.0);
       t.view.devicePixelRatio = 2;
       final api = Api(
-          client: MockClient((r) async => http.Response.bytes(utf8.encode(jsonEncode(data[r.url.path] ?? {})), 200,
-              headers: {'content-type': 'application/json; charset=utf-8'})));
+        client: MockClient(
+          (r) async => http.Response.bytes(
+            utf8.encode(jsonEncode(data[r.url.path] ?? {})),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          ),
+        ),
+      );
       api.state = AuthState.signedIn;
       api.me = Map<String, dynamic>.from(data['/api/app/me'] as Map? ?? {});
       final key = GlobalKey();
-      await t.pumpWidget(RepaintBoundary(
+      await t.pumpWidget(
+        RepaintBoundary(
           key: key,
-          child: ApiScope(api: api, child: MaterialApp(debugShowCheckedModeBanner: false, theme: buildTheme(b), home: const Shell()))));
+          child: ApiScope(
+            api: api,
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: buildTheme(b),
+              home: switch (path) {
+                '/admin/login' => const LoginScreen(),
+                '/admin/2fa' => const CodeScreen(),
+                _ => const Shell(),
+              },
+            ),
+          ),
+        ),
+      );
       await t.pumpAndSettle();
-      if (path != '/admin') {
+      if (path != '/admin' && path != '/admin/login' && path != '/admin/2fa') {
         openHref(key.currentContext!, path);
         await t.pumpAndSettle();
       }

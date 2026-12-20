@@ -4,9 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'core/api.dart';
 import 'core/config.dart';
 import 'core/theme.dart';
-import 'screens/code.dart';
-import 'screens/login.dart';
 import 'screens/shell.dart';
+import 'screens/sign_in.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();

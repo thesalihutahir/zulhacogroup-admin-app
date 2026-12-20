@@ -67,11 +67,17 @@ class ZInput extends StatelessWidget {
       this.lines = 1,
       this.autofocus = false,
       this.enabled = true,
-      this.caps = false});
+      this.caps = false,
+      this.obscure = false,
+      this.autofill,
+      this.action});
   final TextEditingController? controller;
   final String? hint;
   final ValueChanged<String>? onChanged, onSubmitted;
   final bool caps; // autoCapitalize="characters"
+  final bool obscure; // type="password"
+  final Iterable<String>? autofill; // autoComplete
+  final TextInputAction? action;
   final TextInputType? keyboard;
   final int lines;
   final bool autofocus, enabled;
@@ -81,6 +87,9 @@ class ZInput extends StatelessWidget {
         onChanged: onChanged,
         onSubmitted: onSubmitted,
         textCapitalization: caps ? TextCapitalization.characters : TextCapitalization.none,
+        obscureText: obscure,
+        autofillHints: autofill,
+        textInputAction: action,
         keyboardType: lines > 1 ? TextInputType.multiline : keyboard,
         minLines: lines,
         maxLines: lines == 1 ? 1 : lines + 4,
