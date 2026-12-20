@@ -1,15 +1,21 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
 import '../main.dart';
+import '../ui/kit.dart';
+import 'home.dart';
+import 'inbox.dart';
 import 'new_request.dart';
 import 'orders.dart';
 import 'profile.dart';
 import 'requests.dart';
-import 'today.dart';
+import 'search.dart';
 
-/// Bottom bar as on the website's phone admin: Home, Requests, + New, Orders, Profile.
-/// Tabs the person may not open are left out.
+/// The website's phone admin frame: top bar (logo, section name, search, bell) and
+/// bottom tabs (Home, Requests, raised round + New, Orders, Profile avatar).
+/// Tabs the person may not open are left out, as on the website.
 class Shell extends StatefulWidget {
   const Shell({super.key});
   @override
@@ -17,65 +23,82 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
-  int _i = 0;
+  String _tab = 'home';
+  int _unread = 0;
+  Timer? _poll;
 
-  void goTo(String tab) {
-    final tabs = _tabs(ApiScope.read(context));
-    final i = tabs.indexWhere((t) => t.id == tab);
-    if (i >= 0) setState(() => _i = i);
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _count());
+    _poll = Timer.periodic(const Duration(minutes: 1), (_) => _count());
   }
 
-  List<_Tab> _tabs(Api api) => [
-        const _Tab('home', 'Home', Icons.home_outlined, Icons.home),
-        if (api.can('requests:view')) const _Tab('requests', 'Requests', Icons.inbox_outlined, Icons.inbox),
-        if (api.can('requests:create')) const _Tab('new', 'New', Icons.add_circle_outline, Icons.add_circle),
-        if (api.can('orders:view')) const _Tab('orders', 'Orders', Icons.work_outline, Icons.work),
-        const _Tab('profile', 'Profile', Icons.person_outline, Icons.person),
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _count() async {
+    try {
+      final r = await ApiScope.read(context).get('/api/admin/inbox', {'count': '1'});
+      if (mounted) setState(() => _unread = (r['unread'] as num?)?.toInt() ?? 0);
+    } catch (_) {/* the bell simply shows no number */}
+  }
+
+  List<({String id, String label, String icon, bool main})> _tabs(Api api) => [
+        (id: 'home', label: 'Home', icon: 'home', main: false),
+        if (api.can('requests:view')) (id: 'requests', label: 'Requests', icon: 'list', main: false),
+        if (api.can('requests:create')) (id: 'new', label: 'New', icon: 'plus', main: true),
+        if (api.can('orders:view')) (id: 'orders', label: 'Orders', icon: 'box', main: false),
+        (id: 'profile', label: 'Profile', icon: 'user', main: false),
       ];
+
+  static const _labels = {'home': 'Home', 'requests': 'Work', 'orders': 'Work', 'profile': 'Profile'};
 
   @override
   Widget build(BuildContext context) {
     final api = ApiScope.of(context);
     final tabs = _tabs(api);
-    if (_i >= tabs.length) _i = 0;
+    final pages = tabs.where((t) => !t.main).toList();
+    if (!pages.any((t) => t.id == _tab)) _tab = 'home';
     Widget page(String id) => switch (id) {
-          'home' => TodayScreen(onOpenTab: goTo),
+          'home' => const HomeScreen(),
           'requests' => const RequestsScreen(),
           'orders' => const OrdersScreen(),
           'profile' => const ProfileScreen(),
           _ => const SizedBox(),
         };
     return Scaffold(
-      body: IndexedStack(
-        index: _i,
-        children: [for (final t in tabs) t.id == 'new' ? const SizedBox() : page(t.id)],
+      backgroundColor: C.of(context).canvas,
+      appBar: TopBar(
+        label: _labels[_tab] ?? 'Admin',
+        onLogo: () => setState(() => _tab = 'home'),
+        onSearch: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
+        onBell: () async {
+          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InboxScreen()));
+          _count();
+        },
+        unread: _unread,
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _i,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        height: 64,
-        onDestinationSelected: (i) {
-          if (tabs[i].id == 'new') {
+      body: IndexedStack(
+        index: pages.indexWhere((t) => t.id == _tab),
+        children: [for (final t in pages) page(t.id)],
+      ),
+      bottomNavigationBar: BottomTabs(
+        tabs: tabs,
+        current: _tab,
+        name: api.me?['name']?.toString() ?? '',
+        photo: api.me?['photo']?.toString(),
+        onTap: (id) {
+          if (id == 'new') {
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewRequestScreen()));
             return;
           }
-          setState(() => _i = i);
+          setState(() => _tab = id);
         },
-        destinations: [
-          for (final t in tabs)
-            NavigationDestination(
-              icon: Icon(t.icon, size: t.id == 'new' ? 30 : 24, color: t.id == 'new' ? Theme.of(context).colorScheme.primary : null),
-              selectedIcon: Icon(t.selected),
-              label: t.label,
-            ),
-        ],
       ),
     );
   }
-}
-
-class _Tab {
-  const _Tab(this.id, this.label, this.icon, this.selected);
-  final String id, label;
-  final IconData icon, selected;
 }

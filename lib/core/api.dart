@@ -84,7 +84,7 @@ class Api extends ChangeNotifier {
           body: jsonEncode({'email': email.trim().toLowerCase(), 'password': password, 'returnSecureToken': true}),
         )
         .timeout(_timeout);
-    final body = _decode(r.body);
+    final body = _decode(utf8.decode(r.bodyBytes, allowMalformed: true));
     if (r.statusCode != 200) {
       final code = (body['error']?['message'] ?? '').toString();
       if (code.startsWith('TOO_MANY_ATTEMPTS')) throw ApiError('Too many attempts. Wait a few minutes and try again.');
@@ -158,7 +158,7 @@ class Api extends ChangeNotifier {
     } catch (_) {
       throw ApiError('No connection. Check your internet and try again.');
     }
-    final data = _decode(r.body);
+    final data = _decode(utf8.decode(r.bodyBytes, allowMalformed: true));
     if (r.statusCode == 401 && auth && path != '/api/session/mfa') {
       await _clear();
       notifyListeners();

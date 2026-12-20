@@ -28,6 +28,47 @@ final _data = <String, Object>{
       {'id': 't1', 'title': 'Call the printer about stock', 'status': 'todo', 'dueDate': '2026-12-21'}
     ],
   },
+  '/api/app/home': {
+    'hello': 'Good morning, Ada',
+    'date': 'Sunday, 20 December',
+    'canCreate': true,
+    'lenses': [
+      {'id': 'group', 'label': 'Group'},
+      {'id': 'prints', 'label': 'Prints'}
+    ],
+    'current': 'group',
+    'figuresTitle': 'Jobs and orders',
+    'attention': [
+      {'label': 'Requests past the response target', 'n': 2, 'href': '/admin/requests?status=new'},
+      {'label': 'Quotes awaiting approval', 'n': 0, 'href': '/admin/approvals'}
+    ],
+    'notes': [],
+    'figures': [
+      {'label': 'New requests', 'value': 3, 'text': '3', 'icon': 'list', 'href': '/admin/requests?status=new'},
+      {'label': 'Income, 30 days', 'value': 1250000, 'text': '₦1,250,000', 'icon': 'coins', 'tone': 'success'},
+      {'label': 'Overdue orders', 'value': 1, 'text': '1', 'icon': 'clock', 'tone': 'danger', 'href': '/admin/orders'}
+    ],
+    'menu': [
+      {'href': '/admin/requests', 'label': 'Requests', 'icon': 'list'},
+      {'href': '/admin/finance', 'label': 'Money', 'icon': 'wallet'}
+    ],
+    'panels': [
+      {
+        'title': 'Open requests by division',
+        'body': {'kind': 'list', 'rows': [{'label': 'Zulhaco Prints', 'value': 4}]}
+      },
+      {
+        'title': 'Due soon',
+        'action': {'label': 'All orders', 'href': '/admin/orders'},
+        'body': {
+          'kind': 'rows',
+          'rows': [
+            {'ref': 'ZP-0002', 'href': '/admin/orders/o1', 'text': 'Kano Traders Ltd', 'right': {'text': '2d overdue', 'tone': 'danger'}}
+          ]
+        }
+      }
+    ],
+  },
   '/api/app/requests': {
     'items': [
       {'id': 'r1', 'ref': 'ZP-0001', 'name': 'Amina Bello', 'divisionLabel': 'Zulhaco Prints', 'service': 'Flex banner', 'status': 'new', 'createdMs': 1, 'source': 'online'}
@@ -57,7 +98,8 @@ final _data = <String, Object>{
 };
 
 Api _api() {
-  final api = Api(client: MockClient((r) async => http.Response(jsonEncode(_data[r.url.path] ?? {}), 200)));
+  final api = Api(client: MockClient((r) async => http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? {})), 200,
+      headers: {'content-type': 'application/json; charset=utf-8'})));
   api.state = AuthState.signedIn;
   api.me = {
     'name': 'Ada Lovelace',
@@ -85,13 +127,26 @@ Future<void> _pump(WidgetTester t, Widget w, {double scale = 1, Brightness b = B
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
-  testWidgets('Today shows figures, requests waiting and tasks', (t) async {
+  testWidgets('Home shows the website blocks: attention, figures, menu, panels', (t) async {
     await _pump(t, const Shell());
+    expect(find.text('Good morning, Ada'), findsOneWidget);
+    expect(find.text('Requests past the response target'), findsOneWidget);
+    expect(find.text('Quotes awaiting approval'), findsNothing); // zero rows hidden, as on the website
     expect(find.text('New requests'), findsOneWidget);
     expect(find.text('₦1,250,000'), findsOneWidget);
-    expect(find.text('Amina Bello'), findsOneWidget);
-    expect(find.text('Call the printer about stock'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Money'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Money'), findsOneWidget); // menu tile
+    await t.scrollUntilVisible(find.textContaining('ZP-0002', findRichText: true), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('2d overdue'), findsOneWidget);
     expect(find.text('Requests'), findsWidgets); // bottom bar
+  });
+
+  testWidgets('A module not built yet opens the native placeholder', (t) async {
+    await _pump(t, const Shell());
+    await t.scrollUntilVisible(find.text('Money'), 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text('Money'));
+    await t.pumpAndSettle();
+    expect(find.text('This page is being built'), findsOneWidget);
   });
 
   testWidgets('Requests, call-backs, orders and profile tabs render', (t) async {

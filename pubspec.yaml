@@ -39,6 +39,7 @@ dependencies:
   webview_flutter: ^4.14.1
   mobile_scanner: ^7.5.1
   url_launcher: ^6.3.3
+  flutter_svg: ^2.6.0
 
 dev_dependencies:
   flutter_test:
@@ -59,6 +60,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/
+    - assets/licenses/
   fonts:
     - family: Inter
       fonts:
