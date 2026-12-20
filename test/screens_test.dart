@@ -266,7 +266,7 @@ void main() {
     await t.tap(find.text('Money'));
     await t.pumpAndSettle();
     expect(find.text('Overview'), findsWidgets); // Finance is native now
-    openHref(t.element(find.text('Overview').first), '/admin/payroll');
+    openHref(t.element(find.text('Overview').first), '/admin/governance');
     await t.pumpAndSettle();
     expect(find.text('This page is being built'), findsOneWidget);
   });
