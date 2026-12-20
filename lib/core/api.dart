@@ -153,6 +153,27 @@ class Api extends ChangeNotifier {
 
   Future<dynamic> delete(String path) => _send('DELETE', path);
 
+  /// A file the website sends as a download (CSV books, PDFs): its bytes and the file name it suggests.
+  Future<({Uint8List bytes, String name, String type})> download(String path, [Map<String, String>? query]) async {
+    final headers = <String, String>{if (_token != null) 'authorization': 'Bearer $_token'};
+    http.Response r;
+    try {
+      r = await http.Response.fromStream(
+          await _http.send(http.Request('GET', site(path, query))..headers.addAll(headers)).timeout(_timeout));
+    } on TimeoutException {
+      throw ApiError('The website took too long to answer. Try again.');
+    } catch (_) {
+      throw ApiError('No connection. Check your internet and try again.');
+    }
+    if (r.statusCode >= 400) {
+      final data = _decode(utf8.decode(r.bodyBytes, allowMalformed: true));
+      throw ApiError((data is Map ? data['error'] : null)?.toString() ?? 'Something went wrong (${r.statusCode}).', r.statusCode);
+    }
+    final cd = r.headers['content-disposition'] ?? '';
+    final name = RegExp(r'filename="?([^";]+)"?').firstMatch(cd)?.group(1) ?? path.split('/').last;
+    return (bytes: r.bodyBytes, name: name, type: (r.headers['content-type'] ?? 'application/octet-stream').split(';').first);
+  }
+
   /// Two-factor was just turned on from the app: the website hands back an upgraded session token.
   Future<void> adoptSession(Map r) async {
     if (r['token'] is! String) return;

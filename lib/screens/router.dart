@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../ui/kit.dart';
 import 'content.dart';
 import 'home.dart';
+import 'books.dart';
 import 'finance.dart';
 import 'finance_desks.dart';
 import 'invoices.dart';
@@ -48,6 +49,7 @@ Widget pageFor(String href) {
   if (p.length == 4 && p[1] == 'content') return ContentEditPage(type: p[2], id: p[3]);
   if (path == '/admin/finance') return FinancePage(query: q);
   if (path == '/admin/finance/invoices') return const InvoicesPage();
+  if (path == '/admin/finance/books') return BooksPage(query: q);
   if (path == '/admin/finance/payments') return const PaymentsPage();
   if (path == '/admin/finance/ledger') return const LedgerPage();
   if (path == '/admin/finance/expenses') return const ExpensesPage();

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zulhaco_admin/core/api.dart';
 import 'package:zulhaco_admin/core/theme.dart';
 import 'package:zulhaco_admin/main.dart';
+import 'package:zulhaco_admin/screens/books.dart';
 import 'package:zulhaco_admin/screens/finance.dart';
 import 'package:zulhaco_admin/screens/finance_desks.dart';
 import 'package:zulhaco_admin/screens/invoices.dart';
@@ -498,6 +499,12 @@ void main() {
     await _pump(t, const BudgetsPage());
     expect(find.text('₦45,000 of ₦50,000'), findsOneWidget);
     expect(find.text('Set budget'), findsNWidgets(5));
+
+    await _pump(t, const BooksPage());
+    expect(find.text('Download as spreadsheets'), findsOneWidget);
+    expect(find.text('Trial balance agrees'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Sales day book').last, 300, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Cash book'), findsWidgets);
 
     await _pump(t, const PaymentsPage());
     expect(find.text('Paystack is not configured yet. Add the keys in the hosting settings (see the README).'), findsNothing);
