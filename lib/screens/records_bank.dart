@@ -197,17 +197,17 @@ class BankTab extends StatelessWidget {
             cell: (s) {
               if (s['matched'] != null) {
                 final m = memo['${s['matched']}'] ?? '';
-                return SizedBox(width: double.infinity, child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                return Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   StatusPill(m.isNotEmpty ? 'Matched: ${m.length > 32 ? m.substring(0, 32) : m}' : 'Matched', tone: 'success'),
                   ZButton('Undo', size: 'sm', variant: BtnVariant.outline, onPressed: () => _call(context, 'bank.unlink', {'lineId': s['id']}, 'Unmatched.')),
-                ]));
+                ]);
               }
               final sign = (s['amount'] as num).sign;
-              return SizedBox(width: double.infinity, child: Wrap(spacing: 8, runSpacing: 8, children: [
+              return Wrap(spacing: 8, runSpacing: 8, children: [
                 ZButton('Record', size: 'sm', variant: BtnVariant.soft, onPressed: () => _post(context, s)),
                 if (onlyBooks.any((l) => (l['amountKobo'] as num).sign == sign))
                   ZButton('Match to an entry', size: 'sm', variant: BtnVariant.outline, onPressed: () => _link(context, s, onlyBooks)),
-              ]));
+              ]);
             },
           ),
         ],

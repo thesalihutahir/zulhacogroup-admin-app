@@ -9,6 +9,7 @@ import 'package:zulhaco_admin/core/api.dart';
 import 'package:zulhaco_admin/core/theme.dart';
 import 'package:zulhaco_admin/main.dart';
 import 'package:zulhaco_admin/screens/books.dart';
+import 'package:zulhaco_admin/screens/inventory.dart';
 import 'package:zulhaco_admin/screens/records.dart';
 import 'package:zulhaco_admin/screens/finance.dart';
 import 'package:zulhaco_admin/screens/finance_desks.dart';
@@ -208,7 +209,7 @@ final _posts = <(String, dynamic)>[];
 Api _api() {
   final api = Api(client: MockClient((r) async {
     if (r.method == 'POST') _posts.add((r.url.path, jsonDecode(r.body)));
-    return http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? recordsData['${r.url.path}?tab=${r.url.queryParameters['tab']}'] ?? financeData[r.url.path] ?? {})), 200,
+    return http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? recordsData['${r.url.path}?tab=${r.url.queryParameters['tab']}'] ?? financeData[r.url.path] ?? inventoryData[r.url.path] ?? {})), 200,
         headers: {'content-type': 'application/json; charset=utf-8'});
   }));
   api.state = AuthState.signedIn;
@@ -264,7 +265,7 @@ void main() {
     await t.tap(find.text('Money'));
     await t.pumpAndSettle();
     expect(find.text('Overview'), findsWidgets); // Finance is native now
-    openHref(t.element(find.text('Overview').first), '/admin/inventory');
+    openHref(t.element(find.text('Overview').first), '/admin/payroll');
     await t.pumpAndSettle();
     expect(find.text('This page is being built'), findsOneWidget);
   });
@@ -536,6 +537,41 @@ void main() {
     await t.dragUntilVisible(find.text('SMS charges'), find.byType(ListView).first, const Offset(0, -300));
     expect(find.text('Undo'), findsWidgets);
     expect(find.text('Record'), findsWidgets);
+  });
+
+  testWidgets('Stock and suppliers: stock, suppliers, purchases and the purchase drawer', (t) async {
+    await _pump(t, const InventoryPage());
+    expect(find.text('Stock and suppliers'), findsOneWidget);
+    expect(find.text('Low'), findsOneWidget);
+    expect(find.text('Move'), findsWidgets);
+    await t.tap(find.text('Move').first);
+    await t.pumpAndSettle();
+    expect(find.text('Move stock: A4 paper 80gsm'), findsOneWidget);
+    Navigator.of(t.element(find.text('Move stock: A4 paper 80gsm')), rootNavigator: true).pop();
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 500));
+
+    await t.tap(find.text('Suppliers'));
+    await t.pumpAndSettle();
+    expect(find.text('Inactive'), findsOneWidget);
+    expect(find.text('Ibrahim Sani · 08030000001'), findsOneWidget);
+
+    await t.ensureVisible(find.text('Purchases')); // the tabs scroll inside their pill
+    await t.pumpAndSettle();
+    await t.tap(find.text('Purchases'));
+    await t.pumpAndSettle();
+    expect(find.text('PO-2026-0002'), findsOneWidget);
+    await t.tap(find.text('New purchase'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, 'Ink set');
+    await t.enterText(find.byType(TextField).at(2), '65000');
+    await t.pump();
+    expect(find.text('Total ₦65,000'), findsOneWidget);
+    await t.tap(find.text('Add a line'));
+    await t.pumpAndSettle();
+    Navigator.of(t.element(find.text('Submit for approval')), rootNavigator: true).pop();
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 500));
   });
 
   testWidgets('Sign in and code screens', (t) async {
