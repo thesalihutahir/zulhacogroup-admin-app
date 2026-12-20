@@ -92,7 +92,7 @@ class DocSheet extends StatelessWidget {
       const SizedBox(height: 14),
       Text('${sheet['title'] ?? ''}'.toUpperCase(),
           style: base.copyWith(fontSize: titleSize, height: 1, fontWeight: FontWeight.w700, letterSpacing: -0.01 * titleSize)),
-      if (sheet['subtitle'] != null) ...[const SizedBox(height: 6), Text('${sheet['subtitle']}', style: base.copyWith(color: k.muted))],
+      if (sheet['subtitle'] != null) ...[Text('${sheet['subtitle']}', style: base.copyWith(color: k.muted))],
       if (boxes.isNotEmpty) ...[
         const SizedBox(height: 14),
         Container(
@@ -314,6 +314,8 @@ class DocTable extends StatelessWidget {
     final base = _doc(k.deep);
     final stack = columns.length > 2;
     final line = _ink.withValues(alpha: .08);
+    final neg = toneColorsOf(context, 'danger').$2;
+    TextStyle money(TextStyle t, String v) => v.startsWith('(') && v.endsWith(')') ? t.copyWith(color: neg) : t;
     Widget wrap(Widget child) => Container(
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
@@ -345,8 +347,11 @@ class DocTable extends StatelessWidget {
                       Expanded(
                         child: Text(rows[n][i],
                             textAlign: TextAlign.right,
-                            style: base.copyWith(
-                                fontWeight: totalRows.contains(n) ? FontWeight.w700 : (i == columns.length - 1 ? FontWeight.w600 : FontWeight.w400))),
+                            style: money(
+                                base.copyWith(
+                                    fontWeight:
+                                        totalRows.contains(n) ? FontWeight.w700 : (i == columns.length - 1 ? FontWeight.w600 : FontWeight.w400)),
+                                rows[n][i])),
                       ),
                     ]),
                   ),
@@ -380,8 +385,10 @@ class DocTable extends StatelessWidget {
               Expanded(
                 child: Text(i < rows[n].length ? rows[n][i] : '',
                     textAlign: i > 0 ? TextAlign.right : TextAlign.left,
-                    style: base.copyWith(
-                        fontWeight: totalRows.contains(n) ? FontWeight.w700 : (i == columns.length - 1 ? FontWeight.w600 : FontWeight.w400))),
+                    style: money(
+                        base.copyWith(
+                            fontWeight: totalRows.contains(n) ? FontWeight.w700 : (i == columns.length - 1 ? FontWeight.w600 : FontWeight.w400)),
+                        i < rows[n].length ? rows[n][i] : '')),
               ),
           ]),
         ),
@@ -428,6 +435,20 @@ class DocTotals extends StatelessWidget {
               ]),
             ),
       ]),
+    );
+  }
+}
+
+/// A heading inside a document (`.doc h3`): 14px semibold in the deep colour, 8px above the table.
+class DocHeading extends StatelessWidget {
+  const DocHeading(this.text, {super.key});
+  final String text;
+  @override
+  Widget build(BuildContext context) {
+    final k = DocScope.of(context).colors;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(text, style: _doc(k.deep).copyWith(fontSize: 14, fontWeight: FontWeight.w600)),
     );
   }
 }
