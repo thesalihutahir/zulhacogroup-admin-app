@@ -363,11 +363,9 @@ class Segmented extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
-    Widget box(double minWidth) => Container(
-        constraints: BoxConstraints(minWidth: minWidth),
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(999), boxShadow: c.shadowSm),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
+    // nav.jsx Tabs: w-fit max-w-full overflow-x-auto rounded-full bg-card p-1. The rounded box stays put and
+    // the tabs scroll inside it (clipped to the pill shape), so the box never runs off the screen edge.
+    Widget row() => Row(mainAxisSize: MainAxisSize.min, children: [
           for (final (id, label) in items)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -396,11 +394,24 @@ class Segmented extends StatelessWidget {
                 ),
               ),
             ),
-        ]));
-    // overflow-x-auto: scrolls sideways when the tabs do not fit.
-    if (!fill) return SingleChildScrollView(scrollDirection: Axis.horizontal, child: box(0));
-    return LayoutBuilder(
-        builder: (context, k) => SingleChildScrollView(scrollDirection: Axis.horizontal, child: box(k.maxWidth.isFinite ? k.maxWidth : 0)));
+        ]);
+    return LayoutBuilder(builder: (context, k) {
+      final max = k.maxWidth.isFinite ? k.maxWidth : double.infinity;
+      return Align(
+        alignment: Alignment.centerLeft,
+        widthFactor: 1,
+        child: Container(
+          constraints: BoxConstraints(maxWidth: max, minWidth: fill && max.isFinite ? max : 0),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(999), boxShadow: c.shadowSm),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.all(4),
+            child: fill && max.isFinite ? ConstrainedBox(constraints: BoxConstraints(minWidth: max - 8), child: row()) : row(),
+          ),
+        ),
+      );
+    });
   }
 }
 

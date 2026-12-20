@@ -804,7 +804,7 @@ Future<String?> promptSheet(BuildContext context,
   final text = TextEditingController();
   final r = await showZSheet<String>(context,
       title: title,
-      body: (ctx) => Field(label: label, child: ZInput(controller: text, lines: multiline ? 3 : 1, autofocus: true)),
+      body: (ctx) => Field(label: label.isEmpty ? null : label, child: ZInput(controller: text, lines: multiline ? 3 : 1, autofocus: true)),
       footer: (ctx) => [
             ZButton('Cancel', size: 'sm', variant: BtnVariant.outline, onPressed: () => Navigator.of(ctx).pop()),
             ZButton(confirmLabel,

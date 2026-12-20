@@ -7,6 +7,7 @@ import 'books.dart';
 import 'finance.dart';
 import 'finance_desks.dart';
 import 'invoices.dart';
+import 'records.dart';
 import 'hub.dart';
 import 'new_request.dart';
 import 'order_detail.dart';
@@ -50,6 +51,7 @@ Widget pageFor(String href) {
   if (path == '/admin/finance') return FinancePage(query: q);
   if (path == '/admin/finance/invoices') return const InvoicesPage();
   if (path == '/admin/finance/books') return BooksPage(query: q);
+  if (path == '/admin/finance/records') return RecordsPage(query: q);
   if (path == '/admin/finance/payments') return const PaymentsPage();
   if (path == '/admin/finance/ledger') return const LedgerPage();
   if (path == '/admin/finance/expenses') return const ExpensesPage();

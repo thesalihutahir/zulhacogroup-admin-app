@@ -9,6 +9,7 @@ import 'package:zulhaco_admin/core/api.dart';
 import 'package:zulhaco_admin/core/theme.dart';
 import 'package:zulhaco_admin/main.dart';
 import 'package:zulhaco_admin/screens/books.dart';
+import 'package:zulhaco_admin/screens/records.dart';
 import 'package:zulhaco_admin/screens/finance.dart';
 import 'package:zulhaco_admin/screens/finance_desks.dart';
 import 'package:zulhaco_admin/screens/invoices.dart';
@@ -207,7 +208,7 @@ final _posts = <(String, dynamic)>[];
 Api _api() {
   final api = Api(client: MockClient((r) async {
     if (r.method == 'POST') _posts.add((r.url.path, jsonDecode(r.body)));
-    return http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? financeData[r.url.path] ?? {})), 200,
+    return http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? recordsData['${r.url.path}?tab=${r.url.queryParameters['tab']}'] ?? financeData[r.url.path] ?? {})), 200,
         headers: {'content-type': 'application/json; charset=utf-8'});
   }));
   api.state = AuthState.signedIn;
@@ -514,6 +515,27 @@ void main() {
     await t.tap(find.text('Refunds'));
     await t.pumpAndSettle();
     expect(find.text('Refund'), findsOneWidget);
+  });
+
+  testWidgets('Company records: assets and bank tabs', (t) async {
+    await _pump(t, const RecordsPage(query: {'tab': 'assets'}));
+    expect(find.text('Cost of assets in use'), findsOneWidget);
+    expect(find.text('Add an asset'), findsOneWidget);
+    await t.ensureVisible(find.text('HP laptop'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('HP laptop'));
+    await t.pumpAndSettle();
+    expect(find.text('HP laptop'), findsNWidgets(3)); // the list link, the drawer title and its name field
+    Navigator.of(t.element(find.text('HP laptop').last), rootNavigator: true).pop();
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 500));
+
+    await _pump(t, const RecordsPage(key: ValueKey('bank'), query: {'tab': 'bank'}));
+    expect(find.text('Match automatically'), findsOneWidget);
+    expect(find.text('Bank statement closing'), findsOneWidget);
+    await t.dragUntilVisible(find.text('SMS charges'), find.byType(ListView).first, const Offset(0, -300));
+    expect(find.text('Undo'), findsWidgets);
+    expect(find.text('Record'), findsWidgets);
   });
 
   testWidgets('Sign in and code screens', (t) async {
