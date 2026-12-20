@@ -800,11 +800,19 @@ void disposeLater(List<ChangeNotifier> l) => Future.delayed(const Duration(milli
 
 /// useDialogs().prompt on a phone: a sheet with one text box. Returns the text, or null when cancelled.
 Future<String?> promptSheet(BuildContext context,
-    {required String title, required String label, String confirmLabel = 'OK', bool multiline = false, bool danger = false}) async {
+    {required String title, required String label, String? message, String confirmLabel = 'OK', bool multiline = false, bool danger = false}) async {
   final text = TextEditingController();
   final r = await showZSheet<String>(context,
       title: title,
-      body: (ctx) => Field(label: label.isEmpty ? null : label, child: ZInput(controller: text, lines: multiline ? 3 : 1, autofocus: true)),
+      body: (ctx) {
+        final f = Field(label: label.isEmpty ? null : label, child: ZInput(controller: text, lines: multiline ? 3 : 1, autofocus: true));
+        if (message == null) return f;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(message, style: T.base.copyWith(color: C.of(ctx).muted)),
+          const SizedBox(height: 12),
+          f,
+        ]);
+      },
       footer: (ctx) => [
             ZButton('Cancel', size: 'sm', variant: BtnVariant.outline, onPressed: () => Navigator.of(ctx).pop()),
             ZButton(confirmLabel,
