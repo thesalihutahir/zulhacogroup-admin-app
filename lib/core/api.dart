@@ -37,6 +37,16 @@ class Api extends ChangeNotifier {
   String? _firebaseKey;
   int minBuild = 0;
 
+  /// The public Firebase web key (also used to start phone notifications).
+  String? get firebaseKey => _firebaseKey;
+
+  /// Phone notification ids from the website ({appId, senderId, projectId}); null until the Android app is set up
+  /// in Firebase, and then the app simply has no phone notifications.
+  Map<String, dynamic>? pushConfig;
+
+  /// Runs just before signing out (the phone stops getting this person's notifications).
+  Future<void> Function()? beforeSignOut;
+
   String? get token => _token;
 
   /// Appearance (Light, Dark or follow this device), kept on this phone like the website's ThemeToggle.
@@ -77,6 +87,7 @@ class Api extends ChangeNotifier {
       final c = await _send('GET', '/api/app/config', auth: false);
       _firebaseKey = c['firebaseApiKey'] as String?;
       minBuild = (c['minAppBuild'] as num?)?.toInt() ?? 0;
+      pushConfig = c['push'] is Map ? Map<String, dynamic>.from(c['push'] as Map) : null;
       notifyListeners();
     } catch (_) {}
   }
@@ -136,6 +147,9 @@ class Api extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    try {
+      await beforeSignOut?.call().timeout(const Duration(seconds: 5));
+    } catch (_) {/* signing out never waits on the network */}
     await _clear();
     notifyListeners();
   }

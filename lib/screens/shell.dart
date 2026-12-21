@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
 import '../core/config.dart';
+import '../core/push.dart';
 import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/forms.dart';
@@ -32,12 +33,18 @@ class _ShellState extends State<Shell> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _count());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _count();
+      final h = PhonePush.takePending(); // the app was opened by tapping a notification
+      if (h != null) shellNav.currentState?.push(routeFor(h));
+    });
     _poll = Timer.periodic(const Duration(minutes: 1), (_) => _count());
+    PhonePush.received.addListener(_count);
   }
 
   @override
   void dispose() {
+    PhonePush.received.removeListener(_count);
     _poll?.cancel();
     super.dispose();
   }

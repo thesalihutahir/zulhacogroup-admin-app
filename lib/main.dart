@@ -3,13 +3,16 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/api.dart';
 import 'core/config.dart';
+import 'core/push.dart';
 import 'core/theme.dart';
 import 'screens/shell.dart';
 import 'screens/sign_in.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final api = Api()..start();
+  final api = Api();
+  PhonePush(api);
+  api.start();
   runApp(ApiScope(api: api, child: const ZulhacoAdmin()));
 }
 

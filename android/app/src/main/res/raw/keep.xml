@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The notification sounds are played by Android through their channels, never referenced from code,
+     so release shrinking must keep them. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/zulhaco,@raw/zulhaco_money,@drawable/ic_notify" />
