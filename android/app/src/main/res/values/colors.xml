@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The group primary from the website's tokens.css (--c-primary 0 122 173). -->
+    <!-- The group primary from the website's tokens.css (c-primary, rgb 0 122 173). -->
     <color name="notify_tint">#007AAD</color>
 </resources>
