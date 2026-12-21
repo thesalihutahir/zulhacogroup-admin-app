@@ -336,7 +336,7 @@ void main() {
 
   testWidgets('Job page: steps, the Now card, tabs', (t) async {
     await _pump(t, const RequestDetailScreen(id: 'j1'));
-    expect(find.text('In production'), findsOneWidget); // a step label
+    expect(find.text('production'), findsOneWidget); // a step label (In production)
     expect(find.text('Sales: Ada · Production: Bayo'), findsOneWidget);
     expect(find.text('Hand over'), findsOneWidget);
     expect(find.textContaining('₦22,500 is still owed'), findsOneWidget);
