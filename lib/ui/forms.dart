@@ -127,9 +127,17 @@ List<Opt> optsFrom(dynamic list) => [
 /// Select: looks like the input with a down arrow; on a phone it opens a bottom sheet list (Popover sheetOnPhone).
 class ZSelect extends StatelessWidget {
   const ZSelect(
-      {super.key, required this.value, required this.options, required this.onChanged, this.placeholder = 'Select…', this.title, this.enabled = true});
+      {super.key,
+      required this.value,
+      required this.options,
+      required this.onChanged,
+      this.placeholder = 'Select…',
+      this.title,
+      this.enabled = true,
+      this.hints = const {}});
   final String value;
   final List<Opt> options;
+  final Map<String, String> hints; // option hint lines (`hint` in the website's options)
   final ValueChanged<String> onChanged;
   final String placeholder;
   final String? title;
@@ -146,7 +154,7 @@ class ZSelect extends StatelessWidget {
         onTap: !enabled
             ? null
             : () async {
-                final v = await pickOption(context, title: title ?? placeholder, options: options, value: value);
+                final v = await pickOption(context, title: title ?? placeholder, options: options, value: value, hints: hints);
                 if (v != null) onChanged(v);
               },
         child: ConstrainedBox(
@@ -218,26 +226,93 @@ Future<R?> showZSheet<R>(BuildContext context,
 }
 
 /// Listbox in a sheet: 44px rows, rounded-lg, the chosen one in link colour with a tick.
-Future<String?> pickOption(BuildContext context, {required String title, required List<Opt> options, String? value}) =>
+Future<String?> pickOption(BuildContext context,
+        {required String title, required List<Opt> options, String? value, Map<String, String> hints = const {}}) =>
     showZSheet<String>(context, title: title, body: (ctx) {
-      final c = C.of(ctx);
       return Column(children: [
-        for (final o in options)
-          InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () => Navigator.of(ctx).pop(o.value),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 44),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(color: o.value == value ? c.panel : null, borderRadius: BorderRadius.circular(8)),
-              child: Row(children: [
-                Expanded(child: Text(o.label, style: T.sm.copyWith(color: o.value == value ? c.link : c.fg))),
-                if (o.value == value) ZIcon('check', size: 16, color: c.link),
-              ]),
-            ),
-          ),
+        for (final o in options) _optionRow(ctx, o, o.value == value, hints[o.value], () => Navigator.of(ctx).pop(o.value)),
       ]);
     });
+
+/// One Listbox row: label (and its hint under it), link colour and a tick when chosen.
+Widget _optionRow(BuildContext ctx, Opt o, bool sel, String? hint, VoidCallback onTap) {
+  final c = C.of(ctx);
+  return InkWell(
+    borderRadius: BorderRadius.circular(8),
+    onTap: onTap,
+    child: Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(color: sel ? c.panel : null, borderRadius: BorderRadius.circular(8)),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(o.label, style: T.sm.copyWith(color: sel ? c.link : c.fg)),
+            if (hint != null) Text(hint, style: T.xs.copyWith(color: c.muted)),
+          ]),
+        ),
+        if (sel) ZIcon('check', size: 16, color: c.link),
+      ]),
+    ),
+  );
+}
+
+/// MultiSelect (forms.jsx): the chosen labels as small panel chips in the box; the sheet stays open and each tap
+/// adds or removes one.
+class ZMultiSelect extends StatelessWidget {
+  const ZMultiSelect({super.key, required this.value, required this.options, required this.onChanged, this.placeholder = 'Select…', this.title});
+  final List<String> value;
+  final List<Opt> options;
+  final ValueChanged<List<String>> onChanged;
+  final String placeholder;
+  final String? title;
+  @override
+  Widget build(BuildContext context) {
+    final c = C.of(context);
+    final labels = options.where((o) => value.contains(o.value)).map((o) => o.label).toList();
+    return Material(
+      color: c.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: c.line)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () {
+          var cur = [...value];
+          showZSheet<void>(context, title: title ?? placeholder, body: (ctx) => StatefulBuilder(
+                builder: (ctx, set) => Column(children: [
+                  for (final o in options)
+                    _optionRow(ctx, o, cur.contains(o.value), null, () {
+                      set(() => cur = cur.contains(o.value) ? cur.where((x) => x != o.value).toList() : [...cur, o.value]);
+                      onChanged(cur);
+                    }),
+                ]),
+              ));
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(children: [
+              Expanded(
+                child: labels.isEmpty
+                    ? Text(placeholder, style: T.base.copyWith(fontSize: 16, color: c.muted.withValues(alpha: .7)))
+                    : Wrap(spacing: 4, runSpacing: 4, children: [
+                        for (final l in labels)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(999)),
+                            child: Text(l, style: T.xs.copyWith(color: c.fg)),
+                          ),
+                      ]),
+              ),
+              const SizedBox(width: 8),
+              ZIcon('down', size: 18, color: c.muted),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// DropdownMenu on a phone: a sheet of 44px actions with icons; danger ones in red.
 typedef MenuItem = ({String label, String? icon, bool danger, VoidCallback? onTap});
@@ -521,18 +596,20 @@ Future<R?> showZDrawer<R>(BuildContext context,
 
 /// Checkbox (forms.jsx): 20px box, rounded-md, 2px line border; primary fill with a tick when checked.
 class ZCheckbox extends StatelessWidget {
-  const ZCheckbox({super.key, required this.value, required this.onChanged, this.label});
+  const ZCheckbox({super.key, required this.value, required this.onChanged, this.label, this.note, this.enabled = true});
   final bool value;
   final ValueChanged<bool> onChanged;
   final String? label;
+  final String? note; // a small muted note after the label (`ml-2 text-xs text-muted`)
+  final bool enabled; // `disabled`: opacity-50 and no tap
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
-    return Semantics(
+    final box = Semantics(
       checked: value,
       label: label,
       child: InkWell(
-        onTap: () => onChanged(!value),
+        onTap: enabled ? () => onChanged(!value) : null,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 28),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -550,12 +627,67 @@ class ZCheckbox extends StatelessWidget {
             ),
             if (label != null) ...[
               const SizedBox(width: 12),
-              Expanded(child: Text(label!, style: T.base.copyWith(color: c.fg))),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: label!),
+                    if (note != null) TextSpan(text: '  $note', style: T.xs.copyWith(color: c.muted)),
+                  ]),
+                  style: T.base.copyWith(color: c.fg),
+                ),
+              ),
             ],
           ]),
         ),
       ),
     );
+    return enabled ? box : Opacity(opacity: .5, child: box);
+  }
+}
+
+/// RadioGroup (forms.jsx): 20px rings with a filled dot, label and an optional muted hint under it; 8px apart.
+class ZRadioGroup extends StatelessWidget {
+  const ZRadioGroup({super.key, required this.value, required this.options, required this.onChanged, this.hints = const {}});
+  final String value;
+  final List<Opt> options;
+  final Map<String, String> hints;
+  final ValueChanged<String> onChanged;
+  @override
+  Widget build(BuildContext context) {
+    final c = C.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final (i, o) in options.indexed) ...[
+        if (i > 0) const SizedBox(height: 8),
+        Semantics(
+          inMutuallyExclusiveGroup: true,
+          checked: o.value == value,
+          label: o.label,
+          child: InkWell(
+            onTap: () => onChanged(o.value),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                margin: const EdgeInsets.only(top: 2),
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                    color: c.card, shape: BoxShape.circle, border: Border.all(color: o.value == value ? c.primary : c.line, width: 2)),
+                alignment: Alignment.center,
+                child: o.value == value
+                    ? Container(width: 10, height: 10, decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle))
+                    : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(o.label, style: T.base.copyWith(color: c.fg)),
+                  if (hints[o.value] != null) Text(hints[o.value]!, style: T.sm.copyWith(color: c.muted)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ],
+    ]);
   }
 }
 
@@ -876,4 +1008,80 @@ Future<bool> actionDrawer(BuildContext context,
       : await showZDrawer<bool>(context, title: title, body: content, footer: footer);
   disposeLater([busy, tick]);
   return r == true;
+}
+
+String _p2(int n) => '$n'.padLeft(2, '0');
+
+/// TimePicker (forms.jsx): looks like the input with a clock icon; a sheet with an hours list and a minutes list
+/// (5-minute steps). Picking an hour changes it in place; picking the minutes also closes. Value "HH:MM" or "".
+class ZTimePicker extends StatelessWidget {
+  const ZTimePicker({super.key, required this.value, required this.onChanged, this.placeholder = 'Choose a time', this.step = 5});
+  final String value;
+  final ValueChanged<String> onChanged;
+  final String placeholder;
+  final int step;
+  @override
+  Widget build(BuildContext context) {
+    final c = C.of(context);
+    return Material(
+      color: c.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: c.line)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () {
+          var cur = value;
+          showZSheet<void>(context, title: placeholder, body: (ctx) => StatefulBuilder(builder: (ctx, set) {
+                final p = cur.isEmpty ? null : cur.split(':').map(int.parse).toList();
+                Widget list(String label, List<int> items, int? sel, ValueChanged<int> pick) => Expanded(
+                      child: Semantics(
+                        label: label,
+                        child: Container(
+                          height: 224,
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(color: c.panel.withValues(alpha: .5), borderRadius: BorderRadius.circular(8)),
+                          child: ListView(children: [
+                            for (final x in items)
+                              InkWell(
+                                borderRadius: BorderRadius.circular(6),
+                                onTap: () => pick(x),
+                                child: Container(
+                                  height: 40,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(color: x == sel ? c.primary : null, borderRadius: BorderRadius.circular(6)),
+                                  child: Text(_p2(x), style: T.sm.copyWith(color: x == sel ? c.onPrimary : c.fg, fontFeatures: T.tabular)),
+                                ),
+                              ),
+                          ]),
+                        ),
+                      ),
+                    );
+                return Row(children: [
+                  list('Hours', List.generate(24, (i) => i), p?[0], (h) {
+                    set(() => cur = '${_p2(h)}:${_p2(p?[1] ?? 0)}');
+                    onChanged(cur);
+                  }),
+                  const SizedBox(width: 8),
+                  list('Minutes', List.generate(60 ~/ step, (i) => i * step), p?[1], (m) {
+                    onChanged('${_p2(p?[0] ?? 9)}:${_p2(m)}');
+                    Navigator.of(ctx).pop();
+                  }),
+                ]);
+              }));
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(children: [
+              Expanded(
+                child: Text(value.isEmpty ? placeholder : value,
+                    style: T.base.copyWith(fontSize: 16, color: value.isEmpty ? c.muted.withValues(alpha: .7) : c.fg)),
+              ),
+              ZIcon('clock', size: 18, color: c.muted),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../main.dart';
 import '../ui/kit.dart';
+import 'admin_system.dart' show ActivityRows;
 import 'router.dart';
 
 /// Home, exactly as the website's phone Home: greeting, view switch, figures, menu tiles and the panels below.
@@ -83,7 +84,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 16),
         ],
         if (notes.isNotEmpty) ...[_Notes(notes), const SizedBox(height: 16)],
-        if (d['attention'] != null) ...[_Attention(List<Map>.from(d['attention'])), const SizedBox(height: 16)],
+        if (d['attention'] != null) ...[AttentionCard(List<Map>.from(d['attention'])), const SizedBox(height: 16)],
         Heading(d['figuresTitle'] ?? 'Jobs and orders',
             action: _arranging == 'figures' ? null : 'Arrange', onAction: () => setState(() => _arranging = 'figures')),
         if (_arranging == 'figures')
@@ -123,8 +124,8 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 /// "Needs attention": the navy hero card.
-class _Attention extends StatelessWidget {
-  const _Attention(this.items);
+class AttentionCard extends StatelessWidget {
+  const AttentionCard(this.items, {super.key});
   final List<Map> items;
   @override
   Widget build(BuildContext context) {
@@ -235,21 +236,7 @@ class HomePanel extends StatelessWidget {
                 ],
               ]);
       case 'activity':
-        final rows = List<Map>.from(body['rows'] ?? []);
-        content = rows.isEmpty
-            ? Text('No activity yet.', style: T.sm.copyWith(color: c.muted))
-            : Column(children: [
-                for (final r in rows)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(color: c.tint, borderRadius: BorderRadius.circular(12)),
-                      child: Text('${r['text'] ?? ''}', style: T.sm.copyWith(color: c.fg)),
-                    ),
-                  ),
-              ]);
+        content = ActivityRows(List<Map>.from(body['rows'] ?? []));
       default:
         final rows = List<Map>.from(body['rows'] ?? []);
         content = rows.isEmpty

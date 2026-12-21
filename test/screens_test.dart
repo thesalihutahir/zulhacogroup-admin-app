@@ -11,6 +11,7 @@ import 'package:zulhaco_admin/main.dart';
 import 'package:zulhaco_admin/screens/books.dart';
 import 'package:zulhaco_admin/screens/inventory.dart';
 import 'package:zulhaco_admin/screens/payroll.dart';
+import 'package:zulhaco_admin/screens/admin_system.dart';
 import 'package:zulhaco_admin/screens/aid.dart';
 import 'package:zulhaco_admin/screens/governance.dart';
 import 'package:zulhaco_admin/screens/people.dart';
@@ -213,7 +214,7 @@ final _posts = <(String, dynamic)>[];
 Api _api() {
   final api = Api(client: MockClient((r) async {
     if (r.method == 'POST') _posts.add((r.url.path, jsonDecode(r.body)));
-    return http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? recordsData['${r.url.path}?tab=${r.url.queryParameters['tab']}'] ?? financeData[r.url.path] ?? inventoryData[r.url.path] ?? payrollData[r.url.path] ?? peopleData[r.url.path] ?? governanceData[r.url.path] ?? aidData[r.url.path] ?? {})), 200,
+    return http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? recordsData['${r.url.path}?tab=${r.url.queryParameters['tab']}'] ?? financeData[r.url.path] ?? inventoryData[r.url.path] ?? payrollData[r.url.path] ?? peopleData[r.url.path] ?? governanceData[r.url.path] ?? aidData[r.url.path] ?? systemData[r.url.path] ?? {})), 200,
         headers: {'content-type': 'application/json; charset=utf-8'});
   }));
   api.state = AuthState.signedIn;
@@ -231,6 +232,8 @@ Api _api() {
   };
   return api;
 }
+
+Finder _vertical() => find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first;
 
 Future<void> _pump(WidgetTester t, Widget w, {double scale = 1, Brightness b = Brightness.light}) async {
   t.view.physicalSize = const Size(360 * 3, 740 * 3);
@@ -269,7 +272,7 @@ void main() {
     await t.tap(find.text('Money'));
     await t.pumpAndSettle();
     expect(find.text('Overview'), findsWidgets); // Finance is native now
-    openHref(t.element(find.text('Overview').first), '/admin/users');
+    openHref(t.element(find.text('Overview').first), '/admin/pay/x');
     await t.pumpAndSettle();
     expect(find.text('This page is being built'), findsOneWidget);
   });
@@ -705,6 +708,84 @@ void main() {
     Navigator.of(t.element(find.text('Erase data for client@zulhaco.test?')), rootNavigator: true).pop();
     await t.pumpAndSettle();
     await t.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('Accounts, roles, settings, activity and system health', (t) async {
+    _posts.clear();
+    await _pump(t, const UsersPage());
+    expect(find.text('Accounts'), findsWidgets);
+    expect(find.text('Protected'), findsOneWidget);
+    expect(find.text('Director'), findsOneWidget);
+    expect(find.text('CEO · All'), findsOneWidget);
+    await t.tap(find.text('Add staff'));
+    await t.pumpAndSettle();
+    expect(find.text('Add staff member'), findsOneWidget);
+    expect(find.text('Roles (one person can hold several)'), findsOneWidget);
+    await t.tap(find.text('Add another role'));
+    await t.pumpAndSettle();
+    expect(find.text('Remove this role'), findsNWidgets(2));
+    Navigator.of(t.element(find.text('Add staff member')), rootNavigator: true).pop();
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 500));
+
+    await _pump(t, const RolesPage());
+    expect(find.text('Roles and permissions'), findsOneWidget);
+    expect(find.text('Custom'), findsOneWidget);
+    await t.ensureVisible(find.text('Print checker'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Print checker'));
+    await t.pumpAndSettle();
+    expect(find.text('Edit Print checker'), findsOneWidget);
+    expect(find.text('Save role'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
+    Navigator.of(t.element(find.text('Edit Print checker')), rootNavigator: true).pop();
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 500));
+    await t.ensureVisible(find.text('Super Admin'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Super Admin'));
+    await t.pumpAndSettle();
+    expect(find.text('Super Admin (built-in)'), findsOneWidget);
+    expect(find.text('Save role'), findsNothing); // built-in roles are locked
+    Navigator.of(t.element(find.text('Super Admin (built-in)')), rootNavigator: true).pop();
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 500));
+
+    await _pump(t, const ActivityPage());
+    expect(find.text('Activity log'), findsOneWidget);
+    await t.tap(find.textContaining('Members (shareholders)').first);
+    await t.pumpAndSettle();
+    expect(find.text('Who'), findsOneWidget);
+    expect(find.text('Test CFO (cfo@zulhaco.test)'), findsOneWidget);
+    Navigator.of(t.element(find.text('Who')), rootNavigator: true).pop();
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 500));
+
+    await _pump(t, const SystemPage());
+    expect(find.text('Response-time reminders'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Session signing key'), 300, scrollable: _vertical());
+    await t.pumpAndSettle();
+    expect(find.text('Set'), findsWidgets);
+    await t.scrollUntilVisible(find.text('Clear and go live'), 300, scrollable: _vertical());
+    await t.pumpAndSettle();
+    await t.tap(find.text('Clear and go live'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('switches test data off on this site for good'), findsOneWidget);
+
+    await _pump(t, const SettingsPage());
+    expect(find.text('Contact details'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Save settings'), 300, scrollable: _vertical());
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save settings'));
+    await t.pumpAndSettle();
+    final saved = _posts.last;
+    expect(saved.$1, '/api/admin/settings');
+    expect(saved.$2['phones'], ['09061753717', '07036030662']);
+    expect(saved.$2['schedule']['0'], isNull);
+    expect(saved.$2['schedule']['1'], [540, 1020]);
+    expect(saved.$2['leaveTypes'].length, 5);
+    expect(saved.$2['spendLimits'], {'eitherDirectorUpTo': 50000, 'cfoUpTo': 250000});
+    await t.pump(const Duration(seconds: 5)); // the toast
   });
 
   testWidgets('Sign in and code screens', (t) async {
