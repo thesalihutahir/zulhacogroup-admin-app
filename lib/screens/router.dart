@@ -19,6 +19,7 @@ import 'hub.dart';
 import 'new_request.dart';
 import 'order_detail.dart';
 import 'orders.dart';
+import 'job.dart';
 import 'marketing.dart';
 import 'me.dart';
 import 'reports.dart';
@@ -43,7 +44,8 @@ Widget pageFor(String href) {
   if (path == '/admin/requests') return RequestsPage(status: q['status'], division: q['division'], source: q['source']);
   if (p.length == 3 && p[1] == 'requests') return RequestDetailScreen(id: p[2]);
   if (path == '/admin/orders') return OrdersPage(division: q['division']);
-  if (p.length == 3 && p[1] == 'orders') return OrderDetailScreen(id: p[2]);
+  // The website opens an order's job page (21 Dec 2026); orders made without a request keep their own page.
+  if (p.length == 3 && p[1] == 'orders') return OrderToJob(id: p[2], fallback: () => OrderDetailScreen(id: p[2]));
   if (path == '/admin/tasks') return const TasksScreen();
   if (path == '/admin/scan') return const ScanScreen();
   if (p.length == 3 && p[1] == 'hub') return HubPage(hub: p[2]);
@@ -58,7 +60,7 @@ Widget pageFor(String href) {
   if (path == '/admin/finance') return FinancePage(query: q);
   // Old statement links: the statements are tabs on Finance now (finance/reports/page.js redirects the same way).
   if (path == '/admin/finance/reports') return FinancePage(query: {...q, 'view': q['view'] ?? 'pl'});
-  if (path == '/admin/finance/invoices') return const InvoicesPage();
+  if (path == '/admin/finance/invoices') return InvoicesPage(start: q['view'] == 'debtors' ? 'debtors' : 'open');
   if (path == '/admin/finance/books') return BooksPage(query: q);
   if (path == '/admin/finance/records') return RecordsPage(query: q);
   if (path == '/admin/inventory') return InventoryPage(tab: q['tab']);

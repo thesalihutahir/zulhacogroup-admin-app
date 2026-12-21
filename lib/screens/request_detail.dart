@@ -8,11 +8,13 @@ import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
+import 'job.dart';
 import 'page.dart';
 import 'router.dart';
 
-/// /admin/requests/[id], as on the website: customer, details, files, handling, quotes, conversation, history.
-/// Data: GET /api/app/requests/[id] (lib/request-page.js, the same loader as the website page).
+/// /admin/requests/[id]: the job page (job.dart) once the website sends `job` (the job flow, 21 Dec 2026); before
+/// that, the older request page: customer, details, files, handling, quotes, conversation, history.
+/// Data: GET /api/app/requests/[id] (lib/job-page.js, the same loader as the website page).
 class RequestDetailScreen extends StatefulWidget {
   const RequestDetailScreen({super.key, required this.id});
   final String id;
@@ -32,6 +34,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
       gap: 24,
       load: (_) async => Map<String, dynamic>.from(await api.get('/api/app/requests/${widget.id}') as Map),
       builder: (context, d, reload) {
+        if (d['job'] is Map) return jobPage(context, widget.id, d, reload);
         final c = C.of(context);
         final files = List<Map>.from(d['files'] ?? const []);
         final messages = List<Map>.from(d['messages'] ?? const []);
@@ -154,8 +157,17 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
 /// "Handle this request": assign, change status with a note, message the customer or leave an internal note.
 class RequestActions extends StatefulWidget {
   const RequestActions(
-      {super.key, required this.id, required this.status, required this.assignedTo, required this.staff, required this.statuses, required this.onDone});
-  final String id, status, assignedTo;
+      {super.key,
+      required this.id,
+      required this.status,
+      required this.assignedTo,
+      required this.staff,
+      required this.statuses,
+      required this.onDone,
+      this.chat = true,
+      this.title = 'Handle this request'});
+  final String id, status, assignedTo, title;
+  final bool chat;
   final List<Opt> staff, statuses;
   final Future<void> Function() onDone;
   @override
@@ -179,7 +191,7 @@ class _RequestActionsState extends State<RequestActions> {
   @override
   Widget build(BuildContext context) {
     final empty = _body.text.trim().isEmpty;
-    return SectionCard(title: 'Handle this request', big: true, gap: 16, children: [
+    return SectionCard(title: widget.title, big: true, gap: 16, children: [
       Field(
         label: 'Assigned to',
         child: ZSelect(
@@ -198,6 +210,7 @@ class _RequestActionsState extends State<RequestActions> {
       ZButton('Update', size: 'sm', block: true, variant: BtnVariant.soft, onPressed: _busy
           ? null
           : () => _call({'action': 'status', 'status': _s, 'note': _note.text.trim()}, 'Status updated.')),
+      if (widget.chat) ...[
       const SizedBox(height: 16),
       Field(
         label: 'Message or note',
@@ -215,14 +228,17 @@ class _RequestActionsState extends State<RequestActions> {
           : () async {
               if (await _call({'action': 'note', 'body': _body.text}, 'Internal note saved.')) setState(_body.clear);
             }),
+      ],
     ]);
   }
 }
 
-/// Attach a file (StaffUpload): who can see it, proof or not, then choose a file.
+/// Attach a file (StaffUpload): who can see it, proof or not, then choose a file. `proof`: the Design step's
+/// upload, shared with the client as a proof (then Send proof).
 class StaffUpload extends StatefulWidget {
-  const StaffUpload({super.key, required this.requestId, required this.onDone});
+  const StaffUpload({super.key, required this.requestId, required this.onDone, this.proof = false});
   final String requestId;
+  final bool proof;
   final Future<void> Function() onDone;
   @override
   State<StaffUpload> createState() => _StaffUploadState();
@@ -230,7 +246,8 @@ class StaffUpload extends StatefulWidget {
 
 class _StaffUploadState extends State<StaffUpload> {
   String _vis = 'customer';
-  bool _proof = false, _busy = false;
+  late bool _proof = widget.proof;
+  bool _busy = false;
   int _pct = 0;
 
   static const _ext = ['pdf', 'png', 'jpg', 'jpeg', 'svg', 'ai', 'psd', 'zip', 'docx']; // lib/constants.js ALLOWED_EXT
@@ -245,7 +262,7 @@ class _StaffUploadState extends State<StaffUpload> {
       final path = await api.uploadFile(
           name: f.name, size: size, bytes: f.readAsByteStream(), contentType: f.xFile.mimeType, onProgress: (p) => setState(() => _pct = p));
       await api.post('/api/admin/files',
-          {'requestId': widget.requestId, 'path': path, 'name': f.name, 'visibility': _vis, 'kind': _proof ? 'proof' : 'file'});
+          {'requestId': widget.requestId, 'path': path, 'name': f.name, 'visibility': _proof ? 'customer' : _vis, 'kind': _proof ? 'proof' : 'file'});
     }, done: 'File attached.');
     if (!mounted) return;
     setState(() => (_busy = false, _pct = 0));
@@ -253,7 +270,15 @@ class _StaffUploadState extends State<StaffUpload> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  Widget build(BuildContext context) {
+    if (widget.proof) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ZDropzone(onTap: _take, disabled: _busy, label: 'Drop the proof or tap to choose', hint: 'It is shared with the client as a proof'),
+        if (_pct > 0)
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text('Uploading $_pct%', style: T.sm.copyWith(color: C.of(context).muted))),
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Field(
           label: 'Who can see it?',
           child: ZSelect(
@@ -269,6 +294,7 @@ class _StaffUploadState extends State<StaffUpload> {
         if (_pct > 0)
           Padding(padding: const EdgeInsets.only(top: 12), child: Text('Uploading $_pct%', style: T.sm.copyWith(color: C.of(context).muted))),
       ]);
+  }
 }
 
 typedef _Line = ({TextEditingController description, TextEditingController qty, TextEditingController unitPrice, Map extra});
@@ -309,7 +335,8 @@ class _QuoteEditorState extends State<QuoteEditor> {
   }
 
   num get _total => _lines.fold<num>(0, (s, l) => s + _num(l.qty.text) * _num(l.unitPrice.text));
-  num get _tier => (widget.d['tierLimit'] as num?) ?? 50000000;
+  bool get _canCreate => widget.d['canCreateQuote'] == true;
+  bool get _director => (widget.d['job'] as Map?)?['can']?['director'] == true;
 
   void _load(Map q) => setState(() {
         _qid = '${q['id']}';
@@ -361,8 +388,8 @@ class _QuoteEditorState extends State<QuoteEditor> {
   Future<void> _markAccepted(Map q) async {
     final n = TextEditingController();
     final ok = await showZSheet<bool>(context,
-        title: 'Mark as accepted',
-        body: (ctx) => Field(label: 'How did the customer accept?', child: ZInput(controller: n, hint: 'Phone call, WhatsApp, in person…', autofocus: true)),
+        title: 'The client said yes',
+        body: (ctx) => Field(label: 'How did the client accept? (The bill is sent to them at once.)', child: ZInput(controller: n, hint: 'Phone call, WhatsApp, in person…', autofocus: true)),
         footer: (ctx) => [
               ZButton('Cancel', size: 'sm', variant: BtnVariant.outline, onPressed: () => Navigator.of(ctx).pop(false)),
               ZButton('Mark accepted', size: 'sm', onPressed: () => Navigator.of(ctx).pop(true)),
@@ -380,7 +407,6 @@ class _QuoteEditorState extends State<QuoteEditor> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final q in quotes) ...[
         Builder(builder: (context) {
-          final need = ((q['total'] as num?) ?? 0) > _tier ? 2 : 1;
           final got = (q['approvals'] as List?)?.length ?? 0;
           final pending = q['status'] == 'draft' || q['status'] == 'pending_approval';
           final names = [for (final a in List<Map>.from(q['approvals'] ?? const [])) a['name']].join(', ');
@@ -388,11 +414,12 @@ class _QuoteEditorState extends State<QuoteEditor> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
                 Text('Quote v${q['version']} · ${naira(q['total'] as num?)}', style: T.lg.copyWith(color: c.fg)),
-                StatusPill('${q['statusLabel']}', tone: '${q['tone']}', dot: false),
+                StatusPill(q['status'] == 'pending_approval' ? 'Waiting for a director' : '${q['statusLabel']}',
+                    tone: '${q['tone']}', dot: false),
               ]),
               const SizedBox(height: 16),
               Text(
-                  'By ${q['createdByName']}${pending ? ' · approvals $got of $need${got > 0 ? ' ($names)' : ''}' : ((q['approvedByName'] ?? '') != '' ? ' · approved by ${q['approvedByName']}' : '')}',
+                  'By ${q['createdByName']}${got > 0 ? ' · approved by $names' : ''}${q['status'] == 'sent' ? ' · waiting for the client to accept' : ''}',
                   style: T.sm.copyWith(color: c.muted)),
               if (q['overrideNeed'] != null && q['overrideNeed'] != 'none') ...[
                 const SizedBox(height: 16),
@@ -402,17 +429,33 @@ class _QuoteEditorState extends State<QuoteEditor> {
                         : 'Below the list price: needs a director.',
                     style: T.sm.copyWith(color: warn)),
               ],
-              if (pending || q['status'] == 'sent' || (q['status'] == 'accepted' && !hasOrder)) ...[
+              if ((pending && _canCreate) ||
+                  (q['status'] == 'pending_approval' && _director) ||
+                  (q['status'] == 'sent' && _canCreate) ||
+                  (q['status'] == 'accepted' && !hasOrder)) ...[
                 const SizedBox(height: 16),
                 Wrap(spacing: 8, runSpacing: 8, children: [
-                  if (pending) ...[
-                    ZButton('Edit', size: 'sm', variant: BtnVariant.soft, onPressed: () => _load(q)),
-                    ZButton(need == 1 ? 'Approve and send' : 'Approve', icon: 'check', size: 'sm', onPressed: _busy
+                  if (pending && _canCreate) ZButton('Edit', size: 'sm', variant: BtnVariant.soft, onPressed: () => _load(q)),
+                  if (q['status'] == 'draft' && _canCreate)
+                    ZButton('Send to client', icon: 'mail', size: 'sm', onPressed: _busy
                         ? null
-                        : () => _run('/api/admin/quotes', {'action': 'approve_send', 'quoteId': q['id']},
-                            need == 1 ? 'Quote approved and sent.' : 'Approval recorded.')),
-                  ],
-                  if (q['status'] == 'sent')
+                        : () => _run(
+                            '/api/admin/quotes',
+                            {
+                              'action': 'send',
+                              'requestId': widget.requestId,
+                              'quoteId': q['id'],
+                              'items': q['items'],
+                              'notes': q['notes'] ?? '',
+                              'overrideReason': q['overrideReason'] ?? '',
+                              'validDays': q['validDays'],
+                            },
+                            'Quote sent to the client.')),
+                  if (q['status'] == 'pending_approval' && _director)
+                    ZButton('Approve price and send', icon: 'check', size: 'sm', onPressed: _busy
+                        ? null
+                        : () => _run('/api/admin/quotes', {'action': 'approve_send', 'quoteId': q['id']}, 'Approved.')),
+                  if (q['status'] == 'sent' && _canCreate)
                     ZButton('Mark accepted (offline)', size: 'sm', variant: BtnVariant.soft, onPressed: _busy ? null : () => _markAccepted(q)),
                   if (q['status'] == 'accepted' && !hasOrder)
                     ZButton('Create order', size: 'sm', onPressed: _busy
@@ -428,7 +471,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
         }),
         const SizedBox(height: 16),
       ],
-      if (widget.d['canCreateQuote'] == true)
+      if (_canCreate)
         SectionCard(title: _qid != null ? 'Edit draft' : 'New quote', big: true, gap: 16, children: [
           for (var i = 0; i < _lines.length; i++) ...[
             Container(
@@ -479,10 +522,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
           const SizedBox(height: 16),
           Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.end, alignment: WrapAlignment.spaceBetween, children: [
             SizedBox(width: 128, child: Field(label: 'Valid for (days)', child: ZInput(controller: _days, keyboard: TextInputType.number))),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('Total ${naira(_total)}', style: T.xl.copyWith(color: c.fg)),
-              if (_total > _tier) Text('Needs two executive approvals', style: T.sm.copyWith(color: c.muted)),
-            ]),
+            Text('Total ${naira(_total)}', style: T.xl.copyWith(color: c.fg)),
           ]),
           const SizedBox(height: 16),
           ZButton('Save draft', size: 'sm', block: true, variant: BtnVariant.soft, onPressed: _busy
@@ -491,10 +531,10 @@ class _QuoteEditorState extends State<QuoteEditor> {
                   if (await _run('/api/admin/quotes', {'action': 'save', ..._body()}, 'Draft saved.') != null) _reset();
                 }),
           const SizedBox(height: 8),
-          ZButton('Submit for approval', size: 'sm', block: true, onPressed: _busy
+          ZButton('Send to client', size: 'sm', block: true, onPressed: _busy
               ? null
               : () async {
-                  if (await _run('/api/admin/quotes', {'action': 'submit', ..._body()}, 'Submitted for approval.') != null) _reset();
+                  if (await _run('/api/admin/quotes', {'action': 'send', ..._body()}, 'Quote sent to the client.') != null) _reset();
                 }),
         ]),
     ]);

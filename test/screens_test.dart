@@ -136,6 +136,24 @@ final _data = <String, Object>{
     ],
     'priceList': [{'id': 'p1', 'name': 'Flex banner', 'unit': 'sq ft', 'minQty': 1, 'options': []}],
   },
+  '/api/app/requests/j1': {
+    'id': 'j1', 'ref': 'ZP-0009', 'name': 'Amina Bello', 'phone': '08030000000', 'email': 'a@example.com', 'divisionLabel': 'Zulhaco Prints',
+    'service': 'Flex banner', 'status': 'converted', 'createdMs': 1, 'assignedTo': 'u1',
+    'details': [{'label': 'Size', 'value': '6 ft x 3 ft'}, {'label': 'Delivery', 'value': 'Collection'}],
+    'files': [], 'messages': [], 'history': [], 'canEdit': true, 'staffList': [{'uid': 'u1', 'name': 'Ada'}],
+    'statusOptions': [{'value': 'converted', 'label': 'Converted'}], 'quotes': [], 'canCreateQuote': false,
+    'job': {
+      'step': 'ready', 'index': 5, 'stopped': false, 'held': false,
+      'steps': ['Request', 'Quote', 'Payment', 'Design', 'In production', 'Ready', 'Done'],
+      'badge': {'label': 'Ready', 'tone': 'info'}, 'team': 'Sales: Ada · Production: Bayo',
+      'owed': 22500, 'proofs': 1,
+      'can': {'quote': false, 'produce': true, 'chat': true, 'assign': true, 'pay': false, 'director': false},
+      'order': {'id': 'o9', 'status': 'ready', 'debt': false, 'closedHow': null}, 'invoice': null, 'showQuotes': false,
+      'orderPage': {'id': 'o9', 'total': 90000, 'paid': 67500, 'payments': [], 'invoicesShown': false, 'canEdit': false},
+      'history': [{'at': 1, 'by': 'Bayo', 'label': 'Ready', 'note': ''}],
+      'startTab': 'details',
+    },
+  },
   '/api/app/orders/o1': {
     'id': 'o1', 'ref': 'ZP-0002', 'name': 'Kano Traders Ltd', 'phone': '08030000000', 'divisionLabel': 'Zulhaco Prints',
     'status': 'in_production', 'total': 450000, 'paid': 315000, 'dueDate': '2026-12-01', 'createdMs': 1,
@@ -316,6 +334,27 @@ void main() {
     expect(find.text('Record a payment'), findsNothing); // only with payments:record
   });
 
+  testWidgets('Job page: steps, the Now card, tabs', (t) async {
+    await _pump(t, const RequestDetailScreen(id: 'j1'));
+    expect(find.text('In production'), findsOneWidget); // a step label
+    expect(find.text('Sales: Ada · Production: Bayo'), findsOneWidget);
+    expect(find.text('Hand over'), findsOneWidget);
+    expect(find.textContaining('₦22,500 is still owed'), findsOneWidget);
+    expect(find.text('Hand over and close'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('What they asked for'), 300, scrollable: _vertical());
+    expect(find.text('What they asked for'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Money'), -300, scrollable: _vertical());
+    await t.tap(find.text('Money'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Still to pay ₦22,500', findRichText: true), findsOneWidget);
+    await t.ensureVisible(find.text('More'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('More'));
+    await t.pumpAndSettle();
+    expect(find.text('Sales person and request status'), findsOneWidget);
+    expect(find.text('Send to customer'), findsNothing); // the chat lives on its own tab now
+  });
+
   testWidgets('Tasks: tabs with count, board, list, task drawer', (t) async {
     await _pump(t, const TasksScreen());
     expect(find.text('Tasks'), findsOneWidget);
@@ -358,8 +397,11 @@ void main() {
     expect(find.text('Since 01/12/2026 · 7 recovery codes left'), findsOneWidget);
     expect(find.text('Turn off'), findsNothing); // the role requires two-factor
     await _pump(t, const VerifyScreen(kind: 'o', keyRef: 'ZG-PR-2026-0004', sig: 'AB12CD34'));
-    expect(find.text('There is still ₦22,500 to pay. Collect it before handing over.'), findsOneWidget);
-    expect(find.text('Mark as collected'), findsOneWidget);
+    expect(
+        find.text(
+            'There is still ₦22,500 to pay. Collect it before handing over. If it is not paid, the job closes and the amount is recorded as owed.'),
+        findsOneWidget);
+    expect(find.text('Hand over and close'), findsOneWidget);
   });
 
   testWidgets('Approvals, customers, pricing and content', (t) async {
@@ -452,6 +494,9 @@ void main() {
     await _pump(t, const InvoicesPage());
     expect(find.text('INV-2026-0004'), findsOneWidget);
     expect(find.text('INV-2026-0005'), findsNothing); // paid: not on Open
+    expect(find.text('Owed after handover'), findsOneWidget);
+    await t.ensureVisible(find.text('Paid'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Paid'));
     await t.pumpAndSettle();
     expect(find.text('INV-2026-0005'), findsOneWidget);

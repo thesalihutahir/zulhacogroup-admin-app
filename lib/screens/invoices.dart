@@ -9,21 +9,26 @@ import '../ui/kit.dart';
 import 'page.dart';
 import 'router.dart';
 
-/// /admin/finance/invoices, as on the website (InvoicesView.jsx): Open, Overdue, Paid, All, a search, then the rows.
+/// /admin/finance/invoices, as on the website (InvoicesView.jsx): Open, Overdue, Owed after handover, Paid, All, a search,
+/// then the rows. ?view=debtors opens on Owed after handover (jobs closed with money still owed).
 /// Data: GET /api/app/finance/invoices (loadInvoices, the same rows as the website page).
 class InvoicesPage extends StatefulWidget {
-  const InvoicesPage({super.key});
+  const InvoicesPage({super.key, this.start = 'open'});
+  final String start;
   @override
   State<InvoicesPage> createState() => _InvoicesPageState();
 }
 
 class _InvoicesPageState extends State<InvoicesPage> {
-  String _tab = 'open', _q = '';
+  late String _tab = widget.start;
+  String _q = '';
 
   static bool _open(Map r) => r['status'] == 'issued' || r['status'] == 'part_paid';
 
   bool _show(Map r) =>
-      (_tab == 'all' || (_tab == 'open' ? _open(r) : (_tab == 'overdue' ? r['overdue'] == true : r['status'] == _tab))) &&
+      (_tab == 'all' || (_tab == 'open' ? _open(r) : (_tab == 'overdue'
+                  ? r['overdue'] == true
+                  : (_tab == 'debtors' ? r['debt'] == true : r['status'] == _tab)))) &&
       (_q.isEmpty || '${r['number']} ${r['ref']} ${r['customer']}'.toLowerCase().contains(_q.toLowerCase()));
 
   @override
@@ -37,8 +42,12 @@ class _InvoicesPageState extends State<InvoicesPage> {
             Align(
               alignment: Alignment.centerLeft,
               child: Segmented(
-                items: const [('open', 'Open'), ('overdue', 'Overdue'), ('paid', 'Paid'), ('all', 'All')],
-                badges: {'open': all.where(_open).length, 'overdue': all.where((r) => r['overdue'] == true).length},
+                items: const [('open', 'Open'), ('overdue', 'Overdue'), ('debtors', 'Owed after handover'), ('paid', 'Paid'), ('all', 'All')],
+                badges: {
+                  'open': all.where(_open).length,
+                  'overdue': all.where((r) => r['overdue'] == true).length,
+                  'debtors': all.where((r) => r['debt'] == true).length,
+                },
                 current: _tab,
                 onChanged: (v) => setState(() => _tab = v),
               ),

@@ -126,7 +126,7 @@ class _ScanScreenState extends State<ScanScreen> {
 }
 
 /// /v/{kind}/{key}/{sig}: a scanned check code (receipt, credit note, payslip, collection code), as the website's
-/// check page shows it. Data: GET /api/app/verify. Staff who may hand over a Ready job can Mark as collected.
+/// check page shows it. Data: GET /api/app/verify. Staff who may hand over a Ready job can Hand over and close.
 class VerifyScreen extends StatelessWidget {
   const VerifyScreen({super.key, required this.kind, required this.keyRef, required this.sig});
   final String kind, keyRef, sig;
@@ -183,7 +183,7 @@ class VerifyScreen extends StatelessWidget {
             else if (col['state'] == 'not_ready')
               Text('This job is not marked Ready yet, so it cannot be handed over from here.', style: T.sm.copyWith(color: c.muted))
             else
-              _Collect(id: '${col['id']}', owed: col['owed'] as String?),
+              _Collect(id: '${col['id']}', code: sig, owed: col['owed'] as String?),
           if (d['paper'] == true)
             Text('If anything here differs from the paper you hold, the paper has been changed. Call us on the numbers on our Contact page.',
                 style: T.sm.copyWith(color: c.muted)),
@@ -194,8 +194,8 @@ class VerifyScreen extends StatelessWidget {
 }
 
 class _Collect extends StatefulWidget {
-  const _Collect({required this.id, this.owed});
-  final String id;
+  const _Collect({required this.id, required this.code, this.owed});
+  final String id, code;
   final String? owed;
   @override
   State<_Collect> createState() => _CollectState();
@@ -211,7 +211,7 @@ class _CollectState extends State<_Collect> {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(color: sbg, borderRadius: BorderRadius.circular(20)),
-        child: Text('Marked as collected.', style: T.base.copyWith(color: sfg)),
+        child: Text('Handed over. The job is closed.', style: T.base.copyWith(color: sfg)),
       );
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -219,17 +219,18 @@ class _CollectState extends State<_Collect> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(color: wbg, borderRadius: BorderRadius.circular(20)),
-          child: Text('There is still ${widget.owed} to pay. Collect it before handing over.', style: T.sm.copyWith(color: wfg)),
+          child: Text(
+              'There is still ${widget.owed} to pay. Collect it before handing over. If it is not paid, the job closes and the amount is recorded as owed.', style: T.sm.copyWith(color: wfg)),
         ),
         const SizedBox(height: 16),
       ],
-      ZButton(state == 'busy' ? 'Saving…' : 'Mark as collected', icon: 'check', block: true, onPressed: state == 'busy'
+      ZButton(state == 'busy' ? 'Saving…' : 'Hand over and close', icon: 'check', block: true, onPressed: state == 'busy'
           ? null
           : () async {
               setState(() => state = 'busy');
               try {
-                await ApiScope.read(context).post('/api/admin/orders/${widget.id}',
-                    {'action': 'status', 'status': 'delivered', 'note': "Collected. Confirmed by scanning the client's collection code."});
+                await ApiScope.read(context)
+                    .post('/api/admin/orders/${widget.id}', {'action': 'close', 'how': 'scan', 'code': widget.code});
                 if (mounted) setState(() => state = 'done');
               } catch (_) {
                 if (mounted) setState(() => state = 'error');
