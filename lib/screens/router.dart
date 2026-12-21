@@ -56,6 +56,8 @@ Widget pageFor(String href) {
   if (p.length == 3 && p[1] == 'content') return ContentListPage(type: p[2]);
   if (p.length == 4 && p[1] == 'content') return ContentEditPage(type: p[2], id: p[3]);
   if (path == '/admin/finance') return FinancePage(query: q);
+  // Old statement links: the statements are tabs on Finance now (finance/reports/page.js redirects the same way).
+  if (path == '/admin/finance/reports') return FinancePage(query: {...q, 'view': q['view'] ?? 'pl'});
   if (path == '/admin/finance/invoices') return const InvoicesPage();
   if (path == '/admin/finance/books') return BooksPage(query: q);
   if (path == '/admin/finance/records') return RecordsPage(query: q);
@@ -87,7 +89,7 @@ Widget pageFor(String href) {
   if (path == '/admin/me/pay') return const MyPayPage();
   if (path == '/admin/security') return const SecurityPage();
   if (p.length == 4 && p[0] == 'v') return VerifyScreen(kind: p[1], keyRef: p[2], sig: p[3]);
-  return NotBuiltYet(path: path);
+  return PageNotFound(path: path);
 }
 
 Route<void> routeFor(String href) => MaterialPageRoute(settings: RouteSettings(name: href), builder: (_) => _Framed(pageFor(href)));
@@ -112,16 +114,12 @@ Future<void> openHref(BuildContext context, String href, {bool tab = false}) asy
   }
 }
 
-/// Test builds only: a module whose native page is still being built. No release ships with this.
-class NotBuiltYet extends StatelessWidget {
-  const NotBuiltYet({super.key, required this.path});
+/// A link that matches no page of the admin (the website would show its not-found page).
+class PageNotFound extends StatelessWidget {
+  const PageNotFound({super.key, required this.path});
   final String path;
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
-        EmptyState(
-          icon: 'clock',
-          title: 'This page is being built',
-          body: 'The native screen for $path arrives in a later test build.',
-        ),
+        EmptyState(icon: 'info', title: 'Page not found', body: 'Nothing opens at $path. Go back, or use the menu on Home.'),
       ]);
 }

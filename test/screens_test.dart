@@ -268,7 +268,7 @@ void main() {
     expect(find.text('Requests'), findsWidgets); // bottom bar
   });
 
-  testWidgets('A module not built yet opens the native placeholder', (t) async {
+  testWidgets('An unknown admin link opens the not-found page', (t) async {
     await _pump(t, const Shell());
     await t.scrollUntilVisible(find.text('Money'), 200, scrollable: find.byType(Scrollable).first);
     await t.tap(find.text('Money'));
@@ -276,7 +276,7 @@ void main() {
     expect(find.text('Overview'), findsWidgets); // Finance is native now
     openHref(t.element(find.text('Overview').first), '/admin/not-a-page');
     await t.pumpAndSettle();
-    expect(find.text('This page is being built'), findsOneWidget);
+    expect(find.text('Page not found'), findsOneWidget);
   });
 
   testWidgets('Requests page: hub chips, call-backs, filters, cards, board; profile menu', (t) async {
