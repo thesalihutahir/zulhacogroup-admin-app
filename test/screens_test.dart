@@ -13,6 +13,8 @@ import 'package:zulhaco_admin/screens/inventory.dart';
 import 'package:zulhaco_admin/screens/payroll.dart';
 import 'package:zulhaco_admin/screens/admin_system.dart';
 import 'package:zulhaco_admin/screens/aid.dart';
+import 'package:zulhaco_admin/screens/docs.dart';
+import 'package:zulhaco_admin/ui/doc_pdf.dart';
 import 'package:zulhaco_admin/screens/governance.dart';
 import 'package:zulhaco_admin/screens/people.dart';
 import 'package:zulhaco_admin/screens/records.dart';
@@ -214,7 +216,7 @@ final _posts = <(String, dynamic)>[];
 Api _api() {
   final api = Api(client: MockClient((r) async {
     if (r.method == 'POST') _posts.add((r.url.path, jsonDecode(r.body)));
-    return http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? recordsData['${r.url.path}?tab=${r.url.queryParameters['tab']}'] ?? financeData[r.url.path] ?? inventoryData[r.url.path] ?? payrollData[r.url.path] ?? peopleData[r.url.path] ?? governanceData[r.url.path] ?? aidData[r.url.path] ?? systemData[r.url.path] ?? {})), 200,
+    return http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? recordsData['${r.url.path}?tab=${r.url.queryParameters['tab']}'] ?? financeData[r.url.path] ?? inventoryData[r.url.path] ?? payrollData[r.url.path] ?? peopleData[r.url.path] ?? governanceData[r.url.path] ?? aidData[r.url.path] ?? systemData[r.url.path] ?? docData[r.url.path] ?? {})), 200,
         headers: {'content-type': 'application/json; charset=utf-8'});
   }));
   api.state = AuthState.signedIn;
@@ -272,7 +274,7 @@ void main() {
     await t.tap(find.text('Money'));
     await t.pumpAndSettle();
     expect(find.text('Overview'), findsWidgets); // Finance is native now
-    openHref(t.element(find.text('Overview').first), '/admin/pay/x');
+    openHref(t.element(find.text('Overview').first), '/admin/not-a-page');
     await t.pumpAndSettle();
     expect(find.text('This page is being built'), findsOneWidget);
   });
@@ -786,6 +788,29 @@ void main() {
     expect(saved.$2['leaveTypes'].length, 5);
     expect(saved.$2['spendLimits'], {'eitherDirectorUpTo': 50000, 'cfoUpTo': 250000});
     await t.pump(const Duration(seconds: 5)); // the toast
+  });
+
+  testWidgets('Job label and payslip, with their PDFs', (t) async {
+    await _pump(t, const JobLabelPage(id: 'o1'));
+    expect(find.text('ZG-PR-2026-0004'), findsOneWidget);
+    expect(find.text('Print label'), findsOneWidget);
+    expect(find.text('Download PDF'), findsNothing); // labels print only, as on the website
+    expect(find.text('Scan to open this job'), findsOneWidget);
+    await _pump(t, const PayslipPage(id: 'ps1'));
+    expect(find.text('PAYSLIP'), findsOneWidget);
+    expect(find.text('Download PDF'), findsOneWidget);
+    await t.ensureVisible(find.text('NET PAY'));
+    expect(find.text('Pension (employee)'), findsOneWidget);
+    final pay = docData['/api/app/pay/ps1'] as Map;
+    final bytes = await t.runAsync(() async {
+      final doc = Map.from(pay['doc'] as Map);
+      final a = await buildDocPdf(Map.from(doc['sheet'] as Map), [...documentParts(doc), const DPTotals([('Net pay', 'N1', true)])]);
+      final b = await buildLabelPdf(docData['/api/app/orders/o1/label'] as Map);
+      return [a, b];
+    });
+    for (final x in bytes!) {
+      expect(String.fromCharCodes(x.take(5)), '%PDF-');
+    }
   });
 
   testWidgets('Sign in and code screens', (t) async {

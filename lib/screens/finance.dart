@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../main.dart';
 import '../ui/doc.dart';
 import '../ui/forms.dart';
+import '../ui/doc_pdf.dart';
+import '../ui/print_buttons.dart';
 import '../ui/kit.dart';
 import 'page.dart';
 import 'router.dart';
@@ -474,6 +476,14 @@ class _Statement extends StatelessWidget {
       ZSelect(value: '${s['from']}', title: 'From month', options: months, onChanged: (v) => go({'from': v})),
       const SizedBox(height: 12),
       ZSelect(value: '${s['to']}', title: 'To month', options: months, onChanged: (v) => go({'to': v})),
+      const SizedBox(height: 12),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: PrintButtons(
+          fileName: '${Map.from(s['sheet'] ?? const {})['fileName'] ?? 'Statement.pdf'}',
+          build: () => buildDocPdf(Map.from(s['sheet'] ?? const {}), statementParts(blocks)),
+        ),
+      ),
       const SizedBox(height: 20),
       DocSheet(sheet: Map.from(s['sheet'] ?? const {}), children: [
         for (final b in blocks)

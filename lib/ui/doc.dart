@@ -39,7 +39,7 @@ class DocScope extends InheritedWidget {
 }
 
 const _ink = Color(0xFF0C1D32);
-const _glyphs = {
+const docGlyphs = {
   'mail': 'M3 5h18v14H3z M3 7l9 6 9-6',
   'phone': 'M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2',
   'pin': 'M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z M12 6.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5',
@@ -255,7 +255,7 @@ class DocSheet extends StatelessWidget {
                         decoration: BoxDecoration(color: k.deep, borderRadius: BorderRadius.circular(5)),
                         alignment: Alignment.center,
                         child: SvgPicture.string(
-                          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${_glyphs[g]}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+                          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${docGlyphs[g]}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
                           width: 13,
                           height: 13,
                         ),

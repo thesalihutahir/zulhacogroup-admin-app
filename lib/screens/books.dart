@@ -5,6 +5,8 @@ import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/doc.dart';
 import '../ui/forms.dart';
+import '../ui/doc_pdf.dart';
+import '../ui/print_buttons.dart';
 import '../ui/kit.dart';
 import 'page.dart';
 
@@ -66,6 +68,14 @@ class _BooksPageState extends State<BooksPage> {
                       if (ok) await reload();
                     }),
               ],
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: PrintButtons(
+                  fileName: '${Map.from(d['sheet'] ?? const {})['fileName'] ?? 'Books.pdf'}',
+                  build: () => buildDocPdf(Map.from(d['sheet'] ?? const {}), booksParts(List<Map>.from(d['blocks'] ?? const []))),
+                ),
+              ),
             ]),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final b in List<Map>.from(d['badges'] ?? const [])) StatusPill('${b['label']}', tone: '${b['tone']}'),

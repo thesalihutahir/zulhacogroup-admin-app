@@ -1,4 +1,5 @@
 import 'admin_system.dart';
+import 'docs.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/kit.dart';
@@ -64,6 +65,8 @@ Widget pageFor(String href) {
   if (path == '/admin/donations') return const DonationsPage();
   if (path == '/admin/privacy') return const PrivacyPage();
   if (path == '/admin/users') return const UsersPage();
+  if (p.length == 4 && p[1] == 'orders' && p[3] == 'label') return JobLabelPage(id: p[2]);
+  if (p.length == 3 && p[1] == 'pay') return PayslipPage(id: p[2]);
   if (path == '/admin/roles') return const RolesPage();
   if (path == '/admin/settings') return const SettingsPage();
   if (path == '/admin/activity') return const ActivityPage();

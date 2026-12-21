@@ -4,6 +4,8 @@ import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/doc.dart';
 import '../ui/forms.dart';
+import '../ui/doc_pdf.dart';
+import '../ui/print_buttons.dart';
 import '../ui/kit.dart';
 import 'page.dart';
 import 'router.dart';
@@ -252,6 +254,24 @@ class _ReportActionsState extends State<_ReportActions> {
             ),
           ),
         ],
+        const SizedBox(height: 20),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: PrintButtons(
+            fileName: '${Map.from(r['sheet'] ?? const {})['fileName'] ?? 'Report.pdf'}',
+            build: () {
+              final table = Map.from(r['table'] ?? const {});
+              return buildDocPdf(Map.from(r['sheet'] ?? const {}), [
+                DPTable(
+                  List<String>.from(table['columns'] ?? const []),
+                  [for (final row in List.from(table['rows'] ?? const [])) List<String>.from(row)],
+                ),
+                if ('${r['comment']}'.isNotEmpty) DPCard('Division comment', '${r['comment']}'),
+                if ('${r['reviewComment']}'.isNotEmpty) DPCard('Review', '${r['reviewComment']}'),
+              ]);
+            },
+          ),
+        ),
       ],
     );
   }
