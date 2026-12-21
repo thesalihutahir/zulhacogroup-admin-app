@@ -11,6 +11,7 @@ import 'package:zulhaco_admin/main.dart';
 import 'package:zulhaco_admin/screens/books.dart';
 import 'package:zulhaco_admin/screens/inventory.dart';
 import 'package:zulhaco_admin/screens/payroll.dart';
+import 'package:zulhaco_admin/screens/aid.dart';
 import 'package:zulhaco_admin/screens/governance.dart';
 import 'package:zulhaco_admin/screens/people.dart';
 import 'package:zulhaco_admin/screens/records.dart';
@@ -212,7 +213,7 @@ final _posts = <(String, dynamic)>[];
 Api _api() {
   final api = Api(client: MockClient((r) async {
     if (r.method == 'POST') _posts.add((r.url.path, jsonDecode(r.body)));
-    return http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? recordsData['${r.url.path}?tab=${r.url.queryParameters['tab']}'] ?? financeData[r.url.path] ?? inventoryData[r.url.path] ?? payrollData[r.url.path] ?? peopleData[r.url.path] ?? governanceData[r.url.path] ?? {})), 200,
+    return http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? recordsData['${r.url.path}?tab=${r.url.queryParameters['tab']}'] ?? financeData[r.url.path] ?? inventoryData[r.url.path] ?? payrollData[r.url.path] ?? peopleData[r.url.path] ?? governanceData[r.url.path] ?? aidData[r.url.path] ?? {})), 200,
         headers: {'content-type': 'application/json; charset=utf-8'});
   }));
   api.state = AuthState.signedIn;
@@ -268,7 +269,7 @@ void main() {
     await t.tap(find.text('Money'));
     await t.pumpAndSettle();
     expect(find.text('Overview'), findsWidgets); // Finance is native now
-    openHref(t.element(find.text('Overview').first), '/admin/aid');
+    openHref(t.element(find.text('Overview').first), '/admin/users');
     await t.pumpAndSettle();
     expect(find.text('This page is being built'), findsOneWidget);
   });
@@ -683,6 +684,27 @@ void main() {
     await _pump(t, const GovernancePage(key: ValueKey('docs'), tab: 'docs'));
     expect(find.text('Expires in 41 day(s)'), findsOneWidget);
     expect(find.text('Edit'), findsNWidgets(2));
+  });
+
+  testWidgets('Aid funds, donations and privacy requests', (t) async {
+    await _pump(t, const AidPage());
+    expect(find.text('Aid funds'), findsOneWidget);
+    expect(find.text('Educational support'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Fatima Yusuf'), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Fatima Yusuf'), findsOneWidget);
+    await _pump(t, const DonationsPage());
+    expect(find.text('pending'), findsOneWidget);
+    expect(find.text('Anonymous'), findsOneWidget);
+    await _pump(t, const PrivacyPage());
+    expect(find.text('client@zulhaco.test'), findsOneWidget);
+    expect(find.text('Dismiss'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
+    await t.tap(find.text('Erase'));
+    await t.pumpAndSettle();
+    expect(find.text('Erase data for client@zulhaco.test?'), findsOneWidget);
+    Navigator.of(t.element(find.text('Erase data for client@zulhaco.test?')), rootNavigator: true).pop();
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 500));
   });
 
   testWidgets('Sign in and code screens', (t) async {

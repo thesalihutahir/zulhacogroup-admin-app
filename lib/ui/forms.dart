@@ -301,10 +301,11 @@ class DataCards<R> extends StatelessWidget {
               else
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  // justify-between: the value sits at the right edge; a long label wraps instead of overflowing.
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                     if (columns[i].label.isEmpty) const SizedBox() else Flexible(child: Text(columns[i].label, style: T.sm.copyWith(color: c.muted))),
                     const SizedBox(width: 16),
-                    Expanded(
+                    Flexible(
                       child: Align(
                         alignment: Alignment.centerRight,
                         child: DefaultTextStyle.merge(
