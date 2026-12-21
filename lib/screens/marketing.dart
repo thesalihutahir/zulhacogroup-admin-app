@@ -826,8 +826,9 @@ const _monthNames = [
 
 /// MonthCalendar (marketing/MonthCalendar.jsx): a month grid with dots for posts and campaigns; a day opens its list.
 class MonthCalendar extends StatefulWidget {
-  const MonthCalendar({super.key, required this.items, this.now});
+  const MonthCalendar({super.key, required this.items, this.now, this.legend = const [('Posts', 'post'), ('Campaigns', 'campaign')]});
   final List<Map> items; // {id, date "YYYY-MM-DD", label, href, tone, badge, kind}
+  final List<(String, String)> legend; // (label, kind); kind 'campaign' draws the warning dot
   final DateTime? now;
   @override
   State<MonthCalendar> createState() => _MonthCalendarState();
@@ -949,7 +950,14 @@ class _MonthCalendarState extends State<MonthCalendar> {
             ),
           ],
           const SizedBox(height: 16),
-          Row(children: [_legend(c, c.primary, 'Posts'), const SizedBox(width: 16), _legend(c, c.warningSolid, 'Campaigns')]),
+          Row(
+            children: [
+              for (final (i, l) in widget.legend.indexed) ...[
+                if (i > 0) const SizedBox(width: 16),
+                _legend(c, l.$2 == 'campaign' ? c.warningSolid : c.primary, l.$1),
+              ],
+            ],
+          ),
         ],
       ),
     );

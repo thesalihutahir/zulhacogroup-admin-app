@@ -11,6 +11,7 @@ import 'package:zulhaco_admin/main.dart';
 import 'package:zulhaco_admin/screens/books.dart';
 import 'package:zulhaco_admin/screens/inventory.dart';
 import 'package:zulhaco_admin/screens/payroll.dart';
+import 'package:zulhaco_admin/screens/people.dart';
 import 'package:zulhaco_admin/screens/records.dart';
 import 'package:zulhaco_admin/screens/finance.dart';
 import 'package:zulhaco_admin/screens/finance_desks.dart';
@@ -210,7 +211,7 @@ final _posts = <(String, dynamic)>[];
 Api _api() {
   final api = Api(client: MockClient((r) async {
     if (r.method == 'POST') _posts.add((r.url.path, jsonDecode(r.body)));
-    return http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? recordsData['${r.url.path}?tab=${r.url.queryParameters['tab']}'] ?? financeData[r.url.path] ?? inventoryData[r.url.path] ?? payrollData[r.url.path] ?? {})), 200,
+    return http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? recordsData['${r.url.path}?tab=${r.url.queryParameters['tab']}'] ?? financeData[r.url.path] ?? inventoryData[r.url.path] ?? payrollData[r.url.path] ?? peopleData[r.url.path] ?? {})), 200,
         headers: {'content-type': 'application/json; charset=utf-8'});
   }));
   api.state = AuthState.signedIn;
@@ -610,6 +611,34 @@ void main() {
 
     await _pump(t, const PayRunPage(key: ValueKey('dec'), id: '2026-12-1'));
     expect(find.text('You prepared this run, so another person must approve it.'), findsOneWidget);
+  });
+
+  testWidgets('People, leave and recruitment: directory drawer, team requests, calendar, board and jobs', (t) async {
+    await _pump(t, const PeoplePage());
+    expect(find.text('Your team directory.'), findsOneWidget);
+    expect(find.text('Test Accountant'), findsOneWidget);
+    await t.tap(find.text('Test Accountant'));
+    await t.pumpAndSettle();
+    expect(find.text('accountant@zulhaco.test'), findsWidgets);
+    Navigator.of(t.element(find.text('accountant@zulhaco.test').last), rootNavigator: true).pop();
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 500));
+
+    await _pump(t, const LeavePage());
+    expect(find.text('Test Prints Head'), findsOneWidget);
+    expect(find.text('Approve'), findsOneWidget);
+    expect(find.text('Rejected'), findsOneWidget);
+    await _pump(t, const LeavePage(key: ValueKey('cal'), tab: 'calendar'));
+    expect(find.text('Approved leave'), findsOneWidget);
+    expect(find.text('Campaigns'), findsNothing);
+
+    await _pump(t, const RecruitmentPage());
+    expect(find.text('All positions'), findsOneWidget);
+    expect(find.text('Hauwa Sani'), findsOneWidget);
+    await _pump(t, const RecruitmentPage(key: ValueKey('jobs'), tab: 'jobs'));
+    expect(find.text('Video editor'), findsOneWidget);
+    expect(find.text('Published'), findsOneWidget);
+    expect(find.text('New job'), findsOneWidget);
   });
 
   testWidgets('Sign in and code screens', (t) async {

@@ -160,10 +160,11 @@ class IconCircle extends StatelessWidget {
 
 /// Badge with a dot: status shown as word + dot, never colour alone.
 class StatusPill extends StatelessWidget {
-  const StatusPill(this.label, {super.key, this.tone = 'neutral', this.dot = true});
+  const StatusPill(this.label, {super.key, this.tone = 'neutral', this.dot = true, this.icon});
   final String label;
   final String tone;
   final bool dot;
+  final String? icon; // an icon before the label (12px), as in `<Badge><Icon size={12} /> …</Badge>`
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
@@ -178,6 +179,7 @@ class StatusPill extends StatelessWidget {
           Container(width: 6, height: 6, decoration: BoxDecoration(color: fg, shape: BoxShape.circle)),
           const SizedBox(width: 6),
         ],
+        if (icon != null) ...[ZIcon(icon!, size: 12, color: fg), const SizedBox(width: 4)],
         Flexible(child: Text(label, style: T.xs.copyWith(color: fg))),
       ]),
     );
@@ -367,7 +369,9 @@ class Segmented extends StatelessWidget {
     // the tabs scroll inside it (clipped to the pill shape), so the box never runs off the screen edge.
     Widget row() => Row(mainAxisSize: MainAxisSize.min, children: [
           for (final (id, label) in items)
-            Padding(
+            _KeepVisible(
+              active: id == current,
+              child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: Material(
                 color: id == current ? c.band : Colors.transparent,
@@ -394,6 +398,7 @@ class Segmented extends StatelessWidget {
                 ),
               ),
             ),
+            ),
         ]);
     return LayoutBuilder(builder: (context, k) {
       final max = k.maxWidth.isFinite ? k.maxWidth : double.infinity;
@@ -413,6 +418,42 @@ class Segmented extends StatelessWidget {
       );
     });
   }
+}
+
+/// Scrolls its child into view inside the nearest horizontal scroller when it becomes active
+/// (the selected tab of a Segmented that is wider than its box), the way a browser shows a clicked tab.
+class _KeepVisible extends StatefulWidget {
+  const _KeepVisible({required this.active, required this.child});
+  final bool active;
+  final Widget child;
+  @override
+  State<_KeepVisible> createState() => _KeepVisibleState();
+}
+
+class _KeepVisibleState extends State<_KeepVisible> {
+  void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final pos = Scrollable.maybeOf(context, axis: Axis.horizontal)?.position;
+        final ro = context.findRenderObject();
+        if (pos == null || ro == null) return;
+        pos.ensureVisible(ro, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+        pos.ensureVisible(ro, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+      });
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) _show();
+  }
+
+  @override
+  void didUpdateWidget(_KeepVisible old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) _show();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Section title with an action link on the right ("Arrange", "All", "See all").
