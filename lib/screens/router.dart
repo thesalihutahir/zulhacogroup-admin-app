@@ -10,6 +10,7 @@ import 'invoices.dart';
 import 'records.dart';
 import 'inventory.dart';
 import 'payroll.dart';
+import 'governance.dart';
 import 'people.dart';
 import 'hub.dart';
 import 'new_request.dart';
@@ -57,6 +58,7 @@ Widget pageFor(String href) {
   if (path == '/admin/finance/records') return RecordsPage(query: q);
   if (path == '/admin/inventory') return InventoryPage(tab: q['tab']);
   if (path == '/admin/payroll') return PayrollPage(tab: q['tab']);
+  if (path == '/admin/governance') return GovernancePage(tab: q['tab']);
   if (path == '/admin/people') return const PeoplePage();
   if (path == '/admin/leave') return LeavePage(tab: q['tab']);
   if (path == '/admin/recruitment') return RecruitmentPage(tab: q['tab']);

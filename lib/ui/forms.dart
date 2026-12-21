@@ -126,12 +126,14 @@ List<Opt> optsFrom(dynamic list) => [
 
 /// Select: looks like the input with a down arrow; on a phone it opens a bottom sheet list (Popover sheetOnPhone).
 class ZSelect extends StatelessWidget {
-  const ZSelect({super.key, required this.value, required this.options, required this.onChanged, this.placeholder = 'Select…', this.title});
+  const ZSelect(
+      {super.key, required this.value, required this.options, required this.onChanged, this.placeholder = 'Select…', this.title, this.enabled = true});
   final String value;
   final List<Opt> options;
   final ValueChanged<String> onChanged;
   final String placeholder;
   final String? title;
+  final bool enabled; // `disabled`: the box stays as it is but does not open
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
@@ -141,10 +143,12 @@ class ZSelect extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: c.line)),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
-        onTap: () async {
-          final v = await pickOption(context, title: title ?? placeholder, options: options, value: value);
-          if (v != null) onChanged(v);
-        },
+        onTap: !enabled
+            ? null
+            : () async {
+                final v = await pickOption(context, title: title ?? placeholder, options: options, value: value);
+                if (v != null) onChanged(v);
+              },
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Padding(
@@ -298,7 +302,7 @@ class DataCards<R> extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if (columns[i].label.isEmpty) const SizedBox() else Text(columns[i].label, style: T.sm.copyWith(color: c.muted)),
+                    if (columns[i].label.isEmpty) const SizedBox() else Flexible(child: Text(columns[i].label, style: T.sm.copyWith(color: c.muted))),
                     const SizedBox(width: 16),
                     Expanded(
                       child: Align(
@@ -660,11 +664,13 @@ String _iso(int y, int m, int d) => '$y-${'$m'.padLeft(2, '0')}-${'$d'.padLeft(2
 /// DatePicker (forms.jsx): looks like the input with a calendar icon; opens the month calendar in a sheet.
 /// Value is "YYYY-MM-DD" or "".
 class ZDatePicker extends StatelessWidget {
-  const ZDatePicker({super.key, required this.value, required this.onChanged, this.placeholder = 'Choose a date', this.title, this.min, this.max});
+  const ZDatePicker(
+      {super.key, required this.value, required this.onChanged, this.placeholder = 'Choose a date', this.title, this.min, this.max, this.enabled = true});
   final String value;
   final ValueChanged<String> onChanged;
   final String placeholder;
   final String? title, min, max;
+  final bool enabled;
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
@@ -673,11 +679,13 @@ class ZDatePicker extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: c.line)),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
-        onTap: () async {
-          final v = await showZSheet<String>(context,
-              title: title ?? placeholder, body: (ctx) => _Calendar(value: value, min: min, max: max));
-          if (v != null) onChanged(v);
-        },
+        onTap: !enabled
+            ? null
+            : () async {
+                final v = await showZSheet<String>(context,
+                    title: title ?? placeholder, body: (ctx) => _Calendar(value: value, min: min, max: max));
+                if (v != null) onChanged(v);
+              },
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Padding(

@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/api.dart';
 import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/forms.dart';
@@ -130,9 +131,21 @@ Widget gapCol(List<Widget> l, [double h = 16]) =>
 
 /// Files kept with a record (parts.jsx Attach): links to download, then a drop zone that uploads and attaches.
 class RecordFiles extends StatefulWidget {
-  const RecordFiles({super.key, required this.scope, required this.id, this.files = const []});
+  const RecordFiles(
+      {super.key,
+      required this.scope,
+      required this.id,
+      this.files = const [],
+      this.attach,
+      this.title = 'Documents',
+      this.label = 'Drop a receipt, invoice or agreement',
+      this.hint = 'PDF or photo'});
   final String scope, id;
   final List files;
+  /// Posts the uploaded file to its record and returns the answer (with the new file `id` when there is one).
+  /// Default: POST /api/admin/records {action: attach, scope, id, path, name}.
+  final Future<Map> Function(Api api, String path, String name)? attach;
+  final String title, label, hint;
   @override
   State<RecordFiles> createState() => _RecordFilesState();
 }
@@ -152,7 +165,9 @@ class _RecordFilesState extends State<RecordFiles> {
       final size = await f.xFile.length();
       final path = await api.uploadFile(
           name: f.name, size: size, bytes: f.readAsByteStream(), contentType: f.xFile.mimeType, onProgress: (p) => setState(() => _pct = p));
-      r = Map.from(await api.post('/api/admin/records', {'action': 'attach', 'scope': widget.scope, 'id': widget.id, 'path': path, 'name': f.name}) as Map);
+      r = widget.attach != null
+          ? await widget.attach!(api, path, f.name)
+          : Map.from(await api.post('/api/admin/records', {'action': 'attach', 'scope': widget.scope, 'id': widget.id, 'path': path, 'name': f.name}) as Map);
     }, done: 'File attached.');
     if (!mounted) return;
     setState(() {
@@ -166,7 +181,7 @@ class _RecordFilesState extends State<RecordFiles> {
   Widget build(BuildContext context) {
     final c = C.of(context);
     return gapCol([
-      Text('Documents', style: T.sm.copyWith(color: c.muted)),
+      Text(widget.title, style: T.sm.copyWith(color: c.muted)),
       for (final f in _list)
         GestureDetector(
           onTap: () => saveDownload(context, '/api/files/${f['id']}'),
@@ -176,7 +191,7 @@ class _RecordFilesState extends State<RecordFiles> {
             Expanded(child: Text('${f['name']}', style: T.sm.copyWith(color: c.link, decoration: TextDecoration.underline, decorationColor: c.link))),
           ]),
         ),
-      ZDropzone(onTap: _take, disabled: _busy, label: 'Drop a receipt, invoice or agreement', hint: 'PDF or photo'),
+      ZDropzone(onTap: _take, disabled: _busy, label: widget.label, hint: widget.hint),
       if (_pct > 0) Text('Uploading $_pct%', style: T.sm.copyWith(color: c.muted)),
     ], 8);
   }

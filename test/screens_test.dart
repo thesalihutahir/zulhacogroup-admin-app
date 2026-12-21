@@ -11,6 +11,7 @@ import 'package:zulhaco_admin/main.dart';
 import 'package:zulhaco_admin/screens/books.dart';
 import 'package:zulhaco_admin/screens/inventory.dart';
 import 'package:zulhaco_admin/screens/payroll.dart';
+import 'package:zulhaco_admin/screens/governance.dart';
 import 'package:zulhaco_admin/screens/people.dart';
 import 'package:zulhaco_admin/screens/records.dart';
 import 'package:zulhaco_admin/screens/finance.dart';
@@ -211,7 +212,7 @@ final _posts = <(String, dynamic)>[];
 Api _api() {
   final api = Api(client: MockClient((r) async {
     if (r.method == 'POST') _posts.add((r.url.path, jsonDecode(r.body)));
-    return http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? recordsData['${r.url.path}?tab=${r.url.queryParameters['tab']}'] ?? financeData[r.url.path] ?? inventoryData[r.url.path] ?? payrollData[r.url.path] ?? peopleData[r.url.path] ?? {})), 200,
+    return http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? recordsData['${r.url.path}?tab=${r.url.queryParameters['tab']}'] ?? financeData[r.url.path] ?? inventoryData[r.url.path] ?? payrollData[r.url.path] ?? peopleData[r.url.path] ?? governanceData[r.url.path] ?? {})), 200,
         headers: {'content-type': 'application/json; charset=utf-8'});
   }));
   api.state = AuthState.signedIn;
@@ -267,7 +268,7 @@ void main() {
     await t.tap(find.text('Money'));
     await t.pumpAndSettle();
     expect(find.text('Overview'), findsWidgets); // Finance is native now
-    openHref(t.element(find.text('Overview').first), '/admin/governance');
+    openHref(t.element(find.text('Overview').first), '/admin/aid');
     await t.pumpAndSettle();
     expect(find.text('This page is being built'), findsOneWidget);
   });
@@ -639,6 +640,49 @@ void main() {
     expect(find.text('Video editor'), findsOneWidget);
     expect(find.text('Published'), findsOneWidget);
     expect(find.text('New job'), findsOneWidget);
+  });
+
+  testWidgets('Governance: deadlines, a locked resolution, registers with history, contracts and documents', (t) async {
+    Future<void> close(String text) async {
+      Navigator.of(t.element(find.text(text).last), rootNavigator: true).pop();
+      await t.pumpAndSettle();
+      await t.pump(const Duration(milliseconds: 500));
+    }
+
+    await _pump(t, const GovernancePage());
+    expect(find.text('VAT for November'), findsOneWidget);
+    expect(find.text('Overdue'), findsOneWidget);
+    expect(find.text('Mark filed'), findsNWidgets(2));
+    await t.tap(find.text('Mark filed').first);
+    await t.pumpAndSettle();
+    expect(find.text('Reference or receipt number (optional)'), findsOneWidget);
+    await close('Reference or receipt number (optional)');
+
+    await _pump(t, const GovernancePage(key: ValueKey('res'), tab: 'res'));
+    await t.tap(find.text('Open a Jaiz Bank account'));
+    await t.pumpAndSettle();
+    expect(find.text('This resolution is locked.'), findsOneWidget);
+    expect(find.text('Outcome'), findsNothing);
+    await close('This resolution is locked.');
+
+    await _pump(t, const GovernancePage(key: ValueKey('reg'), tab: 'registers'));
+    expect(find.text('Members (shareholders)'), findsOneWidget);
+    await t.ensureVisible(find.text('Test Director A'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Test Director A'));
+    await t.pumpAndSettle();
+    expect(find.text('Show earlier versions (1)'), findsOneWidget);
+    expect(find.text('Supporting documents'), findsOneWidget);
+    expect(find.text('Delete'), findsNothing); // statutory: never deleted
+    await close('Supporting documents');
+
+    await _pump(t, const GovernancePage(key: ValueKey('con'), tab: 'contracts'));
+    expect(find.text('Shop or office lease'), findsOneWidget);
+    expect(find.text('Ends in 25 day(s)'), findsOneWidget);
+
+    await _pump(t, const GovernancePage(key: ValueKey('docs'), tab: 'docs'));
+    expect(find.text('Expires in 41 day(s)'), findsOneWidget);
+    expect(find.text('Edit'), findsNWidgets(2));
   });
 
   testWidgets('Sign in and code screens', (t) async {
