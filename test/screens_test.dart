@@ -274,7 +274,7 @@ void main() {
 
   testWidgets('Home shows the website blocks: attention, figures, menu, panels', (t) async {
     await _pump(t, const Shell());
-    expect(find.text('Good morning, Ada'), findsOneWidget);
+    expect(find.textContaining('Good morning, Ada'), findsOneWidget);
     expect(find.text('Requests past the response target'), findsOneWidget);
     expect(find.text('Quotes awaiting approval'), findsNothing); // zero rows hidden, as on the website
     expect(find.text('New requests'), findsOneWidget);
@@ -299,9 +299,8 @@ void main() {
 
   testWidgets('Requests page: hub chips, call-backs, filters, cards, board; profile menu', (t) async {
     await _pump(t, const Shell());
-    await t.tap(find.text('Requests').last);
+    await t.tap(find.byKey(const ValueKey('tab:/admin/requests')));
     await t.pumpAndSettle();
-    expect(find.text('Work'), findsOneWidget); // top bar shows the hub
     expect(find.text('Call-back requests'), findsOneWidget);
     expect(find.text('Record as request'), findsOneWidget);
     await t.scrollUntilVisible(find.text('ZP-0001'), 200, scrollable: find.byType(Scrollable).first);
@@ -314,10 +313,10 @@ void main() {
     await t.tap(find.text('Board'));
     await t.pumpAndSettle();
     expect(find.text('75 min waiting'), findsOneWidget);
-    await t.tap(find.text('Orders').last);
+    await t.tap(find.byKey(const ValueKey('tab:/admin/orders')));
     await t.pumpAndSettle();
     expect(find.text('Kano Traders Ltd'), findsOneWidget);
-    await t.tap(find.text('Profile').last);
+    await t.tap(find.byKey(const ValueKey('tab:profile')));
     await t.pumpAndSettle();
     expect(find.text('Sales and Support'), findsOneWidget);
     expect(find.text('Sign out'), findsOneWidget);
@@ -652,6 +651,7 @@ void main() {
 
     await _pump(t, const PayRunPage(id: '2026-11-1'));
     expect(find.text('Submit for approval'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Missing'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('Missing'), findsOneWidget);
     await t.tap(find.text('Test Aid Staff'));
     await t.pumpAndSettle();
@@ -710,6 +710,8 @@ void main() {
     await close('Reference or receipt number (optional)');
 
     await _pump(t, const GovernancePage(key: ValueKey('res'), tab: 'res'));
+    await t.ensureVisible(find.text('Open a Jaiz Bank account'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Open a Jaiz Bank account'));
     await t.pumpAndSettle();
     expect(find.text('This resolution is locked.'), findsOneWidget);

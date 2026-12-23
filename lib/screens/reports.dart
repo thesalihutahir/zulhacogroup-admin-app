@@ -88,22 +88,7 @@ class ReportPage extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              InkWell(
-                onTap: () => Navigator.of(context).maybePop(),
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ZIcon('left', size: 14, color: c.link),
-                      const SizedBox(width: 4),
-                      Text('All reports', style: T.sm.copyWith(color: c.link)),
-                    ],
-                  ),
-                ),
-              ),
-              Text('${r['title']}', style: T.title.copyWith(color: c.ink, height: 1.02)),
-              const SizedBox(height: 2),
+              PageHeader(title: '${r['title']}'),
               Row(
                 children: [
                   StatusPill('${r['statusLabel']}', tone: '${r['statusTone']}'),

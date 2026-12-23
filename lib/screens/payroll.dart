@@ -677,21 +677,7 @@ class PayRunPage extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            InkWell(
-              onTap: () => Navigator.of(context).canPop() ? Navigator.of(context).pop() : openHref(context, '/admin/payroll'),
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ZIcon('left', size: 14, color: c.ink),
-                    const SizedBox(width: 4),
-                    Text('Payroll', style: T.sm.copyWith(color: c.ink)),
-                  ],
-                ),
-              ),
-            ),
-            Text('${run['label']}', style: T.title.copyWith(color: c.ink)),
+            PageHeader(title: '${run['label']}', sub: 'Payroll', back: true),
           ],
         ),
         Wrap(

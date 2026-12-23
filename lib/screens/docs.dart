@@ -121,7 +121,6 @@ class PayslipPage extends StatelessWidget {
     path: '/admin/pay/$id',
     load: (ctx) async => Map<String, dynamic>.from(await ApiScope.read(ctx).get('/api/app/pay/$id') as Map),
     builder: (context, d, reload) {
-      final c = C.of(context);
       final doc = Map.from(d['doc'] ?? const {});
       final sheet = Map.from(doc['sheet'] ?? const {});
       final deductions = [
@@ -135,17 +134,10 @@ class PayslipPage extends StatelessWidget {
           spacing: 12,
           runSpacing: 12,
           children: [
-            InkWell(
-              onTap: () => Navigator.of(context).canPop() ? Navigator.of(context).pop() : openHref(context, '${d['back']}'),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ZIcon('left', size: 14, color: c.fg),
-                  const SizedBox(width: 4),
-                  Text('Back', style: T.sm.copyWith(color: c.fg)),
-                ],
-              ),
-            ),
+            RoundButton('left',
+                label: 'Back',
+                filled: true,
+                onTap: () => Navigator.of(context).canPop() ? Navigator.of(context).pop() : openHref(context, '${d['back']}')),
             PrintButtons(
               fileName: '${sheet['fileName'] ?? 'Payslip.pdf'}',
               build: () => buildDocPdf(sheet, [

@@ -37,27 +37,10 @@ class OrderDetailScreen extends StatelessWidget {
         final history = List<Map>.from(d['history'] ?? const []);
         final total = (d['total'] as num?) ?? 0, paid = (d['paid'] as num?) ?? 0;
         return [
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).maybePop(),
-                    child: Text(
-                      '← Orders',
-                      style: T.sm.copyWith(color: c.fg, decoration: TextDecoration.underline),
-                    ),
-                  ),
-                  Text('${d['ref']}', style: T.title.copyWith(color: c.fg, height: 1.02)),
-                  Text('${d['divisionLabel']} · ${d['name']} · ${d['phone']}', style: muted),
-                ],
-              ),
+              PageHeader(title: '${d['ref']}', sub: '${d['divisionLabel']} · ${d['name']} · ${d['phone']}', subStyle: muted),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,

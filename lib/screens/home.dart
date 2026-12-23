@@ -65,13 +65,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
-        PageHeader(
-          title: d['hello'] ?? '',
-          sub: d['date'],
-          action: d['canCreate'] == true
-              ? ZButton('New request', icon: 'plus', size: 'sm', onPressed: () => openHref(context, '/admin/requests/new'))
-              : null,
-        ),
+        // The New button lives in the nav bar, so the header only greets.
+        PageHeader(title: 'Home', sub: [if ('${d['hello'] ?? ''}' != '') d['hello'], if ('${d['date'] ?? ''}' != '') d['date']].join(' · ')),
         if (lenses.length > 1) ...[
           Segmented(
             items: [for (final l in lenses) (l['id'] as String, l['label'] as String)],

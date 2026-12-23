@@ -43,9 +43,8 @@ class _FinancePageState extends State<FinancePage> {
           final view = '${d['view']}';
           return [
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Finance', style: T.title.copyWith(color: C.of(context).fg, height: 1.02)),
+              const PageHeader(title: 'Finance'),
               if (tabs.length > 1) ...[
-                const SizedBox(height: 16),
                 Segmented(
                   items: [for (final t in tabs) ('${t['id']}', '${t['label']}')],
                   current: view,

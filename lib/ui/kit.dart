@@ -1,5 +1,5 @@
-// The website's phone admin design (components/ui/core.jsx, ui/app.jsx, dashboards/*, shell/AdminNav.jsx) in Flutter.
-// Sizes, radii, shadows, colours and type follow the web classes one to one, so both look the same.
+// The Zulhaco app design (approved 23 Dec 2026): soft white cards on the panel colour, big bold titles,
+// round icon buttons, pill chips and a floating navy pill nav bar. The website uses the same sizes and colours.
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,10 +40,20 @@ class C {
   Color get successSolid => dark ? const Color(0xFF2FB872) : const Color(0xFF1A7F4F);
 
   /// --shadow-sm / --shadow-md
-  List<BoxShadow> get shadowSm => [
-        BoxShadow(color: const Color(0xFF0C1D32).withValues(alpha: .10), offset: const Offset(0, 1), blurRadius: 2),
-        BoxShadow(color: const Color(0xFF0C1D32).withValues(alpha: .06), offset: const Offset(0, 2), blurRadius: 6),
-      ];
+  List<BoxShadow> get shadowSm => dark
+      ? const []
+      : [
+          BoxShadow(color: const Color(0xFF0C1D32).withValues(alpha: .05), offset: const Offset(0, 1), blurRadius: 2),
+          BoxShadow(color: const Color(0xFF0C1D32).withValues(alpha: .05), offset: const Offset(0, 8), blurRadius: 24),
+        ];
+
+  /// The selected chip and the active-tab ink: navy in light mode, near-white in dark mode.
+  Color get chipOn => dark ? (world == null ? Z.dFg : fg) : band;
+  Color get onChipOn => dark ? page : onBand;
+
+  /// The hero card (one per page, holds the main figure): deep navy in light mode, card in dark mode.
+  Color get hero => _t('band', dark ? Z.dCard : Z.fg);
+  Color get onHero => _t('onBand', dark ? Z.dFg : Z.page);
   List<BoxShadow> get shadowMd =>
       [BoxShadow(color: const Color(0xFF0C1D32).withValues(alpha: dark ? .35 : .12), offset: const Offset(0, 6), blurRadius: 18)];
 }
@@ -57,8 +67,10 @@ class T {
   static const xl = TextStyle(fontFamily: 'Inter', fontSize: 18, height: 24 / 18);
   static const x2 = TextStyle(fontFamily: 'Inter', fontSize: 20, height: 26 / 20);
   static const x3 = TextStyle(fontFamily: 'Inter', fontSize: 24, height: 30 / 24);
-  static const title = TextStyle(fontFamily: 'Inter', fontSize: 20, height: 1.25, fontWeight: FontWeight.w600, letterSpacing: -0.4);
-  static const section = TextStyle(fontFamily: 'Inter', fontSize: 16, height: 22 / 16, fontWeight: FontWeight.w600, letterSpacing: -0.16);
+  static const title = TextStyle(fontFamily: 'Inter', fontSize: 30, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: -1.05);
+  /// A large figure on a hero card (40px, tight, tabular).
+  static const figure = TextStyle(fontFamily: 'Inter', fontSize: 40, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: -1.6, fontFeatures: tabular);
+  static const section = TextStyle(fontFamily: 'Inter', fontSize: 19, height: 24 / 19, fontWeight: FontWeight.w700, letterSpacing: -0.5);
   static const tabular = [FontFeature.tabularFigures()];
 
   /// A global h2/h3 with `!text-lg`: semibold, -0.03em, line-height 1.1.
@@ -94,9 +106,9 @@ class ZLogo extends StatelessWidget {
       height: height, colorFilter: ColorFilter.mode(color ?? C.of(context).fg, BlendMode.srcIn));
 }
 
-/// rounded-card bg-card shadow-sm (20px corners).
+/// A soft white card (24px corners, no border).
 class ZCard extends StatelessWidget {
-  const ZCard({super.key, required this.child, this.padding = const EdgeInsets.all(20), this.onTap, this.radius = 20, this.color});
+  const ZCard({super.key, required this.child, this.padding = const EdgeInsets.all(18), this.onTap, this.radius = 24, this.color});
   final Widget child;
   final EdgeInsets padding;
   final VoidCallback? onTap;
@@ -139,7 +151,7 @@ class Panel extends StatelessWidget {
       );
 }
 
-/// bg-tint text-link round icon holder.
+/// Icon tile: a rounded square in the tint colour (it was a circle before the 23 Dec design).
 class IconCircle extends StatelessWidget {
   const IconCircle(this.icon, {super.key, this.size = 44, this.bg, this.fg});
   final String icon;
@@ -151,9 +163,9 @@ class IconCircle extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: bg ?? c.tint, shape: BoxShape.circle),
+      decoration: BoxDecoration(color: bg ?? c.tint, borderRadius: BorderRadius.circular(size * .33)),
       alignment: Alignment.center,
-      child: ZIcon(icon, size: (size * .45).roundToDouble(), color: fg ?? c.link),
+      child: ZIcon(icon, size: (size * .46).roundToDouble(), color: fg ?? c.primary),
     );
   }
 }
@@ -171,16 +183,19 @@ class StatusPill extends StatelessWidget {
     var (bg, fg) = toneColors(tone, Theme.of(context).brightness);
     if (tone == 'neutral') (bg, fg) = (c.panel, c.fg);
     if (tone == 'primary') (bg, fg) = (c.primary, c.onPrimary);
+    // Status as a dot and a coloured word (no fill); neutral and primary keep a soft pill so they still read as tags.
+    final plain = dot && tone != 'neutral' && tone != 'primary';
+    if (plain && tone == 'info') fg = Theme.of(context).brightness == Brightness.dark ? fg : c.primary;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      padding: plain ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: plain ? null : BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (dot) ...[
-          Container(width: 6, height: 6, decoration: BoxDecoration(color: fg, shape: BoxShape.circle)),
-          const SizedBox(width: 6),
+          Container(width: 7, height: 7, decoration: BoxDecoration(color: fg, shape: BoxShape.circle)),
+          const SizedBox(width: 5),
         ],
         if (icon != null) ...[ZIcon(icon!, size: 12, color: fg), const SizedBox(width: 4)],
-        Flexible(child: Text(label, style: T.xs.copyWith(color: fg))),
+        Flexible(child: Text(label, style: T.xs.copyWith(color: fg, fontWeight: FontWeight.w600))),
       ]),
     );
   }
@@ -220,12 +235,12 @@ class ZButton extends StatelessWidget {
     final c = C.of(context);
     final (bg, fg, border) = switch (variant) {
       BtnVariant.primary => (c.primary, c.onPrimary, c.primary),
-      BtnVariant.outline => (c.card, c.fg, c.line),
+      BtnVariant.outline => (Colors.transparent, c.fg, c.line),
       BtnVariant.soft => (c.tint, c.fg, Colors.transparent),
       BtnVariant.ghost => (Colors.transparent, c.fg, Colors.transparent),
       BtnVariant.danger => (c.dangerSolid, Colors.white, c.dangerSolid),
     };
-    final h = size == 'sm' ? 38.0 : (size == 'lg' ? 56.0 : 48.0);
+    final h = size == 'sm' ? 38.0 : (size == 'lg' ? 56.0 : 50.0);
     final px = size == 'sm' ? 16.0 : (size == 'lg' ? 32.0 : 24.0);
     final fs = size == 'sm' ? 12.5 : (size == 'lg' ? 16.0 : 14.0);
     final disabled = onPressed == null || loading;
@@ -235,7 +250,7 @@ class ZButton extends StatelessWidget {
       else if (icon != null)
         ZIcon(icon!, size: 18, color: fg),
       if (loading || icon != null) const SizedBox(width: 8),
-      Flexible(child: Text(label, style: TextStyle(fontSize: fs, fontWeight: FontWeight.w500, color: fg), overflow: TextOverflow.ellipsis)),
+      Flexible(child: Text(label, style: TextStyle(fontFamily: 'Inter', fontSize: fs, fontWeight: FontWeight.w600, color: fg), overflow: TextOverflow.ellipsis)),
     ]);
     return Opacity(
       opacity: disabled && !loading ? .5 : 1,
@@ -255,29 +270,55 @@ class ZButton extends StatelessWidget {
   }
 }
 
-/// Round icon button (h-11 w-11, hover tint).
+/// Round icon button: a 44px white circle with a soft shadow ([filled]), or a bare icon.
 class RoundButton extends StatelessWidget {
-  const RoundButton(this.icon, {super.key, required this.label, this.onTap, this.badge = 0, this.size = 44});
+  const RoundButton(this.icon, {super.key, required this.label, this.onTap, this.badge = 0, this.size = 44, this.filled = false});
   final String icon, label;
   final VoidCallback? onTap;
   final int badge;
   final double size;
+  final bool filled;
   @override
-  Widget build(BuildContext context) => Tooltip(
-        message: label,
-        child: InkResponse(
-          onTap: onTap,
-          radius: size / 2,
-          child: SizedBox(
-            width: size,
-            height: size,
-            child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-              ZIcon(icon, size: 21, color: C.of(context).fg),
-              if (badge > 0) Positioned(top: 4, right: 2, child: CountBubble(badge)),
-            ]),
+  Widget build(BuildContext context) {
+    final c = C.of(context);
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        child: Material(
+          color: filled ? c.card : Colors.transparent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: Container(
+              width: size,
+              height: size,
+              decoration: filled ? BoxDecoration(shape: BoxShape.circle, boxShadow: c.shadowSm) : null,
+              child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+                ZIcon(icon, size: 20, color: c.fg),
+                if (badge > 0) Positioned(top: 2, right: 0, child: CountBubble(badge)),
+              ]),
+            ),
           ),
         ),
-      );
+      ),
+    );
+  }
+}
+
+/// Pages opened by a bottom tab (no back button on them).
+const kTabRoots = {'/admin', '/admin/requests', '/admin/orders'};
+
+/// What the app frame puts on every page header: search and the bell (with its unread count).
+class ShellBar extends InheritedWidget {
+  const ShellBar({super.key, required this.onSearch, required this.onBell, required this.unread, required super.child});
+  final VoidCallback onSearch, onBell;
+  final int unread;
+  static ShellBar? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<ShellBar>();
+  @override
+  bool updateShouldNotify(ShellBar old) => old.unread != unread;
 }
 
 class Avatar extends StatelessWidget {
@@ -307,116 +348,134 @@ class Avatar extends StatelessWidget {
   }
 }
 
-/// PageHeader (ui/app.jsx): optional round back button, 20px title, sub line, action on the right.
+/// Page header: a big bold title with a sub line. Top-level pages show the round search and bell buttons
+/// beside the title; pages opened from another page get a round back button above it, with search and bell on
+/// the right. [action] sits on the right of the title (below it on top-level pages, where the buttons are).
 class PageHeader extends StatelessWidget {
-  const PageHeader({super.key, required this.title, this.sub, this.back = false, this.action});
+  const PageHeader({super.key, required this.title, this.sub, this.back, this.action, this.buttons = true, this.subStyle});
   final String title;
   final String? sub;
-  final bool back;
+  final bool? back; // null: a back button whenever there is a page to go back to
   final Widget? action;
+  final bool buttons; // false: no search and bell (they are not inside the app frame)
+  final TextStyle? subStyle;
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
+    final bar = buttons ? ShellBar.of(context) : null;
+    final route = ModalRoute.of(context);
+    final path = Uri.tryParse(route?.settings.name ?? '')?.path ?? '';
+    // Pages that a bottom tab opens are tab roots: no back button, as on Home.
+    final canBack = back ?? ((route?.canPop ?? false) && !kTabRoots.contains(path));
+    final round = [
+      if (bar != null) ...[
+        RoundButton('search', label: 'Search', filled: true, onTap: bar.onSearch),
+        const SizedBox(width: 10),
+        RoundButton('bell', label: 'Notifications', filled: true, onTap: bar.onBell, badge: bar.unread),
+      ],
+    ];
+    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: T.title.copyWith(color: c.fg)),
+      if (sub != null && sub!.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        Text(sub!, style: subStyle ?? T.base.copyWith(color: c.muted)),
+      ],
+    ]);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (back) ...[
-          Material(
-            color: c.card,
-            shape: const CircleBorder(),
-            elevation: 0,
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () => Navigator.of(context).maybePop(),
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: c.shadowSm, color: c.card),
-                alignment: Alignment.center,
-                child: ZIcon('left', size: 20, color: c.fg),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-        ],
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: T.title.copyWith(color: c.fg)),
-            if (sub != null && sub!.isNotEmpty) ...[
-              const SizedBox(height: 2),
-              Text(sub!, style: T.sm.copyWith(color: c.muted)),
-            ],
+      padding: const EdgeInsets.only(top: 4, bottom: 18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (canBack) ...[
+          Row(children: [
+            RoundButton('left', label: 'Back', filled: true, onTap: () => Navigator.of(context).maybePop()),
+            const Spacer(),
+            ...round,
           ]),
-        ),
-        if (action != null) ...[const SizedBox(width: 12), action!],
+          const SizedBox(height: 16),
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(child: text),
+            if (action != null) ...[const SizedBox(width: 12), action!],
+          ]),
+        ] else ...[
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: text),
+            if (round.isNotEmpty) ...[const SizedBox(width: 12), ...round],
+          ]),
+          if (action != null) ...[
+            const SizedBox(height: 14),
+            Align(alignment: Alignment.centerLeft, child: action!),
+          ],
+        ],
       ]),
     );
   }
 }
 
-/// Segmented switch (lens tabs): pills in a white rounded bar, the active one navy.
+/// Segmented switch (lens tabs): a row of pill chips, the selected one navy, each with an optional count.
 class Segmented extends StatelessWidget {
   const Segmented({super.key, required this.items, required this.current, required this.onChanged, this.badges = const {}, this.fill = false});
   final List<(String id, String label)> items;
   final String current;
   final ValueChanged<String> onChanged;
-  final Map<String, int> badges; // count after a tab's label (Tabs `badge`)
-  final bool fill; // the box takes the free width (`flex-1`); tabs stay on the left
+  final Map<String, int> badges; // count after a tab's label
+  final bool fill; // kept for callers; the chips always start on the left
   @override
-  Widget build(BuildContext context) {
-    final c = C.of(context);
-    // nav.jsx Tabs: w-fit max-w-full overflow-x-auto rounded-full bg-card p-1. The rounded box stays put and
-    // the tabs scroll inside it (clipped to the pill shape), so the box never runs off the screen edge.
-    Widget row() => Row(mainAxisSize: MainAxisSize.min, children: [
+  Widget build(BuildContext context) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
           for (final (id, label) in items)
             _KeepVisible(
               active: id == current,
               child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Material(
-                color: id == current ? c.band : Colors.transparent,
-                shape: const StadiumBorder(),
-                child: InkWell(
-                  customBorder: const StadiumBorder(),
-                  onTap: () => onChanged(id),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 40),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    alignment: Alignment.center,
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text(label, style: T.sm.copyWith(fontWeight: FontWeight.w500, color: id == current ? c.onBand : c.muted)),
-                      if ((badges[id] ?? 0) > 0)
-                        Container(
-                          margin: const EdgeInsets.only(left: 6),
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          decoration: BoxDecoration(
-                              color: id == current ? c.onBand.withValues(alpha: .2) : c.tint, borderRadius: BorderRadius.circular(999)),
-                          child: Text('${badges[id]}', style: T.xs.copyWith(color: id == current ? c.onBand : c.muted)),
-                        ),
-                    ]),
-                  ),
-                ),
+                padding: const EdgeInsets.only(right: 8),
+                child: Pill(label: label, on: id == current, count: badges[id] ?? 0, onTap: () => onChanged(id)),
               ),
             ),
-            ),
-        ]);
-    return LayoutBuilder(builder: (context, k) {
-      final max = k.maxWidth.isFinite ? k.maxWidth : double.infinity;
-      return Align(
-        alignment: Alignment.centerLeft,
-        widthFactor: 1,
-        child: Container(
-          constraints: BoxConstraints(maxWidth: max, minWidth: fill && max.isFinite ? max : 0),
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(999), boxShadow: c.shadowSm),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.all(4),
-            child: fill && max.isFinite ? ConstrainedBox(constraints: BoxConstraints(minWidth: max - 8), child: row()) : row(),
+        ]),
+      );
+}
+
+/// One pill chip (38px): white, or navy when selected; an optional count bubble after the label.
+class Pill extends StatelessWidget {
+  const Pill({super.key, required this.label, required this.on, required this.onTap, this.count = 0});
+  final String label;
+  final bool on;
+  final int count;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = C.of(context);
+    final fg = on ? c.onChipOn : c.fg;
+    return Semantics(
+      selected: on,
+      button: true,
+      child: Material(
+        color: on ? c.chipOn : c.card,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            alignment: Alignment.center,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(label, style: T.base.copyWith(fontWeight: FontWeight.w500, color: fg)),
+              if (count > 0)
+                Container(
+                  margin: const EdgeInsets.only(left: 6),
+                  constraints: const BoxConstraints(minWidth: 20),
+                  height: 20,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: on ? c.onChipOn.withValues(alpha: .18) : c.panel, borderRadius: BorderRadius.circular(999)),
+                  child: Text('$count', style: T.xs.copyWith(fontWeight: FontWeight.w600, color: fg, height: 1)),
+                ),
+            ]),
           ),
         ),
-      );
-    });
+      ),
+    );
   }
 }
 
@@ -467,7 +526,7 @@ class Heading extends StatelessWidget {
     final c = C.of(context);
     // Arrange.jsx Heading: mb-2, the button is min-h 36, rounded-full, px-3, text-sm medium, link colour.
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(4, 6, 0, 8),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 36),
         child: Row(children: [
@@ -480,7 +539,7 @@ class Heading extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 shape: const StadiumBorder(),
-                foregroundColor: c.link,
+                foregroundColor: c.muted,
                 textStyle: T.sm.copyWith(fontWeight: FontWeight.w500),
               ),
               child: Text(action!),
@@ -698,16 +757,16 @@ class ListRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = C.of(context);
     return ZCard(
-      radius: 16,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      radius: 20,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 40),
         child: Row(children: [
-          if (lead != null) ...[lead!, const SizedBox(width: 12)] else if (icon != null) ...[IconCircle(icon!, size: 40), const SizedBox(width: 12)],
+          if (lead != null) ...[lead!, const SizedBox(width: 12)] else if (icon != null) ...[IconCircle(icon!, size: 42), const SizedBox(width: 12)],
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.base.copyWith(fontWeight: FontWeight.w500, color: c.fg)),
+              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.lg.copyWith(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.15, color: c.fg)),
               if (sub != null && sub!.isNotEmpty)
                 Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.sm.copyWith(color: c.muted)),
             ]),
@@ -754,43 +813,25 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// Hub page chips under the top bar (HubChips): the active one navy.
+/// Hub page chips (HubChips): the pages of a hub as pill chips, the active one navy.
 class Chips extends StatelessWidget {
   const Chips({super.key, required this.items, required this.current, required this.onChanged});
   final List<(String id, String label)> items;
   final String current;
   final ValueChanged<String> onChanged;
   @override
-  Widget build(BuildContext context) {
-    final c = C.of(context);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      clipBehavior: Clip.none,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(children: [
-        for (final (id, label) in items)
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: DecoratedBox(
-              decoration: BoxDecoration(color: id == current ? c.band : c.card, borderRadius: BorderRadius.circular(999), boxShadow: c.shadowSm),
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  customBorder: const StadiumBorder(),
-                  onTap: () => onChanged(id),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 40),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    alignment: Alignment.center,
-                    child: Text(label, style: T.sm.copyWith(fontWeight: FontWeight.w500, color: id == current ? c.onBand : c.fg)),
-                  ),
-                ),
-              ),
+  Widget build(BuildContext context) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(children: [
+          for (final (id, label) in items)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Pill(label: label, on: id == current, onTap: () => onChanged(id)),
             ),
-          ),
-      ]),
-    );
-  }
+        ]),
+      );
 }
 
 /// A screen on the canvas with the phone top bar (logo, section name, search, bell) or a plain back header.
@@ -844,7 +885,8 @@ class TopBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// Phone bottom tabs (AdminNav): Home, Requests, raised round + New, Orders, Profile.
+/// The floating pill nav bar: a 68px navy pill 16px from the sides. The current tab is a white pill with its
+/// icon and name; the others show their icon only; New is a blue circle. Labels stay for screen readers.
 class BottomTabs extends StatelessWidget {
   const BottomTabs({super.key, required this.tabs, required this.current, required this.onTap, this.photo, this.name = ''});
   final List<({String id, String label, String icon, bool main})> tabs;
@@ -855,72 +897,72 @@ class BottomTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
+    final dark = c.dark;
+    final bar = dark ? Z.dCard : Z.fg;
+    final idle = dark ? Z.dMuted : Colors.white.withValues(alpha: .66);
+    final onBg = dark ? Z.dFg : Colors.white;
+    final onFg = dark ? Z.dPage : Z.fg;
+    Widget item(({String id, String label, String icon, bool main}) t) {
+      final on = current == t.id && !t.main;
+      final Widget body;
+      if (t.main) {
+        body = Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle),
+          alignment: Alignment.center,
+          child: ZIcon('plus', size: 22, color: c.onPrimary),
+        );
+      } else if (on) {
+        body = AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          height: 48,
+          padding: const EdgeInsets.fromLTRB(14, 0, 18, 0),
+          decoration: BoxDecoration(color: onBg, borderRadius: BorderRadius.circular(999)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            t.id == 'profile' ? Avatar(name: name, src: photo, size: 24) : ZIcon(t.icon, size: 22, color: onFg),
+            const SizedBox(width: 7),
+            Flexible(
+              child: Text(t.label,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600, color: onFg)),
+            ),
+          ]),
+        );
+      } else {
+        body = SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(child: t.id == 'profile' && photo != null ? Avatar(name: name, src: photo, size: 26) : ZIcon(t.icon, size: 22, color: idle)),
+        );
+      }
+      final w = Semantics(
+        button: true,
+        selected: on,
+        label: t.label,
+        excludeSemantics: true,
+        child: GestureDetector(key: ValueKey('tab:${t.id}'), behavior: HitTestBehavior.opaque, onTap: () => onTap(t.id), child: body),
+      );
+      return on ? Flexible(child: w) : w;
+    }
+
     return Container(
-      decoration: BoxDecoration(color: c.card.withValues(alpha: .95), boxShadow: [BoxShadow(color: c.line.withValues(alpha: .7), offset: const Offset(0, -1))]),
+      color: c.canvas,
       child: SafeArea(
         top: false,
+        minimum: const EdgeInsets.only(bottom: 14),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            for (final t in tabs)
-              Expanded(
-                child: t.main
-                    ? GestureDetector(
-                        onTap: () => onTap(t.id),
-                        behavior: HitTestBehavior.opaque,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            // -mt-5: the 56px circle rises 20px above the bar, so it takes 36px of the column.
-                            SizedBox(
-                              height: 36,
-                              child: OverflowBox(
-                                minHeight: 56,
-                                maxHeight: 56,
-                                alignment: Alignment.bottomCenter,
-                                child: Container(
-                                  width: 56,
-                                  height: 56,
-                                  decoration: BoxDecoration(
-                                    color: c.primary,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(color: c.card, width: 4),
-                                    boxShadow: c.shadowMd,
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: ZIcon('plus', size: 26, color: c.onPrimary),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(t.label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c.fg)),
-                          ]),
-                        ),
-                      )
-                    : InkWell(
-                        onTap: () => onTap(t.id),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 56),
-                          child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-                            Container(
-                              width: 48,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                  color: current == t.id && t.id != 'profile' ? c.tint : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(999)),
-                              alignment: Alignment.center,
-                              child: t.id == 'profile'
-                                  ? Avatar(name: name, src: photo, size: 28)
-                                  : ZIcon(t.icon, size: 22, color: current == t.id ? c.link : c.muted),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(t.label,
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: current == t.id ? c.fg : c.muted)),
-                          ]),
-                        ),
-                      ),
-              ),
-          ]),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Container(
+            height: 68,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: bar,
+              borderRadius: BorderRadius.circular(999),
+              border: dark ? Border.all(color: Z.dLine) : null,
+              boxShadow: [BoxShadow(color: (dark ? Colors.black : Z.fg).withValues(alpha: dark ? .5 : .35), offset: const Offset(0, 10), blurRadius: 30)],
+            ),
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [for (final t in tabs) item(t)]),
+          ),
         ),
       ),
     );

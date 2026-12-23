@@ -19,29 +19,22 @@ List<Widget> jobPage(BuildContext context, String id, Map<String, dynamic> d, Fu
   final muted = T.base.copyWith(color: c.muted, height: 1.5);
   final badge = Map<String, dynamic>.from(job['badge'] as Map? ?? const {});
   return [
-    Wrap(spacing: 12, runSpacing: 12, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        GestureDetector(
-          onTap: () => Navigator.of(context).maybePop(),
-          child: Text('← Requests', style: T.sm.copyWith(color: c.fg, decoration: TextDecoration.underline)),
-        ),
-        Text('${d['ref']}', style: T.title.copyWith(color: c.fg, height: 1.02)),
-        Text(
-            [
-              d['name'],
-              d['divisionLabel'],
-              if ((d['service'] ?? '') != '') d['service'],
-              webDate((d['createdMs'] as num?)?.toInt()),
-            ].join(' · '),
-            style: muted),
-      ]),
-      Row(mainAxisSize: MainAxisSize.min, children: [
+    Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      PageHeader(
+        title: '${d['ref']}',
+        sub: [
+          d['name'],
+          d['divisionLabel'],
+          if ((d['service'] ?? '') != '') d['service'],
+          webDate((d['createdMs'] as num?)?.toInt()),
+        ].join(' · '),
+        subStyle: muted,
+      ),
+      Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
         StatusPill('${badge['label'] ?? ''}', tone: '${badge['tone'] ?? 'info'}'),
-        if (order != null) ...[
-          const SizedBox(width: 8),
+        if (order != null)
           ZButton('Job label',
               icon: 'qr', size: 'sm', variant: BtnVariant.outline, onPressed: () => openHref(context, '/admin/orders/${order['id']}/label')),
-        ],
       ]),
     ]),
     ZCard(

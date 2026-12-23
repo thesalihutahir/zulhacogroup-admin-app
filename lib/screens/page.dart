@@ -49,25 +49,20 @@ class HubChips extends StatelessWidget {
   }
 }
 
-/// Page title row (`h1` 20px semibold, action button on the right, items-end).
+/// Page title: the big header (PageHeader) with search, bell and, on deeper pages, a back button.
 class PageTitle extends StatelessWidget {
   const PageTitle(this.title, {super.key, this.action, this.sub, this.subSmall = false});
   final String title;
   final String? sub;
-  final bool subSmall; // `text-sm text-muted` instead of a plain muted <p>
+  final bool subSmall; // a smaller sub line
   final Widget? action;
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
-    return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: T.title.copyWith(color: c.fg, height: 1.02)), // admin h1: 20px, line-height 1.02
-          if (sub != null) Text(sub!, style: (subSmall ? T.sm : T.base.copyWith(height: 1.5)).copyWith(color: c.muted)),
-        ]),
-      ),
-      if (action != null) ...[const SizedBox(width: 12), action!],
-    ]);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 0),
+      child: PageHeader(title: title, sub: sub, action: action, subStyle: (subSmall ? T.sm : T.base).copyWith(color: c.muted)),
+    );
   }
 }
 

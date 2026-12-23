@@ -10,12 +10,11 @@ import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
 import 'inbox.dart';
-import 'page.dart';
 import 'router.dart';
 import 'search.dart';
 
-/// The website's phone admin frame (AdminNav): top bar (logo, hub name, search, bell) and bottom tabs
-/// (Home, Requests, raised round + New, Orders, Profile). Pages open inside it, so both bars stay on every page.
+/// The app frame: pages open inside it, each with its own big header (search and bell from [ShellBar]),
+/// above the floating pill nav bar (Home, Requests, New, Orders, Profile).
 class Shell extends StatefulWidget {
   const Shell({super.key});
   @override
@@ -115,28 +114,25 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     final api = ApiScope.of(context);
     final tabs = _tabs(api);
-    final menu = List<Map>.from(api.me?['menu'] ?? const []);
-    final hubs = List<Map>.from(api.me?['hubs'] ?? const []);
-    final hub = hubOf(menu, _path);
-    final label = hub == 'today' ? 'Home' : '${hubs.where((h) => h['id'] == hub).firstOrNull?['label'] ?? 'Admin'}';
     return Scaffold(
       backgroundColor: C.of(context).canvas,
-      appBar: TopBar(
-        label: label,
-        onLogo: () => openHref(context, '/admin', tab: true),
-        onSearch: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
-        onBell: () async {
-          await showInbox(context);
-          _count();
-        },
-        unread: _unread,
-      ),
-      body: NavigatorPopHandler(
-        onPopWithResult: (_) => shellNav.currentState?.maybePop(),
-        child: Navigator(
-          key: shellNav,
-          observers: [_observer],
-          onGenerateInitialRoutes: (_, _) => [routeFor('/admin')],
+      body: SafeArea(
+        bottom: false,
+        child: ShellBar(
+          unread: _unread,
+          onSearch: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
+          onBell: () async {
+            await showInbox(context);
+            _count();
+          },
+          child: NavigatorPopHandler(
+            onPopWithResult: (_) => shellNav.currentState?.maybePop(),
+            child: Navigator(
+              key: shellNav,
+              observers: [_observer],
+              onGenerateInitialRoutes: (_, _) => [routeFor('/admin')],
+            ),
+          ),
         ),
       ),
       bottomNavigationBar: BottomTabs(

@@ -43,23 +43,16 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
         final muted = T.base.copyWith(color: c.muted, height: 1.5); // plain <p>: body line-height 1.5
         return [
           // Header: back link, reference, division · service · date; status (and Open order) on the right
-          Wrap(spacing: 12, runSpacing: 12, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              GestureDetector(
-                onTap: () => Navigator.of(context).maybePop(),
-                child: Text('← Requests', style: T.sm.copyWith(color: c.fg, decoration: TextDecoration.underline)),
-              ),
-              Text('${d['ref']}', style: T.title.copyWith(color: c.fg, height: 1.02)),
-              Text(
-                  [d['divisionLabel'], if ((d['service'] ?? '') != '') d['service'], webDate((d['createdMs'] as num?)?.toInt())].join(' · '),
-                  style: muted),
-            ]),
-            Row(mainAxisSize: MainAxisSize.min, children: [
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            PageHeader(
+              title: '${d['ref']}',
+              sub: [d['divisionLabel'], if ((d['service'] ?? '') != '') d['service'], webDate((d['createdMs'] as num?)?.toInt())].join(' · '),
+              subStyle: muted,
+            ),
+            Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
               StatusPill('${d['statusLabel'] ?? humanize(d['status'])}', tone: '${d['statusTone'] ?? requestTone(d['status'])}'),
-              if (d['order'] != null) ...[
-                const SizedBox(width: 8),
+              if (d['order'] != null)
                 ZButton('Open order', size: 'sm', variant: BtnVariant.outline, onPressed: () => openHref(context, '/admin/orders/${d['order']['id']}')),
-              ],
             ]),
           ]),
           SectionCard(title: 'Customer', children: [

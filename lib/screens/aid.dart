@@ -54,10 +54,10 @@ Widget _head(String current, String title, Widget sub) => Builder(
   builder: (context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _AidTabs(current),
-      const SizedBox(height: 16),
-      Text(title, style: T.title.copyWith(color: C.of(context).fg, height: 1.02)),
+      PageHeader(title: title),
       DefaultTextStyle.merge(style: T.base.copyWith(color: C.of(context).muted, height: 1.5), child: sub),
+      const SizedBox(height: 16),
+      _AidTabs(current),
     ],
   ),
 );

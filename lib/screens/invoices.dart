@@ -124,14 +124,7 @@ class _InvoicePageState extends State<InvoicePage> {
               );
           return [
             Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              GestureDetector(
-                onTap: () => openHref(context, '/admin/orders/${d['orderId']}'),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  ZIcon('left', size: 14, color: c.fg),
-                  const SizedBox(width: 4),
-                  Flexible(child: Text('Back to order ${d['ref']}', style: T.sm.copyWith(color: c.fg))),
-                ]),
-              ),
+              RoundButton('left', label: 'Back to order ${d['ref']}', filled: true, onTap: () => openHref(context, '/admin/orders/${d['orderId']}')),
               for (final s in List<Map>.from(d['switches'] ?? const []))
                 ZButton('${s['label']}', size: 'sm', variant: BtnVariant.outline, icon: 'receipt', onPressed: () {
                   setState(() => _q = {for (final e in Map.from(s['query'] ?? const {}).entries) '${e.key}': '${e.value}'});

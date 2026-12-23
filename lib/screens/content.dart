@@ -17,7 +17,6 @@ class ContentListPage extends StatelessWidget {
         path: '/admin/content/$type',
         load: (ctx) async => Map<String, dynamic>.from(await ApiScope.read(ctx).get('/api/app/content/$type') as Map),
         builder: (context, d, reload) {
-          final c = C.of(context);
           final rows = List<Map>.from(d['rows'] ?? const []);
           Future<void> open(String id) async {
             await openHref(context, '/admin/content/$type/$id');
@@ -25,11 +24,7 @@ class ContentListPage extends StatelessWidget {
           }
 
           return [
-            Row(children: [
-              Expanded(child: Text('${d['label']}', style: T.title.copyWith(color: c.fg, height: 1.02))),
-              const SizedBox(width: 12),
-              ZButton('New', size: 'sm', icon: 'plus', onPressed: () => open('new')),
-            ]),
+            PageHeader(title: '${d['label']}', action: ZButton('New', size: 'sm', icon: 'plus', onPressed: () => open('new'))),
             if (type == 'services' && rows.isEmpty)
               Builder(builder: (context) {
                 final (bg, fg) = toneColorsOf(context, 'info');
@@ -68,11 +63,7 @@ class ContentEditPage extends StatelessWidget {
         gap: 16,
         load: (ctx) async => Map<String, dynamic>.from(await ApiScope.read(ctx).get('/api/app/content/$type/$id') as Map),
         builder: (context, d, _) => [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: LinkText('← ${d['label']}', onTap: () => Navigator.of(context).maybePop()),
-          ),
-          Text(id == 'new' ? 'New ${'${d['label']}'.toLowerCase()} item' : 'Edit', style: T.title.copyWith(color: C.of(context).fg, height: 1.02)),
+          PageHeader(title: id == 'new' ? 'New ${'${d['label']}'.toLowerCase()} item' : 'Edit', sub: '${d['label']}'),
           ContentForm(type: type, id: id, d: d),
         ],
       );
