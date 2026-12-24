@@ -8,20 +8,25 @@ import '../core/push.dart';
 import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/forms.dart';
+import '../core/theme.dart';
 import '../ui/kit.dart';
 import 'inbox.dart';
 import 'router.dart';
 import 'search.dart';
 
-/// The app frame: pages open inside it, each with its own big header (search and bell from [ShellBar]),
-/// above the floating pill nav bar (Home, Requests, New, Orders, Profile).
+/// The app frame: pages open inside it, each with its own big header (menu, New request, Scan, search and bell
+/// from [ShellBar]), above the floating pill nav bar (Home, Requests, Orders, Profile; it shrinks to the tabs a
+/// person has). The menu is a dark sidebar: the page slides aside to show every module the person can open.
 class Shell extends StatefulWidget {
   const Shell({super.key});
   @override
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> {
+class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
+  late final _side = AnimationController(vsync: this, duration: const Duration(milliseconds: 320));
+  void _openSide() => _side.forward();
+  void _closeSide() => _side.reverse();
   String _path = '/admin';
   int _unread = 0;
   Timer? _poll;
@@ -45,6 +50,7 @@ class _ShellState extends State<Shell> {
   void dispose() {
     PhonePush.received.removeListener(_count);
     _poll?.cancel();
+    _side.dispose();
     super.dispose();
   }
 
@@ -61,7 +67,6 @@ class _ShellState extends State<Shell> {
   List<({String id, String label, String icon, bool main})> _tabs(Api api) => [
         (id: '/admin', label: 'Home', icon: 'home', main: false),
         if (api.can('requests:view')) (id: '/admin/requests', label: 'Requests', icon: 'list', main: false),
-        if (api.can('requests:create')) (id: '/admin/requests/new', label: 'New', icon: 'plus', main: true),
         if (api.can('orders:view')) (id: '/admin/orders', label: 'Orders', icon: 'box', main: false),
         (id: 'profile', label: 'Profile', icon: 'user', main: false),
       ];
@@ -114,19 +119,24 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     final api = ApiScope.of(context);
     final tabs = _tabs(api);
-    return Scaffold(
+    final menu = List<Map>.from(api.me?['menu'] ?? []);
+    final scan = menu.any((m) => m['href'] == '/admin/scan');
+    final page = Scaffold(
       backgroundColor: C.of(context).canvas,
       body: SafeArea(
         bottom: false,
         child: ShellBar(
           unread: _unread,
+          onMenu: _openSide,
+          onNew: api.can('requests:create') ? () => openHref(context, '/admin/requests/new') : null,
+          onScan: scan ? () => openHref(context, '/admin/scan') : null,
           onSearch: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
           onBell: () async {
             await showInbox(context);
             _count();
           },
           child: NavigatorPopHandler(
-            onPopWithResult: (_) => shellNav.currentState?.maybePop(),
+            onPopWithResult: (_) => _side.value > 0 ? _closeSide() : shellNav.currentState?.maybePop(),
             child: Navigator(
               key: shellNav,
               observers: [_observer],
@@ -146,6 +156,171 @@ class _ShellState extends State<Shell> {
         },
       ),
     );
+    return Sidebar(
+      progress: _side,
+      path: _path,
+      api: api,
+      items: menu,
+      onPick: (href) {
+        _closeSide();
+        openHref(context, href, tab: href == '/admin');
+      },
+      onClose: _closeSide,
+      onSignOut: api.signOut,
+      child: page,
+    );
+  }
+}
+
+/// The menu: a dark navy panel behind the page (the founders' sample, 24 Dec 2026). Opening it slides the page to
+/// the right and shrinks it into a rounded card; tapping the page or a module closes it.
+class Sidebar extends StatelessWidget {
+  const Sidebar({
+    super.key,
+    required this.progress,
+    required this.path,
+    required this.api,
+    required this.items,
+    required this.onPick,
+    required this.onClose,
+    required this.onSignOut,
+    required this.child,
+  });
+  final Animation<double> progress;
+  final String path;
+  final Api api;
+  final List<Map> items;
+  final ValueChanged<String> onPick;
+  final VoidCallback onClose, onSignOut;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final me = api.me ?? {};
+    final name = '${me['name'] ?? ''}';
+    final first = name.trim().split(RegExp(r'\s+')).first;
+    const ink = Colors.white;
+    final rows = <({String href, String label, String icon})>[
+      (href: '/admin', label: 'Home', icon: 'home'),
+      (href: '/admin/me', label: 'My profile', icon: 'user'),
+      for (final m in items)
+        if (m['href'] != '/admin') (href: '${m['href']}', label: '${m['label']}', icon: '${m['icon'] ?? 'grid'}'),
+    ];
+    bool on(String h) => h == '/admin' ? path == '/admin' : path == h || path.startsWith('$h/');
+    final panel = Material(
+      color: Z.fg,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 28, 0, 16),
+          child: FractionallySizedBox(
+            widthFactor: .56,
+            alignment: Alignment.centerLeft,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              ClipRRect(borderRadius: BorderRadius.circular(18), child: _Square(name: name, src: me['photo']?.toString())),
+              const SizedBox(height: 14),
+              Text('Hello,', style: T.base.copyWith(color: ink.withValues(alpha: .7))),
+              Text(first.isEmpty ? 'there' : first,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: T.section.copyWith(color: ink, fontSize: 22)),
+              const SizedBox(height: 22),
+              Expanded(
+                child: ListView(padding: EdgeInsets.zero, children: [
+                  for (final r in rows)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Material(
+                        color: on(r.href) ? ink.withValues(alpha: .12) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          key: ValueKey('side:${r.href}'),
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => onPick(r.href),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                            child: Row(children: [
+                              ZIcon(r.icon, size: 20, color: ink),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                  child: Text(r.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: T.base.copyWith(color: ink, fontWeight: on(r.href) ? FontWeight.w600 : FontWeight.w500))),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+              const SizedBox(height: 8),
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: onSignOut,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                  child: Row(children: [
+                    ZIcon('logout', size: 20, color: ink.withValues(alpha: .8)),
+                    const SizedBox(width: 14),
+                    Text('Sign out', style: T.base.copyWith(color: ink.withValues(alpha: .8), fontWeight: FontWeight.w500)),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+    return AnimatedBuilder(
+      animation: progress,
+      child: child,
+      builder: (context, page) {
+        final t = Curves.easeOutCubic.transform(progress.value);
+        if (t == 0) return page!;
+        final w = MediaQuery.sizeOf(context).width;
+        return Stack(children: [
+          Positioned.fill(child: Opacity(opacity: t.clamp(0, 1), child: panel)),
+          Transform(
+            alignment: Alignment.centerLeft,
+            transform: Matrix4.identity()
+              ..translateByDouble(w * .66 * t, 0, 0, 1)
+              ..scaleByDouble(1 - .16 * t, 1 - .16 * t, 1, 1),
+            child: GestureDetector(
+              onTap: onClose,
+              onHorizontalDragEnd: (d) => (d.primaryVelocity ?? 0) < 0 ? onClose() : null,
+              child: AbsorbPointer(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(28 * t),
+                  child: DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(28 * t)),
+                    child: page,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ]);
+      },
+    );
+  }
+}
+
+class _Square extends StatelessWidget {
+  const _Square({required this.name, this.src});
+  final String name;
+  final String? src;
+  @override
+  Widget build(BuildContext context) {
+    final c = C.of(context);
+    final ini = name.trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).take(2).map((s) => s[0].toUpperCase()).join();
+    final initials = Container(
+      width: 64,
+      height: 64,
+      color: c.primary,
+      alignment: Alignment.center,
+      child: Text(ini.isEmpty ? '?' : ini, style: TextStyle(fontFamily: 'Inter', fontSize: 24, fontWeight: FontWeight.w600, color: c.onPrimary)),
+    );
+    if (src == null || !src!.startsWith('http')) return initials;
+    return Image.network(src!, width: 64, height: 64, fit: BoxFit.cover, errorBuilder: (_, _, _) => initials);
   }
 }
 

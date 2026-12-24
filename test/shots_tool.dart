@@ -85,15 +85,21 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      if (path != '/admin' && path != '/admin/login' && path != '/admin/2fa') {
-        openHref(key.currentContext!, path);
+      final side = path.endsWith('#side'); // '#side': shoot with the sidebar menu open
+      final p = path.replaceAll('#side', '');
+      if (p != '/admin' && p != '/admin/login' && p != '/admin/2fa') {
+        openHref(key.currentContext!, p);
+        await t.pumpAndSettle();
+      }
+      if (side) {
+        await t.tap(find.byTooltip('Menu').first);
         await t.pumpAndSettle();
       }
       await t.runAsync(() async {
         final img = await (key.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage(pixelRatio: 2);
         final png = await img.toByteData(format: ui.ImageByteFormat.png);
         Directory(out).createSync(recursive: true);
-        File('$out/${path.replaceAll('/', '_')}_${b.name}.png').writeAsBytesSync(png!.buffer.asUint8List());
+        File('$out/${path.replaceAll('/', '_').replaceAll('#', '-')}_${b.name}.png').writeAsBytesSync(png!.buffer.asUint8List());
       });
     }
   });

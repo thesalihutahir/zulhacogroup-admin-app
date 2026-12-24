@@ -272,24 +272,24 @@ Future<void> _pump(WidgetTester t, Widget w, {double scale = 1, Brightness b = B
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
-  testWidgets('Home shows the website blocks: attention, figures, menu, panels', (t) async {
+  testWidgets('Home shows the website blocks: attention, figures, panels', (t) async {
     await _pump(t, const Shell());
     expect(find.textContaining('Good morning, Ada'), findsOneWidget);
     expect(find.text('Requests past the response target'), findsOneWidget);
     expect(find.text('Quotes awaiting approval'), findsNothing); // zero rows hidden, as on the website
     expect(find.text('New requests'), findsOneWidget);
     expect(find.text('₦1,250,000'), findsOneWidget);
-    await t.scrollUntilVisible(find.text('Money'), 200, scrollable: find.byType(Scrollable).first);
-    expect(find.text('Money'), findsOneWidget); // menu tile
+    expect(find.byTooltip('New request'), findsOneWidget); // on the header now, not the nav bar
     await t.scrollUntilVisible(find.textContaining('ZP-0002', findRichText: true), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('2d overdue'), findsOneWidget);
-    expect(find.text('Requests'), findsWidgets); // bottom bar
+    expect(find.byKey(const ValueKey('tab:/admin/requests')), findsOneWidget); // bottom bar
   });
 
   testWidgets('An unknown admin link opens the not-found page', (t) async {
     await _pump(t, const Shell());
-    await t.scrollUntilVisible(find.text('Money'), 200, scrollable: find.byType(Scrollable).first);
-    await t.tap(find.text('Money'));
+    await t.tap(find.byTooltip('Menu').first); // the sidebar menu
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('side:/admin/finance')));
     await t.pumpAndSettle();
     expect(find.text('Overview'), findsWidgets); // Finance is native now
     openHref(t.element(find.text('Overview').first), '/admin/not-a-page');

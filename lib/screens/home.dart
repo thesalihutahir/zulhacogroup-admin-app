@@ -5,7 +5,7 @@ import '../ui/kit.dart';
 import 'admin_system.dart' show ActivityRows;
 import 'router.dart';
 
-/// Home, exactly as the website's phone Home: greeting, view switch, figures, menu tiles and the panels below.
+/// Home: greeting, view switch, figures and the panels below. Every module is in the sidebar menu.
 /// Content comes from /api/app/home, built by the same code as the website's dashboards.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -61,11 +61,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final lenses = List<Map>.from(d['lenses'] ?? []);
     final notes = List<Map>.from(d['notes'] ?? []);
     final figures = List<Map>.from(d['figures'] ?? []);
-    final menu = List<Map>.from(d['menu'] ?? []);
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
-        // The New button lives in the nav bar, so the header only greets.
+        // New request, Scan and the menu (sidebar) are on the header's round buttons.
         PageHeader(title: 'Home', sub: [if ('${d['hello'] ?? ''}' != '') d['hello'], if ('${d['date'] ?? ''}' != '') d['date']].join(' · ')),
         if (lenses.length > 1) ...[
           Segmented(
@@ -99,18 +98,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 tone: f['tone'],
                 onTap: f['href'] != null ? () => openHref(context, f['href']) : null,
               ),
-          ]),
-        const SizedBox(height: 16),
-        Heading('Menu', action: _arranging == 'menu' ? null : 'Arrange', onAction: () => setState(() => _arranging = 'menu')),
-        if (_arranging == 'menu')
-          Arranger(
-            items: [for (final m in menu) (key: '${m['href']}', label: '${m['label']}')],
-            onSave: (keys) => _saveOrder('menu', keys),
-            onCancel: () => setState(() => _arranging = null),
-          )
-        else
-          MenuTiles(items: [
-            for (final m in menu) (label: m['label'] as String, icon: m['icon'] as String, onTap: () => openHref(context, m['href'])),
           ]),
         for (final p in List<Map>.from(d['panels'] ?? [])) ...[const SizedBox(height: 16), HomePanel(p)],
       ]),

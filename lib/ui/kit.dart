@@ -272,12 +272,14 @@ class ZButton extends StatelessWidget {
 
 /// Round icon button: a 44px white circle with a soft shadow ([filled]), or a bare icon.
 class RoundButton extends StatelessWidget {
-  const RoundButton(this.icon, {super.key, required this.label, this.onTap, this.badge = 0, this.size = 44, this.filled = false});
+  const RoundButton(this.icon,
+      {super.key, required this.label, this.onTap, this.badge = 0, this.size = 44, this.filled = false, this.primary = false});
   final String icon, label;
   final VoidCallback? onTap;
   final int badge;
   final double size;
   final bool filled;
+  final bool primary; // the main action: a primary-coloured circle
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
@@ -287,7 +289,7 @@ class RoundButton extends StatelessWidget {
         button: true,
         label: label,
         child: Material(
-          color: filled ? c.card : Colors.transparent,
+          color: primary ? c.primary : (filled ? c.card : Colors.transparent),
           shape: const CircleBorder(),
           child: InkWell(
             customBorder: const CircleBorder(),
@@ -295,9 +297,9 @@ class RoundButton extends StatelessWidget {
             child: Container(
               width: size,
               height: size,
-              decoration: filled ? BoxDecoration(shape: BoxShape.circle, boxShadow: c.shadowSm) : null,
+              decoration: filled || primary ? BoxDecoration(shape: BoxShape.circle, boxShadow: c.shadowSm) : null,
               child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-                ZIcon(icon, size: 20, color: c.fg),
+                ZIcon(icon, size: 20, color: primary ? c.onPrimary : c.fg),
                 if (badge > 0) Positioned(top: 2, right: 0, child: CountBubble(badge)),
               ]),
             ),
@@ -311,10 +313,13 @@ class RoundButton extends StatelessWidget {
 /// Pages opened by a bottom tab (no back button on them).
 const kTabRoots = {'/admin', '/admin/requests', '/admin/orders'};
 
-/// What the app frame puts on every page header: search and the bell (with its unread count).
+/// What the app frame puts on every page header: the menu (sidebar), New request and Scan when allowed,
+/// search and the bell (with its unread count).
 class ShellBar extends InheritedWidget {
-  const ShellBar({super.key, required this.onSearch, required this.onBell, required this.unread, required super.child});
+  const ShellBar(
+      {super.key, required this.onSearch, required this.onBell, required this.unread, this.onMenu, this.onNew, this.onScan, required super.child});
   final VoidCallback onSearch, onBell;
+  final VoidCallback? onMenu, onNew, onScan;
   final int unread;
   static ShellBar? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<ShellBar>();
   @override
@@ -348,16 +353,16 @@ class Avatar extends StatelessWidget {
   }
 }
 
-/// Page header: a big bold title with a sub line. Top-level pages show the round search and bell buttons
-/// beside the title; pages opened from another page get a round back button above it, with search and bell on
-/// the right. [action] sits on the right of the title (below it on top-level pages, where the buttons are).
+/// Page header: one row of round buttons on top (back, or the menu on top-level pages, on the left; New
+/// request, Scan, search and the bell on the right), then the big bold title with its sub line. [action] sits on
+/// the right of the title.
 class PageHeader extends StatelessWidget {
   const PageHeader({super.key, required this.title, this.sub, this.back, this.action, this.buttons = true, this.subStyle});
   final String title;
   final String? sub;
   final bool? back; // null: a back button whenever there is a page to go back to
   final Widget? action;
-  final bool buttons; // false: no search and bell (they are not inside the app frame)
+  final bool buttons; // false: no frame buttons (the page is not inside the app frame)
   final TextStyle? subStyle;
   @override
   Widget build(BuildContext context) {
@@ -367,13 +372,19 @@ class PageHeader extends StatelessWidget {
     final path = Uri.tryParse(route?.settings.name ?? '')?.path ?? '';
     // Pages that a bottom tab opens are tab roots: no back button, as on Home.
     final canBack = back ?? ((route?.canPop ?? false) && !kTabRoots.contains(path));
-    final round = [
+    final right = <Widget>[
       if (bar != null) ...[
+        if (bar.onNew != null && path != '/admin/requests/new') RoundButton('plus', label: 'New request', primary: true, onTap: bar.onNew),
+        if (bar.onScan != null && path != '/admin/scan') RoundButton('qr', label: 'Scan a code', filled: true, onTap: bar.onScan),
         RoundButton('search', label: 'Search', filled: true, onTap: bar.onSearch),
-        const SizedBox(width: 10),
         RoundButton('bell', label: 'Notifications', filled: true, onTap: bar.onBell, badge: bar.unread),
       ],
     ];
+    final Widget? left = canBack
+        ? RoundButton('left', label: 'Back', filled: true, onTap: () => Navigator.of(context).maybePop())
+        : bar?.onMenu != null
+            ? RoundButton('menu', label: 'Menu', filled: true, onTap: bar!.onMenu)
+            : null;
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(title, style: T.title.copyWith(color: c.fg)),
       if (sub != null && sub!.isNotEmpty) ...[
@@ -384,27 +395,18 @@ class PageHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (canBack) ...[
+        if (left != null || right.isNotEmpty) ...[
           Row(children: [
-            RoundButton('left', label: 'Back', filled: true, onTap: () => Navigator.of(context).maybePop()),
+            ?left,
             const Spacer(),
-            ...round,
+            for (var i = 0; i < right.length; i++) ...[if (i > 0) const SizedBox(width: 8), right[i]],
           ]),
           const SizedBox(height: 16),
-          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Expanded(child: text),
-            if (action != null) ...[const SizedBox(width: 12), action!],
-          ]),
-        ] else ...[
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: text),
-            if (round.isNotEmpty) ...[const SizedBox(width: 12), ...round],
-          ]),
-          if (action != null) ...[
-            const SizedBox(height: 14),
-            Align(alignment: Alignment.centerLeft, child: action!),
-          ],
         ],
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(child: text),
+          if (action != null) ...[const SizedBox(width: 12), action!],
+        ]),
       ]),
     );
   }
@@ -945,6 +947,8 @@ class BottomTabs extends StatelessWidget {
       return on ? Flexible(child: w) : w;
     }
 
+    final items = [for (final t in tabs) item(t)];
+
     return Container(
       color: c.canvas,
       child: SafeArea(
@@ -952,7 +956,10 @@ class BottomTabs extends StatelessWidget {
         minimum: const EdgeInsets.only(bottom: 14),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Container(
+          // The bar is as wide as its buttons: with few tabs it shrinks and stays centred, never leaving gaps.
+          child: Center(
+            heightFactor: 1,
+            child: Container(
             height: 68,
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
@@ -961,7 +968,10 @@ class BottomTabs extends StatelessWidget {
               border: dark ? Border.all(color: Z.dLine) : null,
               boxShadow: [BoxShadow(color: (dark ? Colors.black : Z.fg).withValues(alpha: dark ? .5 : .35), offset: const Offset(0, 10), blurRadius: 30)],
             ),
-            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [for (final t in tabs) item(t)]),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              for (var i = 0; i < items.length; i++) ...[if (i > 0) const SizedBox(width: 8), items[i]],
+            ]),
+          ),
           ),
         ),
       ),
