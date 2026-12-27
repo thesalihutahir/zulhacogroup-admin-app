@@ -59,7 +59,7 @@ List<(String, String, bool)> owesRows(Map j) => [
       ('Still owed', ((j['owed'] as num?) ?? 0) > 0 ? naira(j['owed'] as num?) : 'Nothing', true),
     ];
 
-/// A row of equal choices, the chosen one navy (parts.jsx Choice).
+/// A row of equal choices, the chosen one charcoal (parts.jsx Choice).
 class Choice extends StatelessWidget {
   const Choice({super.key, required this.label, required this.value, required this.options, required this.onChanged, this.onCard = false});
   final String label, value;

@@ -190,7 +190,7 @@ class Money extends StatelessWidget {
   }
 }
 
-/// The navy card at the top of Home, Money and a customer.
+/// The charcoal card at the top of Home, Money and a customer.
 class HeroCard extends StatelessWidget {
   const HeroCard({super.key, required this.label, required this.amount, this.note, this.onTap, this.buttons = const []});
   final String? label, note;
@@ -224,7 +224,7 @@ class HeroCard extends StatelessWidget {
   }
 }
 
-/// A 46px button on the navy card: white for the main one, see-through for the other.
+/// A 46px button on the charcoal card: white for the main one, see-through for the other.
 class HeroButton extends StatelessWidget {
   const HeroButton(this.label, {super.key, required this.icon, required this.onTap, this.main = false});
   final String label, icon;

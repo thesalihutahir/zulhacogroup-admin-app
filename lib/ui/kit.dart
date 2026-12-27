@@ -30,9 +30,11 @@ class C {
   Color get ink => dark ? Z.dFg : Z.fg;
   Color get muted => _t('muted', dark ? Z.dMuted : Z.muted);
   Color get line => _t('line', dark ? Z.dLine : Z.line);
-  Color get link => _t('link', dark ? const Color(0xFF3C99C0) : const Color(0xFF0173A4));
-  Color get primary => _t('primary', Z.primary);
-  Color get onPrimary => Colors.white;
+  Color get link => _t('link', dark ? Z.dMark : Z.mark);
+  Color get primary => _t('primary', dark ? Z.dPrimary : Z.primary);
+  Color get onPrimary => _t('onPrimary', dark ? Z.fg : Z.page);
+  /// --c-mark: icons, figures and small highlights (Group: the blue, its buttons stay charcoal).
+  Color get mark => _t('mark', dark ? Z.dMark : Z.mark);
   Color get band => _t('band', dark ? Z.dCard : Z.fg);
   Color get onBand => _t('onBand', dark ? Z.dFg : Z.page);
   Color get dangerSolid => dark ? const Color(0xFFD13840) : Z.errorSolid;
@@ -43,23 +45,24 @@ class C {
   List<BoxShadow> get shadowSm => dark
       ? const []
       : [
-          BoxShadow(color: const Color(0xFF0C1D32).withValues(alpha: .05), offset: const Offset(0, 1), blurRadius: 2),
-          BoxShadow(color: const Color(0xFF0C1D32).withValues(alpha: .05), offset: const Offset(0, 8), blurRadius: 24),
+          BoxShadow(color: Z.fg.withValues(alpha: .05), offset: const Offset(0, 1), blurRadius: 2),
+          BoxShadow(color: Z.fg.withValues(alpha: .05), offset: const Offset(0, 8), blurRadius: 24),
         ];
 
-  /// The selected chip and the active-tab ink: navy in light mode, near-white in dark mode.
+  /// The selected chip and the active-tab ink: charcoal in light mode, near-white in dark mode.
   Color get chipOn => dark ? (world == null ? Z.dFg : fg) : band;
   Color get onChipOn => dark ? page : onBand;
 
-  /// The side menu behind the page: the same navy in both modes.
+  /// The side menu behind the page: the same charcoal in both modes, and the light blue that reads on it.
   Color get menu => Z.fg;
+  Color get menuAccent => Z.dMark;
 
-  /// The hero card (one per page, holds the main figure): deep navy in light mode, card in dark mode.
+  /// The hero card (one per page, holds the main figure): charcoal in light mode, card in dark mode.
   Color get hero => _t('band', dark ? Z.dCard : Z.fg);
   Color get onHero => _t('onBand', dark ? Z.dFg : Z.page);
   Color get onHeroSoft => onHero.withValues(alpha: .75);
   List<BoxShadow> get shadowMd =>
-      [BoxShadow(color: const Color(0xFF0C1D32).withValues(alpha: dark ? .35 : .12), offset: const Offset(0, 6), blurRadius: 18)];
+      [BoxShadow(color: Z.fg.withValues(alpha: dark ? .35 : .12), offset: const Offset(0, 6), blurRadius: 18)];
 }
 
 /// Type scale (tailwind.config.js): xs 11.5/16, sm 12.5/18, base 14/20, lg 16/22, xl 18/24, 2xl 20/26.
@@ -100,13 +103,13 @@ class ZIcon extends StatelessWidget {
   }
 }
 
-/// The Zulhaco mark as a single colour (the web header masks logo-group.svg with currentColor).
+/// The zhc: symbol as a single colour, for places too small for the full logo.
 class ZLogo extends StatelessWidget {
   const ZLogo({super.key, this.height = 32, this.color});
   final double height;
   final Color? color;
   @override
-  Widget build(BuildContext context) => SvgPicture.asset('assets/brand/logo-group.svg',
+  Widget build(BuildContext context) => SvgPicture.asset('assets/brand/symbol.svg',
       height: height, colorFilter: ColorFilter.mode(color ?? C.of(context).fg, BlendMode.srcIn));
 }
 
@@ -169,7 +172,7 @@ class IconCircle extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(color: bg ?? c.tint, borderRadius: BorderRadius.circular(size * .33)),
       alignment: Alignment.center,
-      child: ZIcon(icon, size: (size * .46).roundToDouble(), color: fg ?? c.primary),
+      child: ZIcon(icon, size: (size * .46).roundToDouble(), color: fg ?? c.mark),
     );
   }
 }
@@ -189,7 +192,7 @@ class StatusPill extends StatelessWidget {
     if (tone == 'primary') (bg, fg) = (c.primary, c.onPrimary);
     // Status as a dot and a coloured word (no fill); neutral and primary keep a soft pill so they still read as tags.
     final plain = dot && tone != 'neutral' && tone != 'primary';
-    if (plain && tone == 'info') fg = Theme.of(context).brightness == Brightness.dark ? fg : c.primary;
+    if (plain && tone == 'info') fg = Theme.of(context).brightness == Brightness.dark ? fg : c.mark;
     return Container(
       padding: plain ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: plain ? null : BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
@@ -428,7 +431,7 @@ class PageHeader extends StatelessWidget {
   }
 }
 
-/// Segmented switch (lens tabs): a row of pill chips, the selected one navy, each with an optional count.
+/// Segmented switch (lens tabs): a row of pill chips, the selected one charcoal, each with an optional count.
 class Segmented extends StatelessWidget {
   const Segmented({super.key, required this.items, required this.current, required this.onChanged, this.badges = const {}, this.fill = false});
   final List<(String id, String label)> items;
@@ -453,7 +456,7 @@ class Segmented extends StatelessWidget {
       );
 }
 
-/// One pill chip (44px): white, or navy when selected; an optional count bubble after the label.
+/// One pill chip (44px): white, or charcoal when selected; an optional count bubble after the label.
 class Pill extends StatelessWidget {
   const Pill({super.key, required this.label, required this.on, required this.onTap, this.count = 0});
   final String label;
@@ -657,20 +660,20 @@ class Screen extends StatelessWidget {
 
 /// --c-primary of each division's world (app/tokens.css), light and dark.
 Color worldPrimary(String? division, bool dark) => switch (division) {
-      'prints' => const Color(0xFF108287),
-      'multimedia' => dark ? const Color(0xFFE5C690) : const Color(0xFF183630),
+      'prints' => const Color(0xFF007C92),
+      'multimedia' => dark ? const Color(0xFFDDB06A) : const Color(0xFF183630),
       'apparel' => dark ? const Color(0xFFB89A7D) : const Color(0xFF2F455C),
       'aid' => dark ? const Color(0xFF96BF8A) : const Color(0xFF00412E),
-      _ => Z.primary,
+      _ => dark ? Z.dMark : Z.mark,
     };
 
 /// --c-link of each division's world (app/tokens.css), light and dark.
 Color worldLink(String? division, bool dark) => switch (division) {
-      'prints' => dark ? const Color(0xFF65B6B9) : const Color(0xFF0E7A80),
-      'multimedia' => dark ? const Color(0xFFA8B5A0) : const Color(0xFF486055),
+      'prints' => dark ? const Color(0xFF7FD3E0) : const Color(0xFF007085),
+      'multimedia' => dark ? const Color(0xFFC3CFBC) : const Color(0xFF486055),
       'apparel' => dark ? const Color(0xFFBA9D80) : const Color(0xFF2F455C),
       'aid' => dark ? const Color(0xFF96BF8A) : const Color(0xFF457B59),
-      _ => dark ? const Color(0xFF3C99C0) : const Color(0xFF0173A4),
+      _ => dark ? Z.dMark : Z.mark,
     };
 
 /// `data-world`: a division's own colours (app/tokens.css) for everything inside.
@@ -682,12 +685,12 @@ class World extends InheritedWidget {
 }
 
 const _worlds = <String, Map<String, int>>{
-  'prints-light': {'page': 0xFFFFFFFF, 'card': 0xFFFFFFFF, 'panel': 0xFFEAF5FA, 'tint': 0xFFF1F8FC, 'fg': 0xFF064F55, 'muted': 0xFF336F74, 'line': 0xFFD7E3E4, 'link': 0xFF0E7A80, 'primary': 0xFF108287, 'band': 0xFF064F55, 'onBand': 0xFFFFFFFF},
-  'prints-dark': {'page': 0xFF032B2F, 'card': 0xFF12383B, 'panel': 0xFF1F4246, 'tint': 0xFF1F4246, 'fg': 0xFFFFFFFF, 'muted': 0xFFB3BFC1, 'line': 0xFF305154, 'link': 0xFF65B6B9, 'primary': 0xFF108287, 'band': 0xFF12383B, 'onBand': 0xFFFFFFFF},
-  'multimedia-light': {'page': 0xFFE3DAC9, 'card': 0xFFF2EEE7, 'panel': 0xFFE4D1AF, 'tint': 0xFFE4D4B8, 'fg': 0xFF183630, 'muted': 0xFF3D544C, 'line': 0xFFC3C0B1, 'link': 0xFF486055, 'primary': 0xFF183630, 'band': 0xFF183630, 'onBand': 0xFFE3DAC9},
-  'multimedia-dark': {'page': 0xFF0C1B18, 'card': 0xFF192623, 'panel': 0xFF24302B, 'tint': 0xFF24302B, 'fg': 0xFFE3DAC9, 'muted': 0xFFA2A194, 'line': 0xFF333D38, 'link': 0xFFA8B5A0, 'primary': 0xFFE5C690, 'band': 0xFF192623, 'onBand': 0xFFE3DAC9},
-  'apparel-light': {'page': 0xFFF8F8F8, 'card': 0xFFFFFFFF, 'panel': 0xFFECE8E4, 'tint': 0xFFF0EEEB, 'fg': 0xFF2F455C, 'muted': 0xFF536578, 'line': 0xFFD8DBDF, 'link': 0xFF2F455C, 'primary': 0xFF2F455C, 'band': 0xFF2F455C, 'onBand': 0xFFF8F8F8},
-  'apparel-dark': {'page': 0xFF18222E, 'card': 0xFF252F3A, 'panel': 0xFF313A44, 'tint': 0xFF313A44, 'fg': 0xFFF8F8F8, 'muted': 0xFFB5B8BB, 'line': 0xFF404952, 'link': 0xFFBA9D80, 'primary': 0xFFB89A7D, 'band': 0xFF252F3A, 'onBand': 0xFFF8F8F8},
-  'aid-light': {'page': 0xFFFFFFFF, 'card': 0xFFFFFFFF, 'panel': 0xFFF5F6F3, 'tint': 0xFFF8F9F7, 'fg': 0xFF00412E, 'muted': 0xFF2E6354, 'line': 0xFFD6E1DE, 'link': 0xFF457B59, 'primary': 0xFF00412E, 'band': 0xFF00412E, 'onBand': 0xFFFFFFFF},
-  'aid-dark': {'page': 0xFF002017, 'card': 0xFF0F2D25, 'panel': 0xFF1C3931, 'tint': 0xFF1C3931, 'fg': 0xFFFFFFFF, 'muted': 0xFFB2BCB9, 'line': 0xFF2E4841, 'link': 0xFF96BF8A, 'primary': 0xFF96BF8A, 'band': 0xFF0F2D25, 'onBand': 0xFFFFFFFF},
+  'prints-light': {'page': 0xFFFFFFFF, 'card': 0xFFFFFFFF, 'panel': 0xFFEAFDFF, 'tint': 0xFFF2FEFF, 'fg': 0xFF003A4F, 'muted': 0xFF33616F, 'line': 0xFFD3E3E6, 'link': 0xFF007085, 'primary': 0xFF007C92, 'onPrimary': 0xFFFFFFFF, 'mark': 0xFF007C92, 'band': 0xFF003A4F, 'onBand': 0xFFFFFFFF},
+  'prints-dark': {'page': 0xFF00202C, 'card': 0xFF042D3C, 'panel': 0xFF0E3A4A, 'tint': 0xFF0E3A4A, 'fg': 0xFFFFFFFF, 'muted': 0xFFB0C4CA, 'line': 0xFF2A4F5C, 'link': 0xFF7FD3E0, 'primary': 0xFF007C92, 'onPrimary': 0xFFFFFFFF, 'mark': 0xFF007C92, 'band': 0xFF042D3C, 'onBand': 0xFFFFFFFF},
+  'multimedia-light': {'page': 0xFFF8F4EC, 'card': 0xFFFFFFFF, 'panel': 0xFFECEFE6, 'tint': 0xFFF1F1E8, 'fg': 0xFF183630, 'muted': 0xFF3D544C, 'line': 0xFFD5DACB, 'link': 0xFF486055, 'primary': 0xFF183630, 'onPrimary': 0xFFDDB06A, 'mark': 0xFF183630, 'band': 0xFF183630, 'onBand': 0xFFF8F4EC},
+  'multimedia-dark': {'page': 0xFF0C1B18, 'card': 0xFF192623, 'panel': 0xFF24302B, 'tint': 0xFF24302B, 'fg': 0xFFF8F4EC, 'muted': 0xFFADB5A6, 'line': 0xFF333D38, 'link': 0xFFC3CFBC, 'primary': 0xFFDDB06A, 'onPrimary': 0xFF183630, 'mark': 0xFFDDB06A, 'band': 0xFF192623, 'onBand': 0xFFF8F4EC},
+  'apparel-light': {'page': 0xFFF8F8F8, 'card': 0xFFFFFFFF, 'panel': 0xFFECE8E4, 'tint': 0xFFF0EEEB, 'fg': 0xFF2F455C, 'muted': 0xFF536578, 'line': 0xFFD8DBDF, 'link': 0xFF2F455C, 'primary': 0xFF2F455C, 'onPrimary': 0xFFF8F8F8, 'mark': 0xFF2F455C, 'band': 0xFF2F455C, 'onBand': 0xFFF8F8F8},
+  'apparel-dark': {'page': 0xFF18222E, 'card': 0xFF252F3A, 'panel': 0xFF313A44, 'tint': 0xFF313A44, 'fg': 0xFFF8F8F8, 'muted': 0xFFB5B8BB, 'line': 0xFF404952, 'link': 0xFFBA9D80, 'primary': 0xFFB89A7D, 'onPrimary': 0xFF18222E, 'mark': 0xFFB89A7D, 'band': 0xFF252F3A, 'onBand': 0xFFF8F8F8},
+  'aid-light': {'page': 0xFFFFFFFF, 'card': 0xFFFFFFFF, 'panel': 0xFFF5F6F3, 'tint': 0xFFF8F9F7, 'fg': 0xFF00412E, 'muted': 0xFF2E6354, 'line': 0xFFD6E1DE, 'link': 0xFF457B59, 'primary': 0xFF00412E, 'onPrimary': 0xFFFFFFFF, 'mark': 0xFF00412E, 'band': 0xFF00412E, 'onBand': 0xFFFFFFFF},
+  'aid-dark': {'page': 0xFF002017, 'card': 0xFF0F2D25, 'panel': 0xFF1C3931, 'tint': 0xFF1C3931, 'fg': 0xFFFFFFFF, 'muted': 0xFFB2BCB9, 'line': 0xFF2E4841, 'link': 0xFF96BF8A, 'primary': 0xFF96BF8A, 'onPrimary': 0xFF00412E, 'mark': 0xFF96BF8A, 'band': 0xFF0F2D25, 'onBand': 0xFFFFFFFF},
 };
