@@ -1,4 +1,5 @@
 import 'package:barcode/barcode.dart';
+import '../core/theme.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -49,8 +50,8 @@ class JobLabelPage extends StatelessWidget {
               border: Border.all(color: k.deep, width: 2),
               borderRadius: BorderRadius.circular(20),
               boxShadow: [
-                BoxShadow(color: const Color(0xFF0C1D32).withValues(alpha: .08), offset: const Offset(0, 1), blurRadius: 2),
-                BoxShadow(color: const Color(0xFF0C1D32).withValues(alpha: .08), offset: const Offset(0, 8), blurRadius: 24),
+                BoxShadow(color: Z.fg.withValues(alpha: .08), offset: const Offset(0, 1), blurRadius: 2),
+                BoxShadow(color: Z.fg.withValues(alpha: .08), offset: const Offset(0, 8), blurRadius: 24),
               ],
             ),
             child: DefaultTextStyle(
@@ -60,7 +61,7 @@ class JobLabelPage extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      SvgPicture.asset('assets/brand/logo-${l['world'] ?? 'group'}.svg', height: 28),
+                      SvgPicture.asset('assets/brand/symbol.svg', height: 28, colorFilter: ColorFilter.mode(DocColors.of('${l['world'] ?? 'group'}').deep, BlendMode.srcIn)),
                       const SizedBox(width: 8),
                       Text('${l['name'] ?? ''}', style: base.copyWith(fontWeight: FontWeight.w600)),
                     ],
@@ -93,7 +94,7 @@ class JobLabelPage extends StatelessWidget {
                   const SizedBox(height: 18),
                   Center(
                     child: SvgPicture.string(
-                      Barcode.qrCode().toSvg('${l['url']}', width: 150, height: 150, drawText: false, color: 0x0C1D32),
+                      Barcode.qrCode().toSvg('${l['url']}', width: 150, height: 150, drawText: false, color: 0x1C1C1C),
                       width: 150,
                       height: 150,
                     ),

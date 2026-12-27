@@ -78,7 +78,7 @@ PdfColor _over(Color c, double a, [Color bg = Colors.white]) => PdfColor(
   (c.b * a + bg.b * (1 - a)),
 );
 
-const _ink = Color(0xFF0C1D32);
+const _ink = Color(0xFF1C1C1C);
 
 class _Fonts {
   _Fonts(this.w400, this.w500, this.w600, this.w700);
@@ -185,7 +185,7 @@ Future<Uint8List> buildDocPdf(Map sheet, List<DocPart> body) async {
                   borderRadius: pw.BorderRadius.circular(_p(6)),
                   boxShadow: [pw.BoxShadow(color: _over(_ink, .18), blurRadius: _p(3), offset: PdfPoint(0, -_p(1)))],
                 ),
-                child: pw.BarcodeWidget(barcode: Barcode.qrCode(), data: '${qr!['url']}', color: PdfColor.fromInt(0xFF0C1D32), drawText: false),
+                child: pw.BarcodeWidget(barcode: Barcode.qrCode(), data: '${qr!['url']}', color: PdfColor.fromInt(0xFF1C1C1C), drawText: false),
               ),
             ),
           ],
@@ -216,18 +216,9 @@ Future<Uint8List> buildDocPdf(Map sheet, List<DocPart> body) async {
     crossAxisAlignment: pw.CrossAxisAlignment.start,
     children: [
       gap(4),
-      pw.Row(
-        children: [
-          pw.SvgImage(svg: logo, height: _p(50)),
-          gap(12),
-          pw.Expanded(
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [text('${sheet['name'] ?? ''}', ts(15, w: 600)), text('${sheet['company'] ?? ''}', ts(11.5, color: k.muted))],
-            ),
-          ),
-        ],
-      ),
+      pw.SvgImage(svg: logo, height: _p(50)),
+      gap(6),
+      text('${sheet['company'] ?? ''}', ts(11.5, color: k.muted)),
       gap(16),
       text('${sheet['title'] ?? ''}'.toUpperCase(), ts(titleSize, w: 700, spacing: -0.01 * titleSize, height: 1)),
       if (sheet['subtitle'] != null) ...[gap(6), text('${sheet['subtitle']}', ts(14, color: k.muted))],
@@ -637,7 +628,7 @@ Future<Uint8List> buildLabelPdf(Map l) async {
   final fonts = await _Fonts.load();
   final world = '${l['world'] ?? 'group'}';
   final k = DocColors.of(world);
-  final logo = await rootBundle.loadString('assets/brand/logo-$world.svg');
+  final logo = await rootBundle.loadString('assets/brand/symbol.svg');
   final deep = _c(k.deep);
   // On the label page 1px is 1/96 inch, the printer's own scale.
   const px = 72 / 96;
@@ -653,7 +644,7 @@ Future<Uint8List> buildLabelPdf(Map l) async {
         children: [
           pw.Row(
             children: [
-              pw.SvgImage(svg: logo, height: 28 * px),
+              pw.SvgImage(svg: logo, height: 28 * px, colorFilter: deep),
               pw.SizedBox(width: 8 * px),
               pw.Text('${l['name'] ?? ''}', style: ts(14, w: 600)),
             ],
@@ -680,7 +671,7 @@ Future<Uint8List> buildLabelPdf(Map l) async {
               data: '${l['url']}',
               width: 150 * px,
               height: 150 * px,
-              color: PdfColor.fromInt(0xFF0C1D32),
+              color: PdfColor.fromInt(0xFF1C1C1C),
               drawText: false,
             ),
           ),

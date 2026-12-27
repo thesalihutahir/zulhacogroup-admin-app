@@ -1,3 +1,4 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/widgets.dart';
@@ -23,8 +24,7 @@ class AuthFrame extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 384),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  // logo-group.svg in its own colour; the white version on dark.
-                  ZLogo(height: 56, color: c.dark ? Colors.white : const Color(0xFF003B50)),
+                  SvgPicture.asset('assets/brand/logo-group${c.dark ? '-light' : ''}.svg', height: 56, semanticsLabel: 'Zulhaco Group'),
                   const SizedBox(height: 24),
                   DecoratedBox(
                     decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(20), boxShadow: c.shadowMd),

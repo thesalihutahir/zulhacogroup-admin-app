@@ -2,16 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 /// Colours from the approved Zulhaco colour system (website app/tokens.css, Group world). Nothing outside it.
 class Z {
-  static const page = Color(0xFFFFFBFC);
+  static const page = Color(0xFFFAFAFA);
   static const card = Color(0xFFFFFFFF);
-  static const panel = Color(0xFFEEF0F3);
-  static const fg = Color(0xFF0C1D32);
-  static const muted = Color(0xFF384556);
-  static const line = Color(0xFFD8D7DC);
-  static const primary = Color(0xFF007AAD);
-  static const primaryHover = Color(0xFF006B98);
-  static const soft = Color(0xFFD9E2E9);
-  static const tint = Color(0xFFF4F4F6);
+  static const panel = Color(0xFFEFEFEF);
+  static const fg = Color(0xFF1C1C1C);
+  static const muted = Color(0xFF4F4F4F);
+  static const line = Color(0xFFD9D9D9);
+  static const primary = Color(0xFF1C1C1C);
+  static const primaryHover = Color(0xFF383838);
+  static const soft = Color(0xFFD9D9D9);
+  static const tint = Color(0xFFF3F3F3);
   static const successFg = Color(0xFF0F6B3F);
   static const successBg = Color(0xFFE3F5EA);
   static const warningFg = Color(0xFF7A4A00);
@@ -22,13 +22,18 @@ class Z {
   static const infoFg = Color(0xFF0B5C85);
   static const infoBg = Color(0xFFE1F1F9);
 
+  /// The Group blue: links, icons, figures and small highlights. Buttons stay charcoal ([primary]).
+  static const mark = Color(0xFF3A6C8E);
+
   // Dark roles
-  static const dPage = Color(0xFF060E19);
-  static const dCard = Color(0xFF151C27);
-  static const dPanel = Color(0xFF212832);
-  static const dFg = Color(0xFFFFFBFC);
-  static const dMuted = Color(0xFFB4B4B8);
-  static const dLine = Color(0xFF333942);
+  static const dPage = Color(0xFF141414);
+  static const dCard = Color(0xFF1C1C1C);
+  static const dPanel = Color(0xFF282828);
+  static const dFg = Color(0xFFFAFAFA);
+  static const dMuted = Color(0xFFB4B4B4);
+  static const dLine = Color(0xFF3A3A3A);
+  static const dPrimary = Color(0xFFFAFAFA);
+  static const dMark = Color(0xFF7BA6C2);
 }
 
 /// Badge colours for a tone ("success", "warning", "danger", "info", or neutral).
@@ -42,7 +47,7 @@ class Z {
     case 'danger':
       return dark ? (const Color(0xFF3B1218), const Color(0xFFFF8A96)) : (Z.errorBg, Z.errorFg);
     case 'primary':
-      return dark ? (const Color(0xFF212832), const Color(0xFF3C99C0)) : (Z.soft, Z.primaryHover);
+      return dark ? (Z.dPanel, Z.dMark) : (Z.tint, Z.mark);
     case 'info':
       return dark ? (const Color(0xFF0B2B3D), const Color(0xFF6CC3EA)) : (Z.infoBg, Z.infoFg);
     default:
@@ -54,10 +59,10 @@ ThemeData buildTheme(Brightness b) {
   final dark = b == Brightness.dark;
   final scheme = ColorScheme(
     brightness: b,
-    primary: Z.primary,
-    onPrimary: Colors.white,
-    secondary: dark ? const Color(0xFF1A87B5) : Z.primaryHover,
-    onSecondary: Colors.white,
+    primary: dark ? Z.dPrimary : Z.primary,
+    onPrimary: dark ? Z.fg : Z.page,
+    secondary: dark ? Z.dMark : Z.mark,
+    onSecondary: dark ? Z.fg : Colors.white,
     error: Z.errorSolid,
     onError: Colors.white,
     surface: dark ? Z.dCard : Z.card,

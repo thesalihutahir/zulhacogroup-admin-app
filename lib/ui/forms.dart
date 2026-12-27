@@ -1,5 +1,6 @@
 // Forms, sheets and lists from the website (components/ui/forms.jsx, overlay.jsx, core.jsx DataTable, admin/Board.jsx),
 // drawn the way a phone shows them.
+import '../core/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'kit.dart';
@@ -220,7 +221,7 @@ Future<R?> showZSheet<R>(BuildContext context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: C.of(context).card,
-    barrierColor: const Color(0xFF0C1D32).withValues(alpha: .6),
+    barrierColor: Z.fg.withValues(alpha: .6),
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .9),
     builder: (ctx) {
@@ -592,7 +593,7 @@ Future<R?> showZDrawer<R>(BuildContext context,
         {required String title, required Widget Function(BuildContext) body, List<Widget> Function(BuildContext)? footer, bool canvas = false}) =>
     Navigator.of(context, rootNavigator: true).push<R>(PageRouteBuilder(
       opaque: false,
-      barrierColor: const Color(0xFF0C1D32).withValues(alpha: .6),
+      barrierColor: Z.fg.withValues(alpha: .6),
       barrierDismissible: true,
       transitionDuration: const Duration(milliseconds: 250),
       pageBuilder: (ctx, _, _) {
