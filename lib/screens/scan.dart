@@ -1,13 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../core/config.dart';
-import '../core/theme.dart';
 import '../main.dart';
-import '../ui/forms.dart';
 import '../ui/kit.dart';
 import 'page.dart';
-import 'router.dart';
 
 /// Where a scanned code may take staff: only pages on our own website (the website's Scanner `target`).
 String? scanTarget(String text) {
@@ -15,114 +11,11 @@ String? scanTarget(String text) {
   final u = Uri.tryParse(text.trim());
   if (u == null) return null;
   final abs = u.hasScheme ? u : site.resolveUri(u);
-  if (abs.host != site.host || !(abs.scheme == 'https' || abs.scheme == 'http')) return null;
+  // The website's own address, and the address it had before (codes printed then must keep working).
+  const ours = {'zulhacogroup.com', 'www.zulhacogroup.com', 'zulhacogroup.vercel.app'};
+  if (!(abs.host == site.host || ours.contains(abs.host)) || !(abs.scheme == 'https' || abs.scheme == 'http')) return null;
   if (!RegExp(r'^/(v|admin|invoice|quote|account)/').hasMatch(abs.path)) return null;
   return abs.hasQuery ? '${abs.path}?${abs.query}' : abs.path;
-}
-
-/// Typed codes look like "ZG-PR-2026-0004 · AB12CD34": the collection code under the client's QR.
-String? typedCode(String text) {
-  final m = RegExp(r'^(\S+)\s*[·.\-\s]\s*([A-Z0-9]{8})$').firstMatch(text.trim().toUpperCase());
-  return m == null ? null : '/v/o/${Uri.encodeComponent(m.group(1)!)}/${m.group(2)}';
-}
-
-/// /admin/scan (Scanner): Open the camera, or type the code printed under the QR.
-class ScanScreen extends StatefulWidget {
-  const ScanScreen({super.key});
-  @override
-  State<ScanScreen> createState() => _ScanScreenState();
-}
-
-class _ScanScreenState extends State<ScanScreen> {
-  MobileScannerController? _cam;
-  String _state = 'idle', _error = ''; // idle | on | denied
-  final _code = TextEditingController();
-  bool _done = false;
-
-  @override
-  void dispose() {
-    _cam?.dispose();
-    _code.dispose();
-    super.dispose();
-  }
-
-  void _go(String href) {
-    _cam?.stop();
-    (shellNav.currentState ?? Navigator.of(context)).pushReplacement(routeFor(href));
-  }
-
-  void _onDetect(BarcodeCapture cap) {
-    if (_done) return;
-    final raw = cap.barcodes.firstOrNull?.rawValue;
-    if (raw == null) return;
-    final url = scanTarget(raw);
-    if (url != null) {
-      _done = true;
-      _go(url);
-    } else if (_error.isEmpty) {
-      setState(() => _error = 'That code is not one of ours.');
-    }
-  }
-
-  void _submit() {
-    final url = scanTarget(_code.text) ?? typedCode(_code.text);
-    if (url != null) {
-      _go(url);
-    } else {
-      setState(() => _error = "We can't read that code. Type it exactly as printed under the QR.");
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = C.of(context);
-    return PageList(path: '/admin/scan', gap: 16, children: [
-      const PageTitle('Scan a code',
-          subSmall: true, sub: 'Point the camera at a collection code, a job label, or the code on a receipt or payslip.'),
-      if (_state == 'on')
-        ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: AspectRatio(
-            aspectRatio: 1,
-            child: ColoredBox(
-              color: Z.fg, // bg-deep
-              child: MobileScanner(
-                controller: _cam,
-                onDetect: _onDetect,
-                errorBuilder: (context, e) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) setState(() => _state = 'denied');
-                  });
-                  return const SizedBox.shrink();
-                },
-              ),
-            ),
-          ),
-        )
-      else
-        ZCard(
-          child: _state == 'idle'
-              ? ZButton('Open the camera', icon: 'qr', block: true, onPressed: () {
-                  setState(() {
-                    _cam = MobileScannerController(formats: const [BarcodeFormat.qrCode]);
-                    _state = 'on';
-                  });
-                })
-              : Text('The camera is blocked. Allow it in the phone settings, or type the code.',
-                  textAlign: TextAlign.center, style: T.sm.copyWith(color: c.muted)),
-        ),
-      if (_error.isNotEmpty) Text(_error, style: T.sm.copyWith(color: toneColorsOf(context, 'danger').$2)),
-      ZCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Or type the code', style: T.sm.copyWith(fontWeight: FontWeight.w500, color: c.fg)),
-          const SizedBox(height: 8),
-          ZInput(controller: _code, hint: 'ZG-PR-2026-0004 · AB12CD34', caps: true, onSubmitted: (_) => _submit()),
-          const SizedBox(height: 8),
-          ZButton('Open', variant: BtnVariant.outline, block: true, onPressed: _submit),
-        ]),
-      ),
-    ]);
-  }
 }
 
 /// /v/{kind}/{key}/{sig}: a scanned check code (receipt, credit note, payslip, collection code), as the website's

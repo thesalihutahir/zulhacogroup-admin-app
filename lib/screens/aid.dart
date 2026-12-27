@@ -8,6 +8,7 @@ import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
+import '../ui/rows.dart';
 import 'page.dart';
 import 'records.dart' show gapCol, mutedText;
 import 'router.dart' show routeFor, shellNav;
@@ -83,13 +84,12 @@ class AidPage extends StatelessWidget {
             'approved or paid Aid expenses.',
           ),
         ),
-        FigureRows(
-          rows: 99,
-          items: [
-            Figure(label: 'Raised', value: naira(raised), icon: 'heart'),
-            Figure(label: 'Spent', value: naira(spent), icon: 'wallet'),
-            Figure(label: 'Balance', value: naira(raised - spent), icon: 'chart', tone: raised - spent < 0 ? 'danger' : null),
-            Figure(label: 'Gifts', value: '${d['gifts'] ?? 0}', icon: 'users'),
+        Items(
+          children: [
+            Item(title: 'Raised', value: naira(raised), icon: 'heart'),
+            Item(title: 'Spent', value: naira(spent), icon: 'wallet'),
+            Item(title: 'Balance', value: naira(raised - spent), icon: 'chart', tone: raised - spent < 0 ? 'danger' : null),
+            Item(title: 'Gifts', value: '${d['gifts'] ?? 0}', icon: 'users'),
           ],
         ),
         Panel(

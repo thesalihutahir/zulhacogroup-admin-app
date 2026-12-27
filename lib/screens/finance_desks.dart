@@ -442,7 +442,8 @@ const _expTone = {'pending': 'warning', 'approved': 'info', 'rejected': 'danger'
 
 /// /admin/finance/expenses (ExpensesView.jsx): request, approve or reject, and record payment of spending.
 class ExpensesPage extends StatefulWidget {
-  const ExpensesPage({super.key});
+  const ExpensesPage({super.key, this.startNew = false});
+  final bool startNew; // "Add expense" on Money opens the form at once
   @override
   State<ExpensesPage> createState() => _ExpensesPageState();
 }
@@ -451,6 +452,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
   final _page = GlobalKey<DataPageState>();
   String? _tab;
   String _q = '';
+  late bool _start = widget.startNew;
 
   Future<void> _post(Map<String, dynamic> body, String done) async {
     if (await act(context, () => ApiScope.read(context).post('/api/admin/expenses', body), done: done)) _page.currentState?.reload();
@@ -548,6 +550,10 @@ class _ExpensesPageState extends State<ExpensesPage> {
         load: (ctx) => _load(ctx, 'expenses'),
         builder: (context, d, _) {
           final c = C.of(context);
+          if (_start) {
+            _start = false;
+            WidgetsBinding.instance.addPostFrameCallback((_) => _new(d));
+          }
           final rows = List<Map>.from(d['rows'] ?? const []);
           final me = '${d['me']}';
           final canApprove = d['canApprove'] == true, canPay = d['canPay'] == true;
@@ -559,17 +565,16 @@ class _ExpensesPageState extends State<ExpensesPage> {
                   (_q.isEmpty || '${r['description']} ${r['vendor']} ${r['submittedByName']}'.toLowerCase().contains(_q.toLowerCase())))
               .toList();
           return [
-            const PageTitle('Expenses', sub: 'Request spending, get it approved, and record when it is paid.'),
-            Wrap(spacing: 12, runSpacing: 12, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Segmented(
-                items: [if (canApprove) ...[('pending', 'To approve'), ('approved', 'To pay')], ('mine', 'Mine'), ('all', 'All')],
-                badges: {'pending': rows.where((r) => r['status'] == 'pending').length},
-                current: tab,
-                onChanged: (v) => setState(() => _tab = v),
-              ),
-              ZButton('New expense', icon: 'plus', size: 'sm', onPressed: () => _new(d)),
-            ]),
-            ZSearchField(hint: 'Search expenses…', onChanged: (v) => setState(() => _q = v.trim())),
+            PageTitle('Expenses',
+                sub: 'Request spending, get it approved, and record when it is paid.',
+                action: ZButton('New expense', icon: 'plus', onPressed: () => _new(d))),
+            Segmented(
+              items: [if (canApprove) ...[('pending', 'To approve'), ('approved', 'To pay')], ('mine', 'Mine'), ('all', 'All')],
+              badges: {'pending': rows.where((r) => r['status'] == 'pending').length},
+              current: tab,
+              onChanged: (v) => setState(() => _tab = v),
+            ),
+            ZSearchField(pill: true, hint: 'Search expenses…', onChanged: (v) => setState(() => _q = v.trim())),
             DataCards<Map>(
               rows: list,
               empty: const EmptyState(icon: 'receipt', title: 'No expenses here'),
@@ -607,131 +612,3 @@ class _ExpensesPageState extends State<ExpensesPage> {
         },
       );
 }
-
-// ───────────────────────────── Budgets ─────────────────────────────
-
-/// /admin/finance/budgets (BudgetsView.jsx): a month, then each division's budget against approved and paid spending.
-class BudgetsPage extends StatefulWidget {
-  const BudgetsPage({super.key, this.month});
-  final String? month;
-  @override
-  State<BudgetsPage> createState() => _BudgetsPageState();
-}
-
-class _BudgetsPageState extends State<BudgetsPage> {
-  final _page = GlobalKey<DataPageState>();
-  late String? _month = widget.month;
-
-  Future<void> _edit(Map card, Map d) async {
-    final cats = List<String>.from((d['categories'] as List? ?? const []).map((x) => '$x'));
-    final lines = Map.from(card['lines'] ?? const {});
-    final ctl = {for (final k in cats) k: TextEditingController(text: lines[k] == null || lines[k] == 0 ? '' : '${lines[k]}')};
-    final ok = await actionDrawer(context,
-        title: '${card['name']}: budget',
-        submit: 'Save budget',
-        body: (ctx, set) => _gap([
-              Text('Amount planned for each category this month. Leave empty for none.', style: T.sm.copyWith(color: C.of(ctx).muted)),
-              for (final k in cats)
-                Field(label: '$k (₦)', child: ZInput(controller: ctl[k], keyboard: const TextInputType.numberWithOptions(decimal: true))),
-            ]),
-        run: (ctx) => act(
-            ctx,
-            () => ApiScope.read(ctx).post('/api/admin/budgets', {
-                  'division': card['slug'],
-                  'month': d['month'],
-                  'lines': {for (final k in cats) k: _num(ctl[k]!.text)},
-                }),
-            done: 'Budget saved.'));
-    disposeLater(ctl.values.toList());
-    if (ok) _page.currentState?.reload();
-  }
-
-  @override
-  Widget build(BuildContext context) => DataPage(
-        key: _page,
-        path: '/admin/finance/budgets',
-        load: (ctx) => _load(ctx, 'budgets', {'month': ?_month}),
-        builder: (context, d, _) {
-          final cats = List<String>.from((d['categories'] as List? ?? const []).map((x) => '$x'));
-          final canManage = d['canManage'] == true;
-          return [
-            const PageTitle('Budgets', sub: 'Plan spending by category, then watch approved and paid expenses against it.'),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 320),
-              child: ZSelect(
-                value: '${d['month']}',
-                title: 'Month',
-                options: optsFrom(d['months']),
-                onChanged: (m) {
-                  setState(() => _month = m);
-                  _page.currentState?.reload();
-                },
-              ),
-            ),
-            ),
-            _gap([
-              for (final card in List<Map>.from(d['cards'] ?? const []))
-                World(division: '${card['slug']}', child: Builder(builder: (context) => _card(context, card, cats, canManage, d))),
-            ]),
-          ];
-        },
-      );
-
-  Widget _card(BuildContext context, Map card, List<String> cats, bool canManage, Map d) {
-    final c = C.of(context);
-    final lines = Map.from(card['lines'] ?? const {}), spent = Map.from(card['spent'] ?? const {});
-    num sum(Map m) => m.values.fold<num>(0, (a, b) => a + ((b as num?) ?? 0));
-    final shown = cats.where((k) => ((lines[k] ?? 0) as num) != 0 || ((spent[k] ?? 0) as num) != 0).toList();
-    final totalB = sum(lines), totalS = sum(spent);
-    final danger = toneColorsOf(context, 'danger').$2;
-    return ZCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(width: 32, height: 4, margin: const EdgeInsets.only(bottom: 8), decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(999))),
-              Text('${card['name']}', style: T.h.copyWith(color: c.ink)),
-              Text('Spent ${naira(totalS)}${totalB != 0 ? ' of ${naira(totalB)}' : ''} (approved and paid)', style: T.sm.copyWith(color: c.muted)),
-            ]),
-          ),
-          if (canManage) ...[const SizedBox(width: 12), ZButton('Set budget', size: 'sm', variant: BtnVariant.soft, onPressed: () => _edit(card, d))],
-        ]),
-        const SizedBox(height: 16),
-        if (shown.isEmpty)
-          Text('No budget or spending for this month.', style: T.sm.copyWith(color: c.muted))
-        else
-          _gap([
-            for (final k in shown)
-              Builder(builder: (context) {
-                final b = (lines[k] ?? 0) as num, s = (spent[k] ?? 0) as num;
-                final over = b != 0 && s > b;
-                final pct = b != 0 ? (s / b).clamp(0, 1).toDouble() : (s != 0 ? 1.0 : 0.0);
-                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(child: Text(k, style: T.sm.copyWith(color: c.ink))),
-                    const SizedBox(width: 12),
-                    Text('${naira(s)}${b != 0 ? ' of ${naira(b)}' : ' · no budget'}', style: T.sm.copyWith(color: over ? danger : c.muted)),
-                  ]),
-                  const SizedBox(height: 4),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      height: 8,
-                      color: c.panel,
-                      alignment: Alignment.centerLeft,
-                      child: FractionallySizedBox(
-                        widthFactor: pct,
-                        child: Container(decoration: BoxDecoration(color: over ? c.dangerSolid : c.primary, borderRadius: BorderRadius.circular(999))),
-                      ),
-                    ),
-                  ),
-                ]);
-              }),
-          ], 12),
-      ]),
-    );
-  }
-}
-

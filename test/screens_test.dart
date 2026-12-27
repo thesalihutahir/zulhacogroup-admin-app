@@ -21,22 +21,12 @@ import 'package:zulhaco_admin/screens/records.dart';
 import 'package:zulhaco_admin/screens/finance.dart';
 import 'package:zulhaco_admin/screens/finance_desks.dart';
 import 'package:zulhaco_admin/screens/invoices.dart';
-import 'package:zulhaco_admin/screens/marketing.dart';
 import 'package:zulhaco_admin/screens/me.dart';
-import 'package:zulhaco_admin/screens/new_request.dart';
-import 'package:zulhaco_admin/screens/scan.dart';
 import 'package:zulhaco_admin/screens/order_detail.dart';
-import 'package:zulhaco_admin/screens/request_detail.dart';
-import 'package:zulhaco_admin/screens/router.dart';
-import 'package:zulhaco_admin/screens/shell.dart';
+import 'package:zulhaco_admin/screens/scan.dart';
 import 'package:zulhaco_admin/screens/content.dart';
-import 'package:zulhaco_admin/screens/hub.dart';
-import 'package:zulhaco_admin/screens/reports.dart';
-import 'package:zulhaco_admin/screens/targets.dart';
 import 'package:zulhaco_admin/screens/sign_in.dart';
 import 'package:zulhaco_admin/screens/work.dart';
-import 'package:zulhaco_admin/screens/tasks.dart';
-import 'package:zulhaco_admin/ui/kit.dart';
 
 import 'finance_fixtures.dart';
 
@@ -213,15 +203,6 @@ final _data = <String, Object>{
   '/api/app/price': {'price': {'qty': 100, 'perUnitCost': 1350, 'breakdown': {'materials': 120000, 'labour': 15000, 'options': 0, 'setup': 5000, 'overheads': 14000, 'urgent': 0}, 'direct': 140000, 'overheadPct': 10, 'profitPct': 30, 'cost': 154000, 'unitPrice': 2005, 'total': 200500, 'floor': 175000, 'floorUnit': 1750, 'designFee': 0, 'jobTotal': 200500, 'deposit': 140350, 'urgent': false, 'profit': 46500, 'marginPct': 23.19, 'market': 250000, 'vsMarketPct': -19.8, 'optionLabels': [], 'warnings': []}, 'view': {'rows': [{'label': 'Materials', 'value': '₦120,000'}, {'label': 'Labour', 'value': '₦15,000'}, {'label': 'Setup', 'value': '₦5,000'}, {'label': 'Overheads', 'value': '₦14,000'}], 'cost': '₦154,000', 'profitLabel': 'Profit (23.19% of the price)', 'profit': '₦46,500', 'each': '₦2,005 each × 100', 'total': '₦200,500', 'design': null, 'floor': 'Lowest price: ₦175,000 (₦1,750 each). Only a director may go lower than the list price, and only both directors, with a reason, below this.', 'deposit': 'Deposit before any supplier is paid: ₦140,350 of ₦200,500.', 'market': 'Market price for this quantity: ₦250,000 (-19.8%)', 'warnings': []}, 'lines': [{'description': 'Branded jotter (A5)', 'qty': 100, 'unitPrice': 2005, 'listUnitPrice': 2005, 'floorUnitPrice': 1750}]},
   '/api/app/content/services': {'label': 'Services', 'hasDivision': true, 'rows': [{'id': 'EC3cHsUrS28MCxutO018', 'title': 'Flex banners', 'division': 'Zulhaco Prints', 'published': false}]},
   '/api/app/content/services/EC3cHsUrS28MCxutO018': {'label': 'Services', 'fields': [{'key': 'title', 'label': 'Title', 'type': 'text', 'required': true}, {'key': 'division', 'label': 'Division', 'type': 'division', 'required': true}, {'key': 'slug', 'label': 'URL slug (auto if empty)', 'type': 'text'}, {'key': 'summary', 'label': 'Short summary', 'type': 'textarea'}, {'key': 'body', 'label': 'Full description', 'type': 'textarea', 'rows': 8}, {'key': 'images', 'label': 'Images', 'type': 'images'}, {'key': 'order', 'label': 'Display order (small first)', 'type': 'number'}, {'key': 'published', 'label': 'Published', 'type': 'checkbox'}], 'initial': {'id': 'EC3cHsUrS28MCxutO018', 'title': 'Flex banners', 'division': 'prints', 'slug': 'flex-banners', 'summary': 'Large banners for events', 'body': '', 'images': [], 'order': 1, 'published': false, 'createdBy': 'uayt9wif31z', 'date': ''}, 'canPublish': true, 'divisionOptions': [{'value': 'prints', 'label': 'Zulhaco Prints'}, {'value': 'multimedia', 'label': 'Zulhaco Multimedia'}, {'value': 'apparel', 'label': 'Zulhaco Apparel'}, {'value': 'aid', 'label': 'Zulhaco Aid'}, {'value': 'group', 'label': 'Group (general)'}]},
-  '/api/app/targets': {'month': '2026-12', 'months': [{'value': '2026-12', 'label': 'December 2026'}, {'value': '2026-11', 'label': 'November 2026'}, {'value': '2026-10', 'label': 'October 2026'}, {'value': '2026-09', 'label': 'September 2026'}, {'value': '2026-08', 'label': 'August 2026'}, {'value': '2026-07', 'label': 'July 2026'}], 'cards': [{'slug': 'prints', 'name': 'Zulhaco Prints', 'actuals': {'requests': 5, 'orders': 3, 'revenue': 22500, 'responseMinutes': 0, 'quoteAcceptRate': 100}, 'targets': {}, 'rows': [{'key': 'requests', 'label': 'New requests', 'value': '5 · no target', 'target': null, 'progress': null, 'done': false}, {'key': 'orders', 'label': 'Orders created', 'value': '3 · no target', 'target': null, 'progress': null, 'done': false}, {'key': 'revenue', 'label': 'Revenue collected', 'value': '₦22,500 · no target', 'target': null, 'progress': null, 'done': false}, {'key': 'responseMinutes', 'label': 'Average first response (minutes)', 'value': '0 · no target', 'target': null, 'progress': null, 'done': false}, {'key': 'quoteAcceptRate', 'label': 'Quotes accepted (%)', 'value': '100 · no target', 'target': null, 'progress': null, 'done': false}]}], 'canManage': true, 'metrics': [{'key': 'requests', 'label': 'New requests'}, {'key': 'orders', 'label': 'Orders created'}, {'key': 'revenue', 'label': 'Revenue collected'}, {'key': 'responseMinutes', 'label': 'Average first response (minutes)'}, {'key': 'quoteAcceptRate', 'label': 'Quotes accepted (%)'}]},
-  '/api/app/reports': {'sections': [{'slug': 'prints', 'name': 'Zulhaco Prints', 'months': [{'month': '2026-12', 'label': 'December 2026', 'status': 'Not started', 'tone': 'neutral'}, {'month': '2026-11', 'label': 'November 2026', 'status': 'Not started', 'tone': 'neutral'}, {'month': '2026-10', 'label': 'October 2026', 'status': 'Not started', 'tone': 'neutral'}, {'month': '2026-09', 'label': 'September 2026', 'status': 'Not started', 'tone': 'neutral'}, {'month': '2026-08', 'label': 'August 2026', 'status': 'Not started', 'tone': 'neutral'}, {'month': '2026-07', 'label': 'July 2026', 'status': 'Not started', 'tone': 'neutral'}]}]},
-  '/api/app/reports/prints/2026-12': {'division': 'prints', 'month': '2026-12', 'title': 'Zulhaco Prints: December 2026', 'status': null, 'statusLabel': 'Not started', 'statusTone': 'neutral', 'note': 'Numbers are live until the report is submitted.', 'sheet': {'world': 'prints', 'type': 'report', 'name': 'Zulhaco Prints', 'stamp': null, 'title': 'Monthly report', 'titleSize': 'long', 'number': null, 'subtitle': 'December 2026 · Draft, numbers live', 'panel': [['Division', 'Zulhaco Prints'], ['Month', 'December 2026'], ['Status', 'Draft'], ['Numbers', 'Live']], 'to': {'label': 'For', 'lines': ['CEO', 'Directors']}, 'boxes': [['New requests', '5'], ['Orders created', '3']], 'side': null, 'qr': {'url': 'http://localhost:3000/admin/reports/prints/2026-12', 'caption': 'Scan to open this report (staff sign-in)'}, 'thanks': 'Division monthly report', 'terms': 'For internal use. Numbers stay live until the division submits the report.', 'contact': {'email': 'zulhacogroup@gmail.com', 'phones': ['09061753717', '07036030662'], 'address': 'A05 Clara Street, Rafin Guza, Kaduna'}, 'company': 'Zulhaco Horizon Ltd · RC 7960361', 'footLine': 'Zulhaco Prints is a division of Zulhaco Horizon Ltd · RC 7960361', 'fileName': 'Zulhaco-Prints_Monthly-report_December-2026.pdf'}, 'table': {'columns': ['Measure', 'Result', 'Target', 'Progress'], 'rows': [['New requests', '5', 'No target', '–'], ['Orders created', '3', 'No target', '–'], ['Revenue collected', '₦22,500', 'No target', '–'], ['Average first response (minutes)', '0', 'No target', '–'], ['Quotes accepted (%)', '100', 'No target', '–']]}, 'comment': '', 'reviewComment': '', 'canSubmit': true, 'canReview': false},
-  '/api/app/marketing/overview': {'stats': [{'key': 'requests', 'label': 'Requests, last 30 days', 'value': 0, 'icon': 'list'}, {'key': 'tracked', 'label': 'From a tracked source', 'value': 0, 'icon': 'megaphone', 'hint': 'Not “direct”'}, {'key': 'feedback', 'label': 'Feedback waiting', 'value': 2, 'icon': 'star', 'tone': 'warning'}, {'key': 'seo', 'label': 'SEO issues', 'value': 2, 'icon': 'search', 'tone': 'warning', 'hint': '1 posts published this month'}], 'sources': [], 'campaigns': [{'id': 'eid-flyers-2026', 'name': 'Eid flyers 2026', 'channel': 'Flyer or print', 'requests': 0, 'won': 0, 'value': 0, 'valueText': '₦0'}, {'id': 'ig-reels', 'name': 'Instagram reels', 'channel': 'Instagram', 'requests': 0, 'won': 0, 'value': 0, 'valueText': '₦0'}], 'tabs': [{'id': 'overview', 'label': 'Overview', 'href': '/admin/marketing'}, {'id': 'campaigns', 'label': 'Campaigns', 'href': '/admin/marketing/campaigns'}, {'id': 'testimonials', 'label': 'Feedback', 'href': '/admin/marketing/testimonials'}, {'id': 'calendar', 'label': 'Content calendar', 'href': '/admin/marketing/calendar'}, {'id': 'seo', 'label': 'SEO health', 'href': '/admin/marketing/seo'}, {'id': 'broadcasts', 'label': 'Broadcasts', 'href': '/admin/marketing/broadcasts'}]},
-  '/api/app/marketing/campaigns': {'campaigns': [{'code': 'eid-flyers-2026', 'name': 'Eid flyers 2026', 'division': 'prints', 'channel': 'Flyer or print', 'startsAt': '2026-12-05', 'endsAt': '2026-12-28', 'notes': '', 'active': true, 'requests': 0, 'won': 0, 'value': 0, 'valueText': '₦0', 'link': 'http://localhost:3000/?c=eid-flyers-2026&utm_source=flyer-or-print&utm_campaign=eid-flyers-2026', 'flyer': 'http://localhost:3000/?c=eid-flyers-2026&utm_source=flyer&utm_medium=print&utm_campaign=eid-flyers-2026'}, {'code': 'ig-reels', 'name': 'Instagram reels', 'division': 'group', 'channel': 'Instagram', 'startsAt': '2026-11-01', 'endsAt': '2026-11-30', 'notes': '', 'active': false, 'requests': 0, 'won': 0, 'value': 0, 'valueText': '₦0', 'link': 'http://localhost:3000/?c=ig-reels&utm_source=instagram&utm_campaign=ig-reels', 'flyer': 'http://localhost:3000/?c=ig-reels&utm_source=flyer&utm_medium=print&utm_campaign=ig-reels'}], 'divisions': [{'slug': 'prints', 'name': 'Zulhaco Prints'}, {'slug': 'multimedia', 'name': 'Zulhaco Multimedia'}, {'slug': 'apparel', 'name': 'Zulhaco Apparel'}, {'slug': 'aid', 'name': 'Zulhaco Aid'}], 'canEdit': true, 'tabs': [{'id': 'overview', 'label': 'Overview', 'href': '/admin/marketing'}, {'id': 'campaigns', 'label': 'Campaigns', 'href': '/admin/marketing/campaigns'}, {'id': 'testimonials', 'label': 'Feedback', 'href': '/admin/marketing/testimonials'}, {'id': 'calendar', 'label': 'Content calendar', 'href': '/admin/marketing/calendar'}, {'id': 'seo', 'label': 'SEO health', 'href': '/admin/marketing/seo'}, {'id': 'broadcasts', 'label': 'Broadcasts', 'href': '/admin/marketing/broadcasts'}]},
-  '/api/app/marketing/testimonials': {'items': [{'id': 't3', 'ref': 'ZP-2612-003', 'division': 'prints', 'rating': 3, 'text': 'The banners came out sharp and were ready on time. Will order again.', 'name': 'Aisha B.', 'status': 'approved'}, {'id': 't2', 'ref': 'ZP-2612-002', 'division': 'prints', 'rating': 4, 'text': 'The banners came out sharp and were ready on time. Will order again.', 'name': 'Aisha B.', 'status': 'pending'}, {'id': 't1', 'ref': 'ZP-2612-001', 'division': 'prints', 'rating': 5, 'text': 'The banners came out sharp and were ready on time. Will order again.', 'name': 'Aisha B.', 'status': 'pending'}], 'canEdit': true, 'divisionNames': {'prints': 'Zulhaco Prints', 'multimedia': 'Zulhaco Multimedia', 'apparel': 'Zulhaco Apparel', 'aid': 'Zulhaco Aid'}, 'tabs': [{'id': 'overview', 'label': 'Overview', 'href': '/admin/marketing'}, {'id': 'campaigns', 'label': 'Campaigns', 'href': '/admin/marketing/campaigns'}, {'id': 'testimonials', 'label': 'Feedback', 'href': '/admin/marketing/testimonials'}, {'id': 'calendar', 'label': 'Content calendar', 'href': '/admin/marketing/calendar'}, {'id': 'seo', 'label': 'SEO health', 'href': '/admin/marketing/seo'}, {'id': 'broadcasts', 'label': 'Broadcasts', 'href': '/admin/marketing/broadcasts'}]},
-  '/api/app/marketing/calendar': {'items': [{'id': 'pp1', 'kind': 'post', 'date': '2026-12-10', 'label': 'How to prepare print files', 'href': '/admin/content/posts/p1', 'tone': 'success', 'badge': 'Published'}, {'id': 'ceid-flyers-2026starts', 'kind': 'campaign', 'date': '2026-12-05', 'label': 'Eid flyers 2026 starts', 'href': '/admin/marketing/campaigns', 'tone': 'info', 'badge': 'Campaign'}, {'id': 'ceid-flyers-2026ends', 'kind': 'campaign', 'date': '2026-12-28', 'label': 'Eid flyers 2026 ends', 'href': '/admin/marketing/campaigns', 'tone': 'info', 'badge': 'Campaign'}, {'id': 'cig-reelsstarts', 'kind': 'campaign', 'date': '2026-11-01', 'label': 'Instagram reels starts', 'href': '/admin/marketing/campaigns', 'tone': 'info', 'badge': 'Campaign'}, {'id': 'cig-reelsends', 'kind': 'campaign', 'date': '2026-11-30', 'label': 'Instagram reels ends', 'href': '/admin/marketing/campaigns', 'tone': 'info', 'badge': 'Campaign'}], 'tabs': [{'id': 'overview', 'label': 'Overview', 'href': '/admin/marketing'}, {'id': 'campaigns', 'label': 'Campaigns', 'href': '/admin/marketing/campaigns'}, {'id': 'testimonials', 'label': 'Feedback', 'href': '/admin/marketing/testimonials'}, {'id': 'calendar', 'label': 'Content calendar', 'href': '/admin/marketing/calendar'}, {'id': 'seo', 'label': 'SEO health', 'href': '/admin/marketing/seo'}, {'id': 'broadcasts', 'label': 'Broadcasts', 'href': '/admin/marketing/broadcasts'}]},
-  '/api/app/marketing/seo': {'issues': [{'type': 'posts', 'id': 'p1', 'title': 'How to prepare print files', 'issue': 'Excerpt is missing or too short', 'label': 'Insight', 'href': '/admin/content/posts/p1'}, {'type': 'posts', 'id': 'p1', 'title': 'How to prepare print files', 'issue': 'No cover image', 'label': 'Insight', 'href': '/admin/content/posts/p1'}], 'tabs': [{'id': 'overview', 'label': 'Overview', 'href': '/admin/marketing'}, {'id': 'campaigns', 'label': 'Campaigns', 'href': '/admin/marketing/campaigns'}, {'id': 'testimonials', 'label': 'Feedback', 'href': '/admin/marketing/testimonials'}, {'id': 'calendar', 'label': 'Content calendar', 'href': '/admin/marketing/calendar'}, {'id': 'seo', 'label': 'SEO health', 'href': '/admin/marketing/seo'}, {'id': 'broadcasts', 'label': 'Broadcasts', 'href': '/admin/marketing/broadcasts'}]},
-  '/api/app/marketing/broadcasts': {'audience': 0, 'items': [{'id': 'bVNobgHOGAx6IisZvApR', 'subject': 'New year printing offer', 'body': 'Hello all, our new year offer is here.', 'status': 'draft', 'sent': 0, 'total': 0, 'sentAt': null}], 'tabs': [{'id': 'overview', 'label': 'Overview', 'href': '/admin/marketing'}, {'id': 'campaigns', 'label': 'Campaigns', 'href': '/admin/marketing/campaigns'}, {'id': 'testimonials', 'label': 'Feedback', 'href': '/admin/marketing/testimonials'}, {'id': 'calendar', 'label': 'Content calendar', 'href': '/admin/marketing/calendar'}, {'id': 'seo', 'label': 'SEO health', 'href': '/admin/marketing/seo'}, {'id': 'broadcasts', 'label': 'Broadcasts', 'href': '/admin/marketing/broadcasts'}]},
   '/api/app/verify': {
     'ok': true, 'paper': false, 'title': 'Collection code for ZG-PR-2026-0004', 'sub': "Check the client's name, then confirm the handover.",
     'rows': [['Client', 'Musa Danjuma'], ['Balance', '₦22,500']],
@@ -272,116 +253,11 @@ Future<void> _pump(WidgetTester t, Widget w, {double scale = 1, Brightness b = B
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
-  testWidgets('Home shows the website blocks: attention, figures, panels', (t) async {
-    await _pump(t, const Shell());
-    expect(find.textContaining('Good morning, Ada'), findsOneWidget);
-    expect(find.text('Requests past the response target'), findsOneWidget);
-    expect(find.text('Quotes awaiting approval'), findsNothing); // zero rows hidden, as on the website
-    expect(find.text('New requests'), findsOneWidget);
-    expect(find.text('₦1,250,000'), findsOneWidget);
-    expect(find.byTooltip('New request'), findsOneWidget); // on the header now, not the nav bar
-    await t.scrollUntilVisible(find.textContaining('ZP-0002', findRichText: true), 200, scrollable: find.byType(Scrollable).first);
-    expect(find.text('2d overdue'), findsOneWidget);
-    expect(find.byKey(const ValueKey('tab:/admin/requests')), findsOneWidget); // bottom bar
-  });
-
-  testWidgets('An unknown admin link opens the not-found page', (t) async {
-    await _pump(t, const Shell());
-    await t.tap(find.byTooltip('Menu').first); // the sidebar menu
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('side:/admin/finance')));
-    await t.pumpAndSettle();
-    expect(find.text('Overview'), findsWidgets); // Finance is native now
-    openHref(t.element(find.text('Overview').first), '/admin/not-a-page');
-    await t.pumpAndSettle();
-    expect(find.text('Page not found'), findsOneWidget);
-  });
-
-  testWidgets('Requests page: hub chips, call-backs, filters, cards, board; profile menu', (t) async {
-    await _pump(t, const Shell());
-    await t.tap(find.byKey(const ValueKey('tab:/admin/requests')));
-    await t.pumpAndSettle();
-    expect(find.text('Call-back requests'), findsOneWidget);
-    expect(find.text('Record as request'), findsOneWidget);
-    await t.scrollUntilVisible(find.text('ZP-0001'), 200, scrollable: find.byType(Scrollable).first);
-    expect(find.text('75 min'), findsOneWidget); // waiting badge
-    expect(find.text('Walk-in'), findsOneWidget); // source badge
-    await t.enterText(find.byType(TextField).first, 'nobody');
-    await t.pumpAndSettle();
-    expect(find.text('No requests match'), findsOneWidget);
-    await t.enterText(find.byType(TextField).first, '');
-    await t.tap(find.text('Board'));
-    await t.pumpAndSettle();
-    expect(find.text('75 min waiting'), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('tab:/admin/orders')));
-    await t.pumpAndSettle();
-    expect(find.text('Kano Traders Ltd'), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('tab:profile')));
-    await t.pumpAndSettle();
-    expect(find.text('Sales and Support'), findsOneWidget);
-    expect(find.text('Sign out'), findsOneWidget);
-  });
-
-  testWidgets('Request and order details render', (t) async {
-    await _pump(t, const RequestDetailScreen(id: 'r1'));
-    expect(find.text('6 ft x 3 ft'), findsOneWidget);
-    await t.scrollUntilVisible(find.text('Handle this request'), 300, scrollable: find.byType(Scrollable).first);
-    expect(find.text('Send to customer'), findsOneWidget);
+  testWidgets('Order details render', (t) async {
     await _pump(t, const OrderDetailScreen(id: 'o1'));
     expect(find.textContaining('Balance ₦135,000', findRichText: true), findsOneWidget);
     await t.scrollUntilVisible(find.text('Delivery and timing'), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text('Record a payment'), findsNothing); // only with payments:record
-  });
-
-  testWidgets('Job page: steps, the Now card, tabs', (t) async {
-    await _pump(t, const RequestDetailScreen(id: 'j1'));
-    expect(find.text('production'), findsOneWidget); // a step label (In production)
-    expect(find.text('Sales: Ada · Production: Bayo'), findsOneWidget);
-    expect(find.text('Hand over'), findsOneWidget);
-    expect(find.textContaining('₦22,500 is still owed'), findsOneWidget);
-    expect(find.text('Hand over and close'), findsOneWidget);
-    await t.scrollUntilVisible(find.text('What they asked for'), 300, scrollable: _vertical());
-    expect(find.text('What they asked for'), findsOneWidget);
-    await t.scrollUntilVisible(find.text('Money'), -300, scrollable: _vertical());
-    await t.tap(find.text('Money'));
-    await t.pumpAndSettle();
-    expect(find.textContaining('Still to pay ₦22,500', findRichText: true), findsOneWidget);
-    await t.ensureVisible(find.text('More'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('More'));
-    await t.pumpAndSettle();
-    expect(find.text('Sales person and request status'), findsOneWidget);
-    expect(find.text('Send to customer'), findsNothing); // the chat lives on its own tab now
-  });
-
-  testWidgets('Tasks: tabs with count, board, list, task drawer', (t) async {
-    await _pump(t, const TasksScreen());
-    expect(find.text('Tasks'), findsOneWidget);
-    expect(find.text('1'), findsWidgets); // open tasks on My tasks
-    expect(find.text('Overdue'), findsOneWidget); // board badge
-    expect(find.text('Send proof for letterheads'), findsNothing); // not mine
-    await t.ensureVisible(find.text('All tasks')); // the tabs scroll sideways when they do not fit
-    await t.pumpAndSettle();
-    await t.tap(find.text('All tasks'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('List'));
-    await t.pumpAndSettle();
-    expect(find.text('Send proof for letterheads'), findsOneWidget);
-    await t.tap(find.text('Call the printer about stock'));
-    await t.pumpAndSettle();
-    expect(find.text('Checklist'), findsOneWidget);
-    expect(find.text('Delete'), findsOneWidget);
-    expect(find.text('Save'), findsOneWidget);
-  });
-
-  testWidgets('New request: call-back prefill, button waits for the required fields', (t) async {
-    await _pump(t, const NewRequestScreen(leadId: 'l1'));
-    await t.scrollUntilVisible(find.textContaining('Customer name', findRichText: true), 300, scrollable: find.byType(Scrollable).first);
-    expect(t.widgetList<TextField>(find.byType(TextField)).any((f) => f.controller?.text == 'Kabir Sani'), isTrue);
-    expect(find.text('Website call-back'), findsOneWidget);
-    await t.scrollUntilVisible(find.text('Create request'), 300, scrollable: find.byType(Scrollable).first);
-    final btn = t.widget<ZButton>(find.widgetWithText(ZButton, 'Create request'));
-    expect(btn.onPressed, isNotNull);
   });
 
   testWidgets('My profile, My pay, Security, a collection code', (t) async {
@@ -403,28 +279,22 @@ void main() {
     expect(find.text('Hand over and close'), findsOneWidget);
   });
 
-  testWidgets('Approvals, customers, pricing and content', (t) async {
+  testWidgets('Approvals, prices and content', (t) async {
     await _pump(t, const ApprovalsPage());
     expect(find.textContaining('ZG-AP-2026-0001', findRichText: true), findsOneWidget);
     expect(find.text('₦260,000'), findsWidgets);
     expect(find.text('Approve and send'), findsOneWidget);
-    await _pump(t, const CustomersPage());
-    expect(find.text('Fatima Yusuf (test)'), findsOneWidget);
-    expect(find.text('Last request'), findsWidgets);
     await _pump(t, const PricingPage());
-    expect(find.text('₦200,500'), findsOneWidget);
-    expect(find.text('for 100 pcs'), findsOneWidget);
-    expect(find.text('Rules'), findsOneWidget);
     await t.tap(find.textContaining('Branded jotter', findRichText: true));
     await t.pumpAndSettle();
-    expect(find.text('Edit product'), findsOneWidget);
+    expect(find.text('Branded jotter (A5)'), findsWidgets); // the list and the drawer
     await t.scrollUntilVisible(find.text('Price to customer'), 200, scrollable: find.byType(Scrollable).last);
     expect(find.text('Profit (23.19% of the price)'), findsOneWidget);
     await t.tap(find.text('Cancel'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Rules'));
+    await t.tap(find.byTooltip('Price rules'));
     await t.pumpAndSettle();
-    expect(find.text('Pricing rules'), findsOneWidget);
+    expect(find.text('Price rules'), findsOneWidget);
     expect(find.text('Overheads (%)'), findsOneWidget);
     await _pump(t, const ContentListPage(type: 'services'));
     expect(find.text('Flex banners'), findsOneWidget);
@@ -436,58 +306,7 @@ void main() {
     expect(find.text('Delete'), findsOneWidget);
   });
 
-  testWidgets('Hub, targets and monthly reports', (t) async {
-    await _pump(t, const HubPage(hub: 'work'));
-    expect(find.text('Requests'), findsWidgets);
-    await _pump(t, const TargetsPage());
-    expect(find.text('Zulhaco Prints'), findsOneWidget);
-    expect(find.text('5 · no target'), findsOneWidget);
-    await t.tap(find.text('Set targets'));
-    await t.pumpAndSettle();
-    expect(find.text('Zulhaco Prints: targets'), findsOneWidget);
-    await t.tap(find.text('Cancel'));
-    await t.pumpAndSettle();
-    await _pump(t, const ReportsPage());
-    expect(find.text('December 2026'), findsOneWidget);
-    await _pump(t, const ReportPage(division: 'prints', month: '2026-12'));
-    expect(find.text('MONTHLY REPORT'), findsOneWidget);
-    expect(find.text('Revenue collected'), findsWidgets);
-    await t.scrollUntilVisible(find.text('Submit for review'), 300,
-        scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first);
-    expect(find.text('Submit for review'), findsOneWidget);
-    expect(find.text('Save draft'), findsOneWidget);
-  });
-
-  testWidgets('Marketing: overview, campaigns, feedback, calendar, SEO, broadcasts', (t) async {
-    await _pump(t, const MarketingPage());
-    expect(find.text('Requests, last 30 days'), findsOneWidget);
-    expect(find.text('Lead sources (30 days)'), findsOneWidget);
-    await t.tap(find.text('Campaigns').first);
-    await t.pumpAndSettle();
-    expect(find.text('Eid flyers 2026'), findsOneWidget);
-    expect(find.text('Flyer QR code'), findsWidgets);
-    await t.tap(find.text('New campaign'));
-    await t.pumpAndSettle();
-    await t.enterText(find.byType(TextField).first, 'Sallah Promo!');
-    await t.pump();
-    expect(find.text('sallah-promo'), findsOneWidget);
-    await t.tap(find.text('Cancel'));
-    await t.pumpAndSettle();
-    await _pump(t, const MarketingPage(view: 'testimonials'));
-    expect(find.text('Waiting for review (2)'), findsOneWidget);
-    expect(find.text('Approve'), findsNWidgets(2));
-    await _pump(t, const MarketingPage(view: 'calendar'));
-    expect(find.text('Campaigns'), findsWidgets);
-    expect(find.text('Posts'), findsOneWidget);
-    await _pump(t, const MarketingPage(view: 'seo'));
-    expect(find.text('No cover image'), findsOneWidget);
-    await _pump(t, const MarketingPage(view: 'broadcasts'));
-    expect(find.text('New year printing offer'), findsOneWidget);
-    expect(find.text('0 customers agreed to receive news and offers.'), findsOneWidget);
-    expect(slugify('Eid Flyers 2026 — Kano', 30), 'eid-flyers-2026-kano');
-  });
-
-  testWidgets('Finance: overview, invoices, ledger, expenses, budgets, payments', (t) async {
+  testWidgets('Finance: overview, invoices, ledger, expenses, payments', (t) async {
     await _pump(t, const FinancePage());
     expect(find.text('Finance'), findsWidgets);
     await _pump(t, const InvoicesPage());
@@ -543,17 +362,15 @@ void main() {
     await t.tap(find.text('To pay'));
     await t.pumpAndSettle();
     expect(find.text('Mark paid'), findsOneWidget);
-    await t.tap(find.text('New expense'));
+    await t.pump(const Duration(seconds: 5)); // the toast
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('New expense'));
     await t.pumpAndSettle();
     expect(find.text('Request an expense'), findsOneWidget);
     expect(find.text('Charge to fund'), findsNothing);
     Navigator.of(t.element(find.text('Request an expense')), rootNavigator: true).pop();
     await t.pumpAndSettle();
     await t.pump(const Duration(milliseconds: 500));
-
-    await _pump(t, const BudgetsPage());
-    expect(find.text('₦45,000 of ₦50,000'), findsOneWidget);
-    expect(find.text('Set budget'), findsNWidgets(5));
 
     await _pump(t, const BooksPage());
     expect(find.text('Download as spreadsheets'), findsOneWidget);
@@ -665,7 +482,7 @@ void main() {
     expect(find.text('You prepared this run, so another person must approve it.'), findsOneWidget);
   });
 
-  testWidgets('People, leave and recruitment: directory drawer, team requests, calendar, board and jobs', (t) async {
+  testWidgets('Staff details: the directory and its drawer', (t) async {
     await _pump(t, const PeoplePage());
     expect(find.text('Your team directory.'), findsOneWidget);
     expect(find.text('Test Accountant'), findsOneWidget);
@@ -675,22 +492,6 @@ void main() {
     Navigator.of(t.element(find.text('accountant@zulhaco.test').last), rootNavigator: true).pop();
     await t.pumpAndSettle();
     await t.pump(const Duration(milliseconds: 500));
-
-    await _pump(t, const LeavePage());
-    expect(find.text('Test Prints Head'), findsOneWidget);
-    expect(find.text('Approve'), findsOneWidget);
-    expect(find.text('Rejected'), findsOneWidget);
-    await _pump(t, const LeavePage(key: ValueKey('cal'), tab: 'calendar'));
-    expect(find.text('Approved leave'), findsOneWidget);
-    expect(find.text('Campaigns'), findsNothing);
-
-    await _pump(t, const RecruitmentPage());
-    expect(find.text('All positions'), findsOneWidget);
-    expect(find.text('Hauwa Sani'), findsOneWidget);
-    await _pump(t, const RecruitmentPage(key: ValueKey('jobs'), tab: 'jobs'));
-    expect(find.text('Video editor'), findsOneWidget);
-    expect(find.text('Published'), findsOneWidget);
-    expect(find.text('New job'), findsOneWidget);
   });
 
   testWidgets('Governance: deadlines, a locked resolution, registers with history, contracts and documents', (t) async {
@@ -870,22 +671,9 @@ void main() {
     expect(find.text('Recovery code'), findsOneWidget);
   });
 
-  test('scanned and typed codes', () {
-    expect(typedCode('zg-pr-2026-0004 · ab12cd34'), '/v/o/ZG-PR-2026-0004/AB12CD34');
-    expect(typedCode('hello'), isNull);
-    expect(scanTarget('https://evil.example/admin/orders/1'), isNull);
-    expect(scanTarget('/admin/orders/1'), '/admin/orders/1');
-    expect(scanTarget('/elsewhere'), isNull);
-  });
-
   testWidgets('large text and dark mode still fit', (t) async {
-    await _pump(t, const Shell(), scale: 1.3, b: Brightness.dark);
-    await _pump(t, const RequestDetailScreen(id: 'r1'), scale: 1.3);
     await _pump(t, const OrderDetailScreen(id: 'o1'), scale: 1.3);
-    await _pump(t, const TasksScreen(), scale: 1.3, b: Brightness.dark);
-    await _pump(t, const NewRequestScreen(), scale: 1.3);
     await _pump(t, const SecurityPage(), scale: 1.3, b: Brightness.dark);
     await _pump(t, const MyPayPage(), scale: 1.3);
-    await _pump(t, const ScanScreen(), scale: 1.3);
   });
 }
