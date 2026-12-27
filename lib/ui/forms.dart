@@ -4,23 +4,43 @@ import 'package:material_ui/material_ui.dart';
 
 import 'kit.dart';
 
+/// `.soft-fields` (globals.css, 27 Dec 2026): inside it, fields are filled with the tint, have no border and 16px
+/// corners, and their labels are dark. Used by the work screens (New job, Take payment, Hand over, the price).
+class SoftFields extends InheritedWidget {
+  const SoftFields({super.key, required super.child});
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<SoftFields>() != null;
+  @override
+  bool updateShouldNotify(SoftFields old) => false;
+}
+
+/// The box a select or date picker sits in: like the inputs around it.
+ShapeBorder _boxShape(BuildContext context) => RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(SoftFields.of(context) ? 16 : 8),
+    side: SoftFields.of(context) ? BorderSide.none : BorderSide(color: C.of(context).line));
+Color _boxFill(BuildContext context) => SoftFields.of(context) ? C.of(context).tint : C.of(context).card;
+double _boxHeight(BuildContext context) => SoftFields.of(context) ? 52 : 48;
+double _boxPad(BuildContext context) => SoftFields.of(context) ? 16 : 12;
+
 /// `.input`: min-h 48, rounded-lg (8), 1px line border, card fill, 16px text, link border when focused.
 InputDecoration zInputDecoration(BuildContext context, {String? hint, Widget? prefix}) {
   final c = C.of(context);
+  final soft = SoftFields.of(context);
   OutlineInputBorder b(Color col, [double w = 1]) =>
-      OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: col, width: w));
+      OutlineInputBorder(borderRadius: BorderRadius.circular(soft ? 16 : 8), borderSide: BorderSide(color: col, width: w));
+  final rest = soft ? Colors.transparent : c.line;
   return InputDecoration(
     hintText: hint,
     hintStyle: T.base.copyWith(fontSize: 16, color: c.muted.withValues(alpha: .7)),
     filled: true,
-    fillColor: c.card,
+    fillColor: soft ? c.tint : c.card,
     isDense: true,
-    constraints: const BoxConstraints(minHeight: 48),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+    constraints: BoxConstraints(minHeight: soft ? 52 : 48),
+    contentPadding: EdgeInsets.symmetric(horizontal: soft ? 16 : 12, vertical: soft ? 15 : 13),
     prefixIcon: prefix,
     prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-    border: b(c.line),
-    enabledBorder: b(c.line),
+    border: b(rest),
+    enabledBorder: b(rest),
+    disabledBorder: b(rest),
     focusedBorder: b(c.link, 1.5),
     errorBorder: b(toneColorsOf(context, 'danger').$2),
     focusedErrorBorder: b(toneColorsOf(context, 'danger').$2, 1.5),
@@ -44,7 +64,7 @@ class Field extends StatelessWidget {
           child: Text.rich(TextSpan(children: [
             TextSpan(text: label),
             if (required) TextSpan(text: ' *', style: TextStyle(color: danger)),
-          ]), style: T.sm.copyWith(color: c.muted)),
+          ]), style: T.sm.copyWith(color: SoftFields.of(context) ? c.fg : c.muted, fontWeight: SoftFields.of(context) ? FontWeight.w500 : null)),
         ),
       child,
       if ((error ?? hint) != null)
@@ -102,20 +122,29 @@ class ZInput extends StatelessWidget {
 
 /// SearchInput: the input with a muted search icon inside on the left.
 class ZSearchField extends StatelessWidget {
-  const ZSearchField({super.key, required this.onChanged, this.hint = 'Search', this.controller});
+  const ZSearchField({super.key, required this.onChanged, this.hint = 'Search', this.controller, this.pill = false});
+  final bool pill; // `.search-pill`: a white pill with a soft shadow
   final ValueChanged<String> onChanged;
   final String hint;
   final TextEditingController? controller;
   @override
-  Widget build(BuildContext context) => TextField(
-        controller: controller,
-        onChanged: onChanged,
-        textInputAction: TextInputAction.search,
-        style: T.base.copyWith(fontSize: 16, color: C.of(context).fg),
-        decoration: zInputDecoration(context,
-            hint: hint,
-            prefix: Padding(padding: const EdgeInsets.only(left: 12, right: 8), child: ZIcon('search', size: 18, color: C.of(context).muted))),
-      );
+  Widget build(BuildContext context) {
+    final c = C.of(context);
+    final d = zInputDecoration(context,
+        hint: hint, prefix: Padding(padding: EdgeInsets.only(left: pill ? 18 : 12, right: 8), child: ZIcon('search', size: 18, color: c.muted)));
+    OutlineInputBorder b(Color col, [double w = 1]) =>
+        OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: col, width: w));
+    final field = TextField(
+      controller: controller,
+      onChanged: onChanged,
+      textInputAction: TextInputAction.search,
+      style: T.base.copyWith(fontSize: 16, color: c.fg),
+      decoration: pill
+          ? d.copyWith(border: b(Colors.transparent), enabledBorder: b(Colors.transparent), focusedBorder: b(c.link, 1.5))
+          : d,
+    );
+    return pill ? DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), boxShadow: c.shadowSm), child: field) : field;
+  }
 }
 
 typedef Opt = ({String value, String label});
@@ -147,10 +176,10 @@ class ZSelect extends StatelessWidget {
     final c = C.of(context);
     final sel = options.where((o) => o.value == value).firstOrNull;
     return Material(
-      color: c.card,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: c.line)),
+      color: _boxFill(context),
+      shape: _boxShape(context),
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(SoftFields.of(context) ? 16 : 8),
         onTap: !enabled
             ? null
             : () async {
@@ -158,9 +187,9 @@ class ZSelect extends StatelessWidget {
                 if (v != null) onChanged(v);
               },
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: BoxConstraints(minHeight: _boxHeight(context)),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: EdgeInsets.symmetric(horizontal: _boxPad(context)),
             child: Row(children: [
               Expanded(
                 child: Text(sel?.label ?? placeholder,
@@ -242,7 +271,7 @@ Widget _optionRow(BuildContext ctx, Opt o, bool sel, String? hint, VoidCallback 
     onTap: onTap,
     child: Container(
       constraints: const BoxConstraints(minHeight: 44),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: EdgeInsets.symmetric(horizontal: _boxPad(context)),
       decoration: BoxDecoration(color: sel ? c.panel : null, borderRadius: BorderRadius.circular(8)),
       child: Row(children: [
         Expanded(
@@ -808,10 +837,10 @@ class ZDatePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = C.of(context);
     return Material(
-      color: c.card,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: c.line)),
+      color: _boxFill(context),
+      shape: _boxShape(context),
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(SoftFields.of(context) ? 16 : 8),
         onTap: !enabled
             ? null
             : () async {
@@ -820,9 +849,9 @@ class ZDatePicker extends StatelessWidget {
                 if (v != null) onChanged(v);
               },
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: BoxConstraints(minHeight: _boxHeight(context)),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: EdgeInsets.symmetric(horizontal: _boxPad(context)),
             child: Row(children: [
               Expanded(
                 child: Text(value.isEmpty ? placeholder : fmtISO(value),

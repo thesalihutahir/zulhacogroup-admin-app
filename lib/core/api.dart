@@ -10,9 +10,10 @@ import 'config.dart';
 
 /// An error the person can read (the website's own message where it gave one).
 class ApiError implements Exception {
-  ApiError(this.message, [this.status = 0]);
+  ApiError(this.message, [this.status = 0, this.code]);
   final String message;
   final int status;
+  final String? code; // what kind of refusal, when the app acts on it ("reference_used", "part_saved")
   @override
   String toString() => message;
 }
@@ -260,7 +261,7 @@ class Api extends ChangeNotifier {
     }
     if (r.statusCode >= 400) {
       throw ApiError((data is Map ? data['error'] : null)?.toString() ?? 'Something went wrong (${r.statusCode}).',
-          r.statusCode);
+          r.statusCode, (data is Map ? data['code'] : null)?.toString());
     }
     return data;
   }

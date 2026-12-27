@@ -29,7 +29,7 @@ Local build (Flutter 3.50.3):
 ```
 flutter pub get
 flutter test
-flutter build apk --release --dart-define=SITE_URL=https://zulhacogroup.vercel.app
+flutter build apk --release --dart-define=SITE_URL=https://zulhacogroup.com
 ```
 
 `SITE_URL` changes which website the app talks to (for example a staging copy).

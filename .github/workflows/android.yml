@@ -21,7 +21,7 @@ concurrency:
 
 env:
   FLUTTER_VERSION: "3.50.3"
-  SITE_URL: "https://zulhacogroup.vercel.app"
+  SITE_URL: "https://zulhacogroup.com"
 
 jobs:
   build:
