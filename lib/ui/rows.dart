@@ -37,7 +37,9 @@ class Item extends StatelessWidget {
       this.status,
       this.statusTone = 'neutral',
       this.trail,
+      this.compact = false,
       this.onTap});
+  final bool compact; // a lower plain row, for a list of switches
   final String? icon, tone, sub, value, status;
   final String title, statusTone;
   final InlineSpan? subSpan;
@@ -57,9 +59,9 @@ class Item extends StatelessWidget {
               onTap!();
             },
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 66),
+        constraints: BoxConstraints(minHeight: compact ? 48 : 66),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: compact ? const EdgeInsets.symmetric(horizontal: 12, vertical: 8) : const EdgeInsets.all(12),
           child: Row(children: [
             if (icon != null) ...[IconCircle(icon!, size: 42, bg: t?.$1, fg: t?.$2), const SizedBox(width: 12)],
             Expanded(

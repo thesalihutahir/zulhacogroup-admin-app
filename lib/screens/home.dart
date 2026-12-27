@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/format.dart';
 import '../main.dart';
 import '../ui/kit.dart';
 import '../ui/rows.dart';
@@ -94,6 +95,16 @@ class HomeScreen extends StatelessWidget {
                 for (final r in jobs) jobRow(r),
                 if (jobs.isEmpty && callBack == null) const Item(icon: 'check', tone: 'success', title: 'Nobody is waiting'),
               ]),
+              if (h['cashBox'] is num) ...[
+                const Head('Cash box'),
+                Items(children: [
+                  Item(
+                      icon: 'coins',
+                      title: '${naira(h['cashBox'] as num)} in the box',
+                      sub: 'Count it before you close',
+                      onTap: () => open('/admin/money/cash')),
+                ]),
+              ],
             ],
             if (kind == 'work') ...[
               if (needs.isNotEmpty) ...[const Head('Needs you', top: 8), Items(children: needRows((_) => 'warning'))],

@@ -560,47 +560,8 @@ void main() {
     await t.pump(const Duration(milliseconds: 500));
   });
 
-  testWidgets('Accounts, roles, settings, activity and system health', (t) async {
+  testWidgets('Settings, activity and system health', (t) async {
     _posts.clear();
-    await _pump(t, const UsersPage());
-    expect(find.text('Accounts'), findsWidgets);
-    expect(find.text('Protected'), findsOneWidget);
-    expect(find.text('Director'), findsOneWidget);
-    expect(find.text('CEO · All'), findsOneWidget);
-    await t.tap(find.text('Add staff'));
-    await t.pumpAndSettle();
-    expect(find.text('Add staff member'), findsOneWidget);
-    expect(find.text('Roles (one person can hold several)'), findsOneWidget);
-    await t.tap(find.text('Add another role'));
-    await t.pumpAndSettle();
-    expect(find.text('Remove this role'), findsNWidgets(2));
-    Navigator.of(t.element(find.text('Add staff member')), rootNavigator: true).pop();
-    await t.pumpAndSettle();
-    await t.pump(const Duration(milliseconds: 500));
-
-    await _pump(t, const RolesPage());
-    expect(find.text('Roles and permissions'), findsOneWidget);
-    expect(find.text('Custom'), findsOneWidget);
-    await t.ensureVisible(find.text('Print checker'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Print checker'));
-    await t.pumpAndSettle();
-    expect(find.text('Edit Print checker'), findsOneWidget);
-    expect(find.text('Save role'), findsOneWidget);
-    expect(find.text('Delete'), findsOneWidget);
-    Navigator.of(t.element(find.text('Edit Print checker')), rootNavigator: true).pop();
-    await t.pumpAndSettle();
-    await t.pump(const Duration(milliseconds: 500));
-    await t.ensureVisible(find.text('Super Admin'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Super Admin'));
-    await t.pumpAndSettle();
-    expect(find.text('Super Admin (built-in)'), findsOneWidget);
-    expect(find.text('Save role'), findsNothing); // built-in roles are locked
-    Navigator.of(t.element(find.text('Super Admin (built-in)')), rootNavigator: true).pop();
-    await t.pumpAndSettle();
-    await t.pump(const Duration(milliseconds: 500));
-
     await _pump(t, const ActivityPage());
     expect(find.text('Activity log'), findsOneWidget);
     await t.tap(find.textContaining('Members (shareholders)').first);

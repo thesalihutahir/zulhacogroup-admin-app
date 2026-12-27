@@ -271,11 +271,7 @@ class _TakePaymentBodyState extends State<TakePaymentBody> {
               setState(() => _error = '');
             },
             style: T.title.copyWith(fontSize: 30, height: 1.2, letterSpacing: -.6, color: c.fg, fontFeatures: T.tabular),
-            decoration: zInputDecoration(context,
-                prefix: Padding(
-                  padding: const EdgeInsets.only(left: 16),
-                  child: Text('₦', style: T.title.copyWith(fontSize: 30, height: 1.2, color: c.fg)),
-                )),
+            decoration: bigNairaDecoration(context, T.title.copyWith(fontSize: 30, height: 1.2, letterSpacing: -.6, color: c.fg)),
           ),
         ),
       ),
