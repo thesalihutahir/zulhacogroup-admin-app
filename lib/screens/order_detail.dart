@@ -52,7 +52,7 @@ class OrderDetailScreen extends StatelessWidget {
                       'Open request',
                       size: 'sm',
                       variant: BtnVariant.outline,
-                      onPressed: () => openHref(context, '/admin/requests/${d['requestId']}'),
+                      onPressed: () => openHref(context, '/admin/jobs/${d['requestId']}'),
                     ),
                   ZButton(
                     'Job label',

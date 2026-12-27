@@ -33,6 +33,23 @@ String webDate(int? ms) {
   return '${two(d.day)} ${_months[d.month - 1]} ${d.year}, ${two(d.hour)}:${two(d.minute)}';
 }
 
+/// Today in Lagos as "2026-12-24".
+String lagosToday() => lagos(DateTime.now().millisecondsSinceEpoch).toIso8601String().substring(0, 10);
+
+/// The website's fmtWhen: "today, 4:42 PM", "yesterday, 9:05 AM", "Wed 24 Dec, 2:00 PM" (with the year when it is not
+/// this one), Lagos time.
+String fmtWhen(int? ms, {int? now}) {
+  if (ms == null || ms == 0) return '';
+  final d = lagos(ms), n = lagos(now ?? DateTime.now().millisecondsSinceEpoch);
+  final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+  final time = '$h:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'AM' : 'PM'}';
+  final days = DateTime.utc(n.year, n.month, n.day).difference(DateTime.utc(d.year, d.month, d.day)).inDays;
+  if (days == 0) return 'today, $time';
+  if (days == 1) return 'yesterday, $time';
+  const week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  return '${week[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}${d.year == n.year ? '' : ' ${d.year}'}, $time';
+}
+
 /// "2026-12-24" → "24 Dec 2026".
 String fmtIsoDate(String? iso) {
   if (iso == null || iso.length < 10) return iso ?? '';

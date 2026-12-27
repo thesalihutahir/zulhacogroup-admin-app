@@ -11,26 +11,24 @@ import 'finance_desks.dart';
 import 'invoices.dart';
 import 'records.dart';
 import 'inventory.dart';
+import 'inbox.dart';
+import 'jobs.dart';
+import 'money.dart';
+import 'new_job.dart';
+import 'customers.dart';
+import 'settings.dart';
+import 'hand_over.dart';
 import 'payroll.dart';
 import 'aid.dart';
 import 'governance.dart';
 import 'people.dart';
-import 'hub.dart';
-import 'new_request.dart';
 import 'order_detail.dart';
-import 'orders.dart';
 import 'job.dart';
-import 'marketing.dart';
 import 'me.dart';
-import 'reports.dart';
-import 'request_detail.dart';
-import 'requests.dart';
 import 'scan.dart';
-import 'targets.dart';
-import 'tasks.dart';
 import 'work.dart';
 
-/// The admin frame's own navigator: pages open inside it, so the top bar and bottom tabs stay, as on the website.
+/// The admin frame's own navigator: pages open inside it, behind which the menu waits.
 final shellNav = GlobalKey<NavigatorState>();
 
 /// The native page for a website admin link.
@@ -40,20 +38,21 @@ Widget pageFor(String href) {
   final q = u.queryParameters;
   final path = u.path;
   if (path == '/admin' || path == '/admin/') return const HomeScreen();
-  if (path == '/admin/requests/new') return NewRequestScreen(leadId: q['lead']);
-  if (path == '/admin/requests') return RequestsPage(status: q['status'], division: q['division'], source: q['source']);
-  if (p.length == 3 && p[1] == 'requests') return RequestDetailScreen(id: p[2]);
-  if (path == '/admin/orders') return OrdersPage(division: q['division']);
-  // The website opens an order's job page (21 Dec 2026); orders made without a request keep their own page.
+  if (path == '/admin/jobs' || path == '/admin/requests' || path == '/admin/orders') {
+    return JobsPage(step: q['step'], division: q['division'], q: q['q'], owes: q['owes'] == '1');
+  }
+  if (path == '/admin/jobs/new' || path == '/admin/requests/new') return NewJobPage(leadId: q['lead'], customerId: q['customer']);
+  if (p.length == 3 && (p[1] == 'jobs' || p[1] == 'requests')) return JobPage(id: p[2], pay: q['pay'] == '1');
+  // An order opens its job; orders made without a request keep their own page.
   if (p.length == 3 && p[1] == 'orders') return OrderToJob(id: p[2], fallback: () => OrderDetailScreen(id: p[2]));
-  if (path == '/admin/tasks') return const TasksScreen();
-  if (path == '/admin/scan') return const ScanScreen();
-  if (p.length == 3 && p[1] == 'hub') return HubPage(hub: p[2]);
-  if (path == '/admin/targets') return TargetsPage(month: q['month']);
-  if (path == '/admin/reports') return const ReportsPage();
-  if (p.length == 4 && p[1] == 'reports') return ReportPage(division: p[2], month: p[3]);
+  if (path == '/admin/scan') return HandOverPage(code: q['code'], job: q['job']);
   if (path == '/admin/approvals') return const ApprovalsPage();
   if (path == '/admin/customers') return const CustomersPage();
+  if (path == '/admin/customers/new') return const NewCustomerPage();
+  if (p.length == 3 && p[1] == 'customers') return CustomerPage(id: p[2]);
+  if (path == '/admin/money') return const MoneyPage();
+  if (path == '/admin/money/where') return const WhereMoneyIsPage();
+  if (path == '/admin/notifications') return const InboxPage();
   if (path == '/admin/pricing') return const PricingPage();
   if (p.length == 3 && p[1] == 'content') return ContentListPage(type: p[2]);
   if (p.length == 4 && p[1] == 'content') return ContentEditPage(type: p[2], id: p[3]);
@@ -72,21 +71,17 @@ Widget pageFor(String href) {
   if (p.length == 4 && p[1] == 'orders' && p[3] == 'label') return JobLabelPage(id: p[2]);
   if (p.length == 3 && p[1] == 'pay') return PayslipPage(id: p[2]);
   if (path == '/admin/roles') return const RolesPage();
-  if (path == '/admin/settings') return const SettingsPage();
+  if (path == '/admin/settings') return const SettingsHome();
+  if (path == '/admin/settings/company') return const SettingsPage();
   if (path == '/admin/activity') return const ActivityPage();
   if (path == '/admin/system') return const SystemPage();
   if (path == '/admin/governance') return GovernancePage(tab: q['tab']);
   if (path == '/admin/people') return const PeoplePage();
-  if (path == '/admin/leave') return LeavePage(tab: q['tab']);
-  if (path == '/admin/recruitment') return RecruitmentPage(tab: q['tab']);
   if (p.length == 3 && p[1] == 'payroll') return PayRunPage(id: p[2]);
   if (path == '/admin/finance/payments') return const PaymentsPage();
   if (path == '/admin/finance/ledger') return const LedgerPage();
-  if (path == '/admin/finance/expenses') return const ExpensesPage();
-  if (path == '/admin/finance/budgets') return BudgetsPage(month: q['month']);
+  if (path == '/admin/finance/expenses') return ExpensesPage(startNew: q['new'] == '1');
   if (p.length == 4 && p[2] == 'invoices') return InvoicePage(id: p[3], query: q);
-  if (path == '/admin/marketing') return const MarketingPage();
-  if (p.length == 3 && p[1] == 'marketing') return MarketingPage(view: p[2]);
   if (path == '/admin/me') return const MyProfilePage();
   if (path == '/admin/me/pay') return const MyPayPage();
   if (path == '/admin/security') return const SecurityPage();
@@ -94,17 +89,32 @@ Widget pageFor(String href) {
   return PageNotFound(path: path);
 }
 
-Route<void> routeFor(String href) => MaterialPageRoute(settings: RouteSettings(name: href), builder: (_) => _Framed(pageFor(href)));
+/// Pages fade in with a short move from the right, quickly (200 ms).
+Route<void> routeFor(String href) => PageRouteBuilder(
+      settings: RouteSettings(name: href),
+      transitionDuration: const Duration(milliseconds: 200),
+      reverseTransitionDuration: const Duration(milliseconds: 160),
+      pageBuilder: (_, _, _) => _Framed(pageFor(href)),
+      transitionsBuilder: (_, a, _, child) {
+        final t = CurvedAnimation(parent: a, curve: const Cubic(.2, .8, .2, 1));
+        return AnimatedBuilder(
+          animation: t,
+          child: child,
+          builder: (_, child) => Opacity(opacity: t.value.clamp(0, 1), child: Transform.translate(offset: Offset(18 * (1 - t.value), 0), child: child)),
+        );
+      },
+    );
 
+/// Keeps clear of the status bar here, not in the frame, so that a sheet's shade covers the whole screen.
 class _Framed extends StatelessWidget {
   const _Framed(this.child);
   final Widget child;
   @override
-  Widget build(BuildContext context) => Material(color: C.of(context).canvas, child: child);
+  Widget build(BuildContext context) => Material(color: C.of(context).canvas, child: SafeArea(bottom: false, child: child));
 }
 
 /// Opens an admin link (as the website writes them) on its native page, inside the frame when there is one.
-/// `tab`: a bottom tab, which starts again from Home (Home itself goes back to the first page).
+/// `tab`: a section of the menu, which starts again from Home (Home itself goes back to the first page).
 Future<void> openHref(BuildContext context, String href, {bool tab = false}) async {
   final nav = shellNav.currentState ?? Navigator.of(context);
   if (tab && href == '/admin') {
@@ -122,6 +132,8 @@ class PageNotFound extends StatelessWidget {
   final String path;
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
-        EmptyState(icon: 'info', title: 'Page not found', body: 'Nothing opens at $path. Go back, or use the menu on Home.'),
+        const PageHeader(),
+        const SizedBox(height: 16),
+        EmptyState(icon: 'info', title: 'Page not found', body: 'Nothing opens at $path. Go back, or use the menu.'),
       ]);
 }

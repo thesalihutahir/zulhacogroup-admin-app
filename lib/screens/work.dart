@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/format.dart';
 import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
+import '../ui/rows.dart';
 import 'page.dart';
 import 'router.dart';
 
@@ -101,7 +103,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
               TextSpan(text: '  ${q['divisionLabel'] ?? ''}', style: T.sm.copyWith(color: c.muted)),
             ])),
             Text('${q['line'] ?? ''}', style: T.sm.copyWith(color: c.muted)),
-          ]).tapped(q['canOpen'] == true ? () => openHref(context, '/admin/requests/${q['requestId']}') : null),
+          ]).tapped(q['canOpen'] == true ? () => openHref(context, '/admin/jobs/${q['requestId']}') : null),
           Text('${q['total'] ?? ''}', style: T.lg.copyWith(fontWeight: FontWeight.w600, color: c.fg, fontFeatures: T.tabular)),
         ]),
         const SizedBox(height: 12),
@@ -143,40 +145,6 @@ extension on Widget {
   Widget tapped(VoidCallback? onTap) => onTap == null ? this : GestureDetector(onTap: onTap, child: this);
 }
 
-// ───────────────────────────── Customers ─────────────────────────────
-
-/// /admin/customers: everyone who has asked for something, as DataTable cards.
-class CustomersPage extends StatelessWidget {
-  const CustomersPage({super.key});
-  @override
-  Widget build(BuildContext context) => DataPage(
-        path: '/admin/customers',
-        load: (ctx) async => Map<String, dynamic>.from(await ApiScope.read(ctx).get('/api/app/customers') as Map),
-        builder: (context, d, _) {
-          final c = C.of(context);
-          return [
-            const PageTitle('Customers'),
-            DataCards<Map>(
-              rows: List<Map>.from(d['items'] ?? const []),
-              columns: [
-                (
-                  label: 'Customer',
-                  cell: (r) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${r['name']}'),
-                        if ('${r['organisation'] ?? ''}'.isNotEmpty) Text('${r['organisation']}', style: T.xs.copyWith(color: c.muted)),
-                      ]),
-                ),
-                (label: 'Email', cell: (r) => Text('${r['email'] ?? ''}')),
-                (label: 'Phone', cell: (r) => Text('${r['phone'] ?? ''}')),
-                (label: 'City', cell: (r) => Text('${r['city'] ?? ''}')),
-                (label: 'Last request', cell: (r) => Text('${r['lastRequest'] ?? ''}')),
-              ],
-            ),
-          ];
-        },
-      );
-}
-
 // ───────────────────────────── Pricing ─────────────────────────────
 
 /// /admin/pricing: what each product costs and the profit on top; quotes are priced from it.
@@ -199,7 +167,7 @@ class _PricingPageState extends State<PricingPage> {
     final editable = _canEdit(d, '${it?['division'] ?? _div}');
     final changed = await showZDrawer<bool>(
       context,
-      title: it?['id'] != null ? 'Edit product' : 'New product',
+      title: it?['id'] != null ? '${it?['name'] ?? 'Edit item'}' : 'New item',
       body: (ctx) => _ProductForm(key: key, d: d, item: it, division: '$_div', canEdit: (x) => _canEdit(d, x), valid: valid, busy: busy),
       footer: !editable
           ? null
@@ -228,7 +196,7 @@ class _PricingPageState extends State<PricingPage> {
     final busy = ValueNotifier(false);
     final saved = await showZSheet<bool>(
       context,
-      title: 'Pricing rules',
+      title: 'Price rules',
       body: (_) => _RulesForm(key: key, d: d, busy: busy),
       footer: (ctx) => [
         ZButton('Cancel', variant: BtnVariant.outline, onPressed: () => Navigator.of(ctx).pop()),
@@ -244,9 +212,9 @@ class _PricingPageState extends State<PricingPage> {
   Widget build(BuildContext context) => DataPage(
         key: _page,
         path: '/admin/pricing',
+        gap: 14,
         load: (ctx) async => Map<String, dynamic>.from(await ApiScope.read(ctx).get('/api/app/pricing') as Map),
         builder: (context, d, _) {
-          final c = C.of(context);
           final divs = List<Map>.from(d['divisions'] ?? const []);
           final div = _div ?? (divs.isEmpty ? '' : '${divs.first['slug']}');
           _div = div;
@@ -256,60 +224,38 @@ class _PricingPageState extends State<PricingPage> {
               if (i['division'] == div && (q.isEmpty || '${i['name']} ${i['category']}'.toLowerCase().contains(q))) i
           ];
           return [
-            const PageTitle('Pricing',
-                sub: 'What each product costs you and the profit you add. Quotes use this list to price any quantity automatically.'),
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                if (divs.length > 1)
-                  Segmented(
-                    items: [for (final x in divs) ('${x['slug']}', '${x['name']}')],
-                    current: div,
-                    onChanged: (v) => setState(() => _div = v),
-                  ),
-              ]),
-              Row(children: [
-                const Spacer(),
-                if (d['canRules'] == true) ...[
-                  ZButton('Rules', size: 'sm', icon: 'cog', variant: BtnVariant.soft, onPressed: () => _rules(d)),
-                  const SizedBox(width: 8),
-                ],
-                if (_canEdit(d, div)) ZButton('Add product', size: 'sm', icon: 'plus', onPressed: () => _open(d, null)),
-              ]),
-              const SizedBox(height: 16),
-              ZSearchField(hint: 'Search products', onChanged: (v) => setState(() => _q = v)),
-              const SizedBox(height: 16),
-              if (shown.isEmpty)
-                const EmptyState(
-                  icon: 'coins',
-                  title: 'No products priced yet',
-                  body: 'Add a product with what it costs you per unit and the profit you want. Quotes can then be priced in one tap.',
-                )
-              else
-                for (var k = 0; k < shown.length; k++) ...[
-                  if (k > 0) const SizedBox(height: 8),
-                  ZCard(
-                    padding: const EdgeInsets.all(16),
-                    onTap: () => _canEdit(d, '${shown[k]['division']}') ? _open(d, shown[k]) : _calc(shown[k]),
-                    child: Row(children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text.rich(TextSpan(children: [
-                            TextSpan(text: '${shown[k]['name']}', style: T.base.copyWith(fontWeight: FontWeight.w500, color: c.fg)),
-                            if (shown[k]['active'] == false) TextSpan(text: '  Hidden', style: T.sm.copyWith(color: c.muted)),
-                          ])),
-                          Text('${shown[k]['row']?['subtitle'] ?? ''}', style: T.sm.copyWith(color: c.muted)),
-                        ]),
-                      ),
-                      const SizedBox(width: 12),
-                      Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        Text('${shown[k]['row']?['total'] ?? ''}',
-                            style: T.base.copyWith(fontWeight: FontWeight.w600, color: c.fg, fontFeatures: T.tabular)),
-                        Text('${shown[k]['row']?['forQty'] ?? ''}', style: T.xs.copyWith(color: c.muted)),
-                      ]),
-                    ]),
-                  ),
-                ],
+            PageHeader(title: 'Prices', sub: 'Quotes and online requests use this list', actions: [
+              if (d['canRules'] == true) RoundButton('cog', label: 'Price rules', filled: true, onTap: () => _rules(d)),
+              if (_canEdit(d, div)) RoundButton('plus', label: 'Add an item', primary: true, onTap: () => _open(d, null)),
             ]),
+            ZSearchField(pill: true, hint: 'Search items', onChanged: (v) => setState(() => _q = v)),
+            if (divs.length > 1)
+              Segmented(
+                items: [for (final x in divs) ('${x['slug']}', '${x['name']}')],
+                current: div,
+                onChanged: (v) => setState(() => _div = v),
+              ),
+            if (shown.isEmpty)
+              EmptyState(
+                icon: 'quote',
+                title: q.isNotEmpty ? 'Nothing by that name' : 'No prices yet',
+                body: q.isNotEmpty
+                    ? 'Try a shorter word.'
+                    : 'Add an item with what it costs you and the profit you want. Quotes and new jobs then price themselves.',
+              )
+            else
+              Items(children: [
+                for (final it in shown)
+                  Item(
+                    icon: 'quote',
+                    title: '${it['name']}',
+                    sub: 'From ${naira(it['fromQty'] as num?).substring(1)}${'${it['unit'] ?? ''}'.isEmpty ? '' : ' ${it['unit']}'}',
+                    value: naira(it['unitPrice'] as num?),
+                    status: it['active'] == false ? 'Hidden' : null,
+                    statusTone: 'warning',
+                    onTap: () => _canEdit(d, '${it['division']}') ? _open(d, it) : _calc(it),
+                  ),
+              ]),
           ];
         },
       );

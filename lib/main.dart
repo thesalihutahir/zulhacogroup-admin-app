@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/api.dart';
 import 'core/config.dart';
 import 'core/push.dart';
+import 'core/sound.dart';
 import 'core/theme.dart';
 import 'screens/shell.dart';
 import 'screens/sign_in.dart';
@@ -13,6 +14,7 @@ void main() {
   final api = Api();
   PhonePush(api);
   api.start();
+  Sound.start();
   runApp(ApiScope(api: api, child: const ZulhacoAdmin()));
 }
 

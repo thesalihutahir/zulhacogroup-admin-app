@@ -213,15 +213,13 @@ class _Overview extends StatelessWidget {
 
   Widget _budgets(BuildContext context, C c) {
     final lines = List<Map>.from(o['budgets'] ?? const []);
-    final canManage = o['canManageBudgets'] == true;
     return _Section(
       titleWidget: Text.rich(TextSpan(children: [
         TextSpan(text: 'Budget status ', style: _h2(c)),
         TextSpan(text: '${o['budgetMonth']}', style: T.sm.copyWith(color: c.muted)),
       ])),
-      link: canManage ? ('Budgets', () => openHref(context, '/admin/finance/budgets')) : null,
       child: lines.isEmpty
-          ? Text('No budget set for this month. ${canManage ? 'Set one to see spending against plan.' : ''}'.trim(),
+          ? Text('No budget set for this month. ',
               style: T.sm.copyWith(color: c.muted))
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (final (i, b) in lines.indexed) ...[

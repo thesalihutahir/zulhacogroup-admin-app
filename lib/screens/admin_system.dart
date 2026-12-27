@@ -5,7 +5,7 @@ import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
-import 'home.dart' show AttentionCard, HomePanel;
+import '../ui/rows.dart';
 import 'page.dart';
 import 'records.dart' show gapCol, mutedText;
 import 'router.dart' show openHref;
@@ -801,6 +801,42 @@ class ActivityRows extends StatelessWidget {
 
 // ───────────────────────────── /admin/system (system page + TestDataPanel.jsx) ─────────────────────────────
 
+/// One block of system rows (lib/core/home-blocks.js): a name, a few words and a figure or a status.
+class _SystemPanel extends StatelessWidget {
+  const _SystemPanel(this.p);
+  final Map p;
+  @override
+  Widget build(BuildContext context) {
+    final c = C.of(context), body = p['body'] as Map? ?? const {};
+    final rows = List<Map>.from(body['rows'] ?? const []), note = '${p['note'] ?? ''}';
+    return Panel(
+      title: '${p['title']}',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (rows.isEmpty) Text('${body['empty'] ?? 'Nothing yet.'}', style: T.sm.copyWith(color: c.muted)),
+        for (final (i, r) in rows.indexed) ...[
+          if (i > 0) Divider(height: 1, color: c.line),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(children: [
+              Expanded(
+                child: Text(['${r['ref'] ?? r['label'] ?? ''}', '${r['text'] ?? ''}'].where((x) => x.isNotEmpty).toSet().join(', '),
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: T.base.copyWith(color: c.fg)),
+              ),
+              const SizedBox(width: 12),
+              if ((r['right'] as Map?)?['badge'] case final Map b)
+                StatusPill('${b['label'] ?? ''}', tone: '${b['tone'] ?? 'neutral'}')
+              else
+                Text('${(r['right'] as Map?)?['value'] ?? (r['right'] as Map?)?['text'] ?? r['value'] ?? ''}',
+                    style: T.base.copyWith(fontWeight: FontWeight.w500, color: c.fg, fontFeatures: T.tabular)),
+            ]),
+          ),
+        ],
+        if (note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(note, style: T.sm.copyWith(color: c.muted))),
+      ]),
+    );
+  }
+}
+
 /// Background jobs, email, uploads, configuration and (owner only) test data. Data: GET /api/app/system.
 class SystemPage extends StatelessWidget {
   const SystemPage({super.key});
@@ -820,27 +856,32 @@ class SystemPage extends StatelessWidget {
           'System health',
           sub: 'Background jobs, email delivery, uploads and which services are configured. Values of keys are never shown.',
         ),
-        if (d['attention'] != null)
-          AttentionCard(List<Map>.from(d['attention'])),
-        gapCol([
-          FigureRows(
-            rows: 99,
-            items: [
-              for (final f in figures)
-                Figure(
-                  label: '${f['label']}',
-                  value: '${f['text'] ?? f['value']}',
-                  icon: '${f['icon'] ?? 'chart'}',
-                  hint: f['hint'] as String?,
-                  tone: f['tone'] as String?,
-                  onTap: f['href'] != null
-                      ? () => openHref(context, '${f['href']}')
-                      : null,
+        for (final rows in [
+          [
+            for (final x in List<Map>.from(d['attention'] ?? const []))
+              if (((x['n'] as num?) ?? 0) > 0)
+                Item(
+                  icon: 'alert',
+                  tone: 'warning',
+                  title: '${x['label']}',
+                  value: '${x['n']}',
+                  onTap: x['href'] == null ? null : () => openHref(context, '${x['href']}'),
                 ),
-            ],
-          ),
-          for (final p in List<Map>.from(d['panels'] ?? const [])) HomePanel(p),
-        ], 16),
+          ],
+          [
+            for (final f in figures)
+              Item(
+                icon: '${f['icon'] ?? 'chart'}',
+                tone: {'danger', 'warning'}.contains(f['tone']) ? '${f['tone']}' : null,
+                title: '${f['label']}',
+                sub: f['hint'] as String?,
+                value: '${f['text'] ?? f['value']}',
+                onTap: f['href'] == null ? null : () => openHref(context, '${f['href']}'),
+              ),
+          ],
+        ])
+          if (rows.isNotEmpty) Items(children: rows),
+        for (final p in List<Map>.from(d['panels'] ?? const [])) _SystemPanel(p),
         Panel(
           title: 'Configuration',
           child: Column(

@@ -8,144 +8,9 @@ import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
-import 'job.dart';
-import 'page.dart';
-import 'router.dart';
 
-/// /admin/requests/[id]: the job page (job.dart) once the website sends `job` (the job flow, 21 Dec 2026); before
-/// that, the older request page: customer, details, files, handling, quotes, conversation, history.
-/// Data: GET /api/app/requests/[id] (lib/job-page.js, the same loader as the website page).
-class RequestDetailScreen extends StatefulWidget {
-  const RequestDetailScreen({super.key, required this.id});
-  final String id;
-  @override
-  State<RequestDetailScreen> createState() => _RequestDetailScreenState();
-}
-
-class _RequestDetailScreenState extends State<RequestDetailScreen> {
-  final _page = GlobalKey<DataPageState>();
-
-  @override
-  Widget build(BuildContext context) {
-    final api = ApiScope.of(context);
-    return DataPage(
-      key: _page,
-      path: '/admin/requests/${widget.id}',
-      gap: 24,
-      load: (_) async => Map<String, dynamic>.from(await api.get('/api/app/requests/${widget.id}') as Map),
-      builder: (context, d, reload) {
-        if (d['job'] is Map) return jobPage(context, widget.id, d, reload);
-        final c = C.of(context);
-        final files = List<Map>.from(d['files'] ?? const []);
-        final messages = List<Map>.from(d['messages'] ?? const []);
-        final history = List<Map>.from(d['history'] ?? const []);
-        final details = List<Map>.from(d['details'] ?? d['answers'] ?? const []);
-        final muted = T.base.copyWith(color: c.muted, height: 1.5); // plain <p>: body line-height 1.5
-        return [
-          // Header: back link, reference, division · service · date; status (and Open order) on the right
-          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            PageHeader(
-              title: '${d['ref']}',
-              sub: [d['divisionLabel'], if ((d['service'] ?? '') != '') d['service'], webDate((d['createdMs'] as num?)?.toInt())].join(' · '),
-              subStyle: muted,
-            ),
-            Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              StatusPill('${d['statusLabel'] ?? humanize(d['status'])}', tone: '${d['statusTone'] ?? requestTone(d['status'])}'),
-              if (d['order'] != null)
-                ZButton('Open order', size: 'sm', variant: BtnVariant.outline, onPressed: () => openHref(context, '/admin/orders/${d['order']['id']}')),
-            ]),
-          ]),
-          SectionCard(title: 'Customer', children: [
-            Text([d['name'], if ((d['organisation'] ?? '') != '') d['organisation']].join(' · '), style: T.base.copyWith(color: c.fg)),
-            Wrap(children: [
-              GestureDetector(onTap: () => callNumber('${d['phone']}'), child: Text('${d['phone']}', style: T.base.copyWith(color: c.fg))),
-              Text(' · ', style: T.base.copyWith(color: c.fg)),
-              GestureDetector(
-                  onTap: () => openExternal('mailto:${d['email']}'), child: Text('${d['email']}', style: T.base.copyWith(color: c.fg))),
-            ]),
-            if ((d['city'] ?? '') != '') Text('${d['city']}', style: muted),
-          ]),
-          SectionCard(title: 'Request details', children: [
-            for (final a in details)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${a['label']}', style: T.sm.copyWith(color: c.muted)),
-                  Text('${a['value']}', style: T.sm.copyWith(color: c.fg)),
-                ]),
-              ),
-          ]),
-          SectionCard(title: 'Files', children: [
-            if (files.isEmpty) Text('No files.', style: muted),
-            for (final f in files)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(children: [
-                  Expanded(
-                    child: Text.rich(TextSpan(children: [
-                      TextSpan(text: '${f['name']}'),
-                      TextSpan(text: ' · ${f['source']}${f['shared'] == true ? ' · shared' : ''}', style: TextStyle(color: c.muted)),
-                    ]), style: T.sm.copyWith(color: c.fg)),
-                  ),
-                  const SizedBox(width: 8),
-                  StatusPill('${f['status']}', tone: '${f['tone']}', dot: false),
-                ]),
-              ),
-            if (files.any((f) => f['status'] == 'pending'))
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text('Pending files are still being scanned and cannot be opened yet.', style: T.sm.copyWith(color: c.muted)),
-              ),
-            if (d['canEdit'] == true) ...[
-              const SizedBox(height: 16),
-              Divider(height: 1, color: c.line),
-              const SizedBox(height: 16),
-              Text('Attach a file (proof, deliverable…)', style: T.sm.copyWith(color: c.muted)),
-              const SizedBox(height: 4),
-              StaffUpload(requestId: widget.id, onDone: reload),
-            ],
-          ]),
-          if (d['canEdit'] == true)
-            RequestActions(
-              id: widget.id,
-              status: '${d['status']}',
-              assignedTo: '${d['assignedTo'] ?? ''}',
-              staff: [for (final s in List<Map>.from(d['staffList'] ?? const [])) (value: '${s['uid']}', label: '${s['name']}')],
-              statuses: optsFrom(d['statusOptions']),
-              onDone: reload,
-            ),
-          if (d['quotesShown'] == true) QuoteEditor(requestId: widget.id, d: d, onDone: reload),
-          SectionCard(title: 'Conversation and notes', children: [
-            if (messages.isEmpty) Text('Nothing yet.', style: muted),
-            for (final m in messages)
-              Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: m['internal'] == true ? const EdgeInsets.all(8) : EdgeInsets.zero,
-                decoration: m['internal'] == true
-                    ? BoxDecoration(color: c.primary.withValues(alpha: .2), borderRadius: BorderRadius.circular(8))
-                    : null,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${m['by']} · ${webDate((m['at'] as num?)?.toInt())} · ${m['kind'] ?? (m['internal'] == true ? 'internal note' : '')}',
-                      style: T.xs.copyWith(color: c.muted)),
-                  Text('${m['text']}', style: T.sm.copyWith(color: c.fg)),
-                ]),
-              ),
-          ]),
-          SectionCard(title: 'History', children: [
-            for (final h in history)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text.rich(TextSpan(children: [
-                  TextSpan(text: '${webDate((h['at'] as num?)?.toInt())} · ${h['by']}', style: TextStyle(color: c.muted)),
-                  TextSpan(text: ' ${(h['to'] ?? '') != '' ? 'Moved to ${h['toLabel'] ?? h['to']}.' : ''} ${h['note'] ?? ''}'),
-                ]), style: T.sm.copyWith(color: c.fg)),
-              ),
-          ]),
-        ];
-      },
-    );
-  }
-}
+/// The files that can be added to a job (lib/constants.js ALLOWED_EXT).
+const kFileTypes = ['pdf', 'png', 'jpg', 'jpeg', 'svg', 'ai', 'psd', 'zip', 'docx'];
 
 /// "Handle this request": assign, change status with a note, message the customer or leave an internal note.
 class RequestActions extends StatefulWidget {
@@ -243,10 +108,8 @@ class _StaffUploadState extends State<StaffUpload> {
   bool _busy = false;
   int _pct = 0;
 
-  static const _ext = ['pdf', 'png', 'jpg', 'jpeg', 'svg', 'ai', 'psd', 'zip', 'docx']; // lib/constants.js ALLOWED_EXT
-
   Future<void> _take() async {
-    final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: _ext);
+    final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: kFileTypes);
     if (f == null || !mounted) return;
     final api = ApiScope.read(context);
     setState(() => _busy = true);
@@ -292,7 +155,10 @@ class _StaffUploadState extends State<StaffUpload> {
 
 typedef _Line = ({TextEditingController description, TextEditingController qty, TextEditingController unitPrice, Map extra});
 
-/// Quotes on a request (QuoteEditor): each quote with its approvals and actions, then the new or draft quote.
+const _other = 'other';
+
+/// The price of a job (QuoteEditor in forms.jsx): each price given so far, then the box to give a new one. Choosing an
+/// item from the price list fills its price in (POST /api/app/price).
 class QuoteEditor extends StatefulWidget {
   const QuoteEditor({super.key, required this.requestId, required this.d, required this.onDone});
   final String requestId;
@@ -304,16 +170,65 @@ class QuoteEditor extends StatefulWidget {
 
 class _QuoteEditorState extends State<QuoteEditor> {
   String? _qid;
-  late List<_Line> _lines = [_newLine()];
+  late List<_Line> _lines = [_first()];
   final _notes = TextEditingController(), _reason = TextEditingController();
   late final _days = TextEditingController(text: '${widget.d['quoteValidDays'] ?? 14}');
-  bool _busy = false;
+  bool _busy = false, _more = false;
+  Timer? _t;
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
 
   static num _num(String v) => num.tryParse(v.replaceAll(',', '')) ?? 0;
+  static String _s(dynamic v) => v == null ? '' : (v is num && v == v.roundToDouble() ? '${v.round()}' : '$v');
+
+  /// "300 wedding cards" → 300 of "wedding cards": what they asked for starts the first price.
+  _Line _first() {
+    final what = '${(widget.d['job'] as Map?)?['what'] ?? ''}'.trim();
+    if (List.from(widget.d['quotes'] ?? const []).isNotEmpty || what.isEmpty) return _newLine();
+    final m = RegExp(r'^([\d,]+)\s+(.+)$').firstMatch(what);
+    return _newLine(m == null ? {'description': what} : {'qty': int.tryParse(m.group(1)!.replaceAll(',', '')) ?? 1, 'description': m.group(2)});
+  }
+
+  List<Map> get _list => List<Map>.from(widget.d['priceList'] ?? const []);
+
+  /// The list price for this line's item and quantity, from the website.
+  void _listed(int i, String id, {bool now = false}) {
+    _t?.cancel();
+    _t = Timer(Duration(milliseconds: now ? 0 : 250), () async {
+      if (i >= _lines.length) return;
+      final l = _lines[i], qty = _num(l.qty.text).round();
+      if (qty < 1) return;
+      try {
+        final r = await ApiScope.read(context).post('/api/app/price', {'itemId': id, 'qty': qty, 'options': const [], 'urgent': false}, idempotent: false);
+        final line = List<Map>.from(r['lines'] ?? const []).firstOrNull;
+        if (!mounted || line == null || i >= _lines.length || _lines[i] != l || _num(l.qty.text).round() != qty) return;
+        setState(() {
+          l.description.text = _s(line['description']);
+          l.unitPrice.text = _s(line['unitPrice']);
+          l.extra
+            ..clear()
+            ..addAll({
+              'priceItemId': id,
+              'options': const [],
+              'urgent': false,
+              'listUnitPrice': line['listUnitPrice'],
+              'floorUnitPrice': line['floorUnitPrice'],
+            });
+        });
+      } catch (e) {
+        if (mounted) toast(context, '$e', error: true);
+      }
+    });
+  }
+
   _Line _newLine([Map? from]) => (
-        description: TextEditingController(text: '${from?['description'] ?? ''}'),
-        qty: TextEditingController(text: '${from?['qty'] ?? 1}'),
-        unitPrice: TextEditingController(text: '${from?['unitPrice'] ?? 0}'),
+        description: TextEditingController(text: _s(from?['description'])),
+        qty: TextEditingController(text: _s(from?['qty'] ?? 1)),
+        unitPrice: TextEditingController(text: _s(from?['unitPrice'])),
         extra: Map.of(from ?? const {})..removeWhere((k, _) => ['description', 'qty', 'unitPrice'].contains(k)),
       );
 
@@ -378,18 +293,6 @@ class _QuoteEditorState extends State<QuoteEditor> {
     return ok ? out : null;
   }
 
-  Future<void> _markAccepted(Map q) async {
-    final n = TextEditingController();
-    final ok = await showZSheet<bool>(context,
-        title: 'The client said yes',
-        body: (ctx) => Field(label: 'How did the client accept? (The bill is sent to them at once.)', child: ZInput(controller: n, hint: 'Phone call, WhatsApp, in person…', autofocus: true)),
-        footer: (ctx) => [
-              ZButton('Cancel', size: 'sm', variant: BtnVariant.outline, onPressed: () => Navigator.of(ctx).pop(false)),
-              ZButton('Mark accepted', size: 'sm', onPressed: () => Navigator.of(ctx).pop(true)),
-            ]);
-    if (ok == true) await _run('/api/admin/quotes', {'action': 'mark_accepted', 'quoteId': q['id'], 'note': n.text}, 'Marked as accepted.');
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
@@ -406,13 +309,13 @@ class _QuoteEditorState extends State<QuoteEditor> {
           return ZCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
-                Text('Quote v${q['version']} · ${naira(q['total'] as num?)}', style: T.lg.copyWith(color: c.fg)),
+                Text(naira(q['total'] as num?), style: T.lg.copyWith(fontWeight: FontWeight.w600, color: c.fg)),
                 StatusPill(q['status'] == 'pending_approval' ? 'Waiting for a director' : '${q['statusLabel']}',
                     tone: '${q['tone']}', dot: false),
               ]),
               const SizedBox(height: 16),
               Text(
-                  'By ${q['createdByName']}${got > 0 ? ' · approved by $names' : ''}${q['status'] == 'sent' ? ' · waiting for the client to accept' : ''}',
+                  'By ${q['createdByName']}${got > 0 ? '. Approved by $names' : ''}${q['status'] == 'sent' ? '. Waiting for the customer to accept' : ''}',
                   style: T.sm.copyWith(color: c.muted)),
               if (q['overrideNeed'] != null && q['overrideNeed'] != 'none') ...[
                 const SizedBox(height: 16),
@@ -424,7 +327,6 @@ class _QuoteEditorState extends State<QuoteEditor> {
               ],
               if ((pending && _canCreate) ||
                   (q['status'] == 'pending_approval' && _director) ||
-                  (q['status'] == 'sent' && _canCreate) ||
                   (q['status'] == 'accepted' && !hasOrder)) ...[
                 const SizedBox(height: 16),
                 Wrap(spacing: 8, runSpacing: 8, children: [
@@ -448,14 +350,11 @@ class _QuoteEditorState extends State<QuoteEditor> {
                     ZButton('Approve price and send', icon: 'check', size: 'sm', onPressed: _busy
                         ? null
                         : () => _run('/api/admin/quotes', {'action': 'approve_send', 'quoteId': q['id']}, 'Approved.')),
-                  if (q['status'] == 'sent' && _canCreate)
-                    ZButton('Mark accepted (offline)', size: 'sm', variant: BtnVariant.soft, onPressed: _busy ? null : () => _markAccepted(q)),
                   if (q['status'] == 'accepted' && !hasOrder)
                     ZButton('Create order', size: 'sm', onPressed: _busy
                         ? null
                         : () async {
-                            final r = await _run('/api/admin/orders', {'quoteId': q['id']}, 'Order created.');
-                            if (r is Map && r['id'] != null && context.mounted) openHref(context, '/admin/orders/${r['id']}');
+                            await _run('/api/admin/orders', {'quoteId': q['id']}, 'Order created.');
                           }),
                 ]),
               ],
@@ -465,80 +364,163 @@ class _QuoteEditorState extends State<QuoteEditor> {
         const SizedBox(height: 16),
       ],
       if (_canCreate)
-        SectionCard(title: _qid != null ? 'Edit draft' : 'New quote', big: true, gap: 16, children: [
-          for (var i = 0; i < _lines.length; i++) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: c.panel.withValues(alpha: .5), borderRadius: BorderRadius.circular(16)),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                ZInput(controller: _lines[i].description, hint: 'Description'),
-                const SizedBox(height: 8),
-                ZInput(controller: _lines[i].qty, hint: 'Qty', keyboard: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setState(() {})),
-                const SizedBox(height: 8),
-                ZInput(
-                    controller: _lines[i].unitPrice,
-                    hint: 'Unit price ₦',
-                    keyboard: const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (_) => setState(() {})),
-                const SizedBox(height: 8),
-                Semantics(
-                  label: 'Remove line',
-                  child: ZButton('', icon: 'trash', size: 'sm', block: true, variant: BtnVariant.ghost, onPressed: _lines.length == 1
-                      ? null
-                      : () => setState(() => _lines.removeAt(i))),
+        SoftFields(
+          child: ZCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (_qid != null || quotes.isNotEmpty) ...[
+                Text(_qid != null ? 'Edit the price' : 'New price', style: T.base.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: c.fg)),
+                const SizedBox(height: 14),
+              ],
+              for (var i = 0; i < _lines.length; i++) ...[
+                if (i > 0) ...[const SizedBox(height: 14), Divider(height: 1, color: c.line), const SizedBox(height: 14)],
+                ..._line(context, i, needs[i]),
+              ],
+              if (needs.contains('both')) ...[
+                const SizedBox(height: 14),
+                Field(
+                  label: 'Why is this below the lowest price?',
+                  hint: 'Both directors see this when they approve. It is kept with the quote.',
+                  child: ZInput(controller: _reason, lines: 2),
                 ),
-                if (needs[i] != 'none')
-                  Text(
-                      needs[i] == 'both'
-                          ? 'Below the lowest price (${naira(_lines[i].extra['floorUnitPrice'] as num?)} each): both directors must approve, with a reason.'
-                          : 'Below the list price (${naira(_lines[i].extra['listUnitPrice'] as num?)} each): a director must approve.',
-                      style: T.xs.copyWith(color: warn)),
+              ],
+              const SizedBox(height: 18),
+              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                Expanded(child: Text('Total', style: T.base.copyWith(fontSize: 14.5, color: c.muted))),
+                Text(naira(_total), style: T.section.copyWith(color: c.fg, fontFeatures: T.tabular)),
               ]),
-            ),
-            const SizedBox(height: 12),
-          ],
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            if ((widget.d['priceList'] as List?)?.isNotEmpty == true)
-              ZButton('Price from list', icon: 'coins', size: 'sm', onPressed: _priceFromList),
-            ZButton('Add a line', icon: 'plus', size: 'sm', variant: BtnVariant.soft, onPressed: () => setState(() => _lines.add(_newLine()))),
-          ]),
-          if (needs.contains('both')) ...[
-            const SizedBox(height: 16),
-            Field(
-              label: 'Why is this below the lowest price?',
-              hint: 'Both directors see this when they approve. It is kept with the quote.',
-              child: ZInput(controller: _reason, lines: 2),
-            ),
-          ],
-          const SizedBox(height: 16),
-          Field(label: 'Notes for the customer', child: ZInput(controller: _notes, lines: 2, hint: 'Payment terms, delivery, anything to confirm…')),
-          const SizedBox(height: 16),
-          Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.end, alignment: WrapAlignment.spaceBetween, children: [
-            SizedBox(width: 128, child: Field(label: 'Valid for (days)', child: ZInput(controller: _days, keyboard: TextInputType.number))),
-            Text('Total ${naira(_total)}', style: T.xl.copyWith(color: c.fg)),
-          ]),
-          const SizedBox(height: 16),
-          ZButton('Save draft', size: 'sm', block: true, variant: BtnVariant.soft, onPressed: _busy
-              ? null
-              : () async {
-                  if (await _run('/api/admin/quotes', {'action': 'save', ..._body()}, 'Draft saved.') != null) _reset();
-                }),
-          const SizedBox(height: 8),
-          ZButton('Send to client', size: 'sm', block: true, onPressed: _busy
-              ? null
-              : () async {
-                  if (await _run('/api/admin/quotes', {'action': 'send', ..._body()}, 'Quote sent to the client.') != null) _reset();
-                }),
-        ]),
+              const SizedBox(height: 6),
+              Semantics(
+                button: true,
+                expanded: _more,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => setState(() => _more = !_more),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Row(children: [
+                      Expanded(child: Text('Extras, note or another item', style: T.sm.copyWith(fontWeight: FontWeight.w500, color: c.muted))),
+                      ZIcon(_more ? 'minus' : 'plus', size: 16, color: c.muted),
+                    ]),
+                  ),
+                ),
+              ),
+              if (_more) ...[
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  ZButton('Another item', icon: 'plus', size: 'sm', variant: BtnVariant.soft, onPressed: () => setState(() => _lines.add(_newLine()))),
+                  if (_list.isNotEmpty)
+                    ZButton('Extras, urgent or design fee', icon: 'quote', size: 'sm', variant: BtnVariant.soft, onPressed: _priceFromList),
+                ]),
+                const SizedBox(height: 14),
+                Field(label: 'Note for the customer', child: ZInput(controller: _notes, lines: 2)),
+                const SizedBox(height: 14),
+                SizedBox(width: 192, child: Field(label: 'Days the price is valid', child: ZInput(controller: _days, keyboard: TextInputType.number))),
+                const SizedBox(height: 14),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ZButton('Save without sending', size: 'sm', variant: BtnVariant.outline, onPressed: _busy
+                      ? null
+                      : () async {
+                          if (await _run('/api/admin/quotes', {'action': 'save', ..._body()}, 'Draft saved.') != null && mounted) _reset();
+                        }),
+                ),
+                const SizedBox(height: 14),
+              ],
+              ZButton('Send quote', block: true, loading: _busy, onPressed: _total <= 0 || _lines.any((l) => l.description.text.trim().isEmpty)
+                  ? null
+                  : () async {
+                      if (await _run('/api/admin/quotes', {'action': 'send', ..._body()}, 'Quote sent.') != null && mounted) _reset();
+                    }),
+            ]),
+          ),
+        ),
     ]);
+  }
+
+  List<Widget> _line(BuildContext context, int i, String need) {
+    final l = _lines[i], list = _list, id = '${l.extra['priceItemId'] ?? ''}', design = l.extra['kind'] == 'design';
+    const gap = SizedBox(height: 14);
+    return [
+      if (list.isNotEmpty && !design) ...[
+        Field(
+          label: i > 0 ? 'Next item' : 'Item',
+          child: ZSelect(
+            value: id.isEmpty ? _other : id,
+            title: 'Item',
+            options: [for (final x in list) (value: '${x['id']}', label: '${x['name']}'), (value: _other, label: 'Something else')],
+            hints: const {_other: 'Type it and give the price'},
+            onChanged: (v) {
+              if (v == _other) {
+                setState(() {
+                  if (id.isNotEmpty) l.description.clear();
+                  l.unitPrice.clear();
+                  l.extra.clear();
+                });
+                return;
+              }
+              if (_num(l.qty.text) <= 1) l.qty.text = _s(list.firstWhere((x) => x['id'] == v)['minQty'] ?? 1);
+              if (_num(l.qty.text) < 1) l.qty.text = '1';
+              _listed(i, v, now: true);
+            },
+          ),
+        ),
+        gap,
+      ],
+      if (id.isEmpty || design) ...[
+        Field(
+          label: list.isNotEmpty ? 'Describe it' : (i > 0 ? 'Next item' : 'Item'),
+          child: ZInput(controller: l.description, onChanged: (_) => setState(() {})),
+        ),
+        gap,
+      ],
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: Field(
+            label: 'How many?',
+            child: ZInput(
+                controller: l.qty,
+                keyboard: const TextInputType.numberWithOptions(decimal: true),
+                onChanged: (_) {
+                  setState(() {});
+                  // A new quantity has its own list price; extras and urgent keep the price worked out for them.
+                  if (id.isNotEmpty && !design && (l.extra['options'] as List? ?? const []).isEmpty && l.extra['urgent'] != true) _listed(i, id);
+                }),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Field(
+            label: 'Price each (₦)',
+            child: ZInput(
+                controller: l.unitPrice,
+                hint: '0',
+                keyboard: const TextInputType.numberWithOptions(decimal: true),
+                onChanged: (_) => setState(() {})),
+          ),
+        ),
+      ]),
+      if (need != 'none')
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+              need == 'both'
+                  ? 'Below the lowest price (${naira(l.extra['floorUnitPrice'] as num?)} each): both directors must approve, with a reason.'
+                  : 'Below the list price (${naira(l.extra['listUnitPrice'] as num?)} each): a director must approve.',
+              style: T.sm.copyWith(color: toneColorsOf(context, 'warning').$2)),
+        ),
+      if (_lines.length > 1)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ZButton('Remove this item', icon: 'trash', size: 'sm', variant: BtnVariant.ghost, onPressed: () => setState(() => _lines.removeAt(i))),
+        ),
+    ];
   }
 
   Future<void> _priceFromList() async {
     final added = await showZSheet<List<Map>>(context,
-        title: 'Price from list', body: (ctx) => PriceFromList(items: List<Map>.from(widget.d['priceList'] ?? const [])));
+        title: 'Extras, urgent or design fee', body: (ctx) => SoftFields(child: PriceFromList(items: List<Map>.from(widget.d['priceList'] ?? const []))));
     if (added == null || added.isEmpty) return;
     setState(() {
-      final blank = _lines.length == 1 && _lines[0].description.text.isEmpty && _num(_lines[0].unitPrice.text) == 0;
+      final blank = _lines.length == 1 && (_num(_lines[0].unitPrice.text) == 0 || _lines[0].extra['priceItemId'] == added.first['priceItemId']);
       final ls = [for (final l in added) _newLine(l)];
       _lines = blank ? ls : [..._lines, ...ls];
     });
@@ -601,10 +583,10 @@ class _PriceFromListState extends State<PriceFromList> {
     final bd = Map<String, dynamic>.from(p?['breakdown'] ?? const {});
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Field(
-        label: 'Product',
+        label: 'Item',
         child: ZSelect(
           value: _id,
-          title: 'Product',
+          title: 'Item',
           options: [for (final x in widget.items) (value: '${x['id']}', label: '${x['name']}')],
           onChanged: (v) {
             final x = widget.items.firstWhere((x) => x['id'] == v);
@@ -703,7 +685,7 @@ class _PriceFromListState extends State<PriceFromList> {
       const SizedBox(height: 16),
       Wrap(alignment: WrapAlignment.end, spacing: 8, children: [
         ZButton('Cancel', variant: BtnVariant.outline, onPressed: () => Navigator.of(context).pop()),
-        ZButton('Add to quote', onPressed: _lines.isEmpty
+        ZButton('Use this price', onPressed: _lines.isEmpty
             ? null
             : () => Navigator.of(context).pop([
                   for (var k = 0; k < _lines.length; k++)

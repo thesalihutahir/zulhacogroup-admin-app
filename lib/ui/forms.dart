@@ -30,7 +30,7 @@ InputDecoration zInputDecoration(BuildContext context, {String? hint, Widget? pr
   final rest = soft ? Colors.transparent : c.line;
   return InputDecoration(
     hintText: hint,
-    hintStyle: T.base.copyWith(fontSize: 16, color: c.muted.withValues(alpha: .7)),
+    hintStyle: T.base.copyWith(fontSize: 15, color: c.muted),
     filled: true,
     fillColor: soft ? c.tint : c.card,
     isDense: true,
@@ -49,8 +49,9 @@ InputDecoration zInputDecoration(BuildContext context, {String? hint, Widget? pr
 
 /// Label above a control (`.field-label`: text-sm muted, mb-1), with an optional hint or error below.
 class Field extends StatelessWidget {
-  const Field({super.key, this.label, required this.child, this.hint, this.error, this.required = false});
+  const Field({super.key, this.label, required this.child, this.hint, this.error, this.required = false, this.good = false});
   final String? label, hint, error;
+  final bool good; // the hint is good news: green and bold
   final bool required;
   final Widget child;
   @override
@@ -60,17 +61,22 @@ class Field extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       if (label != null)
         Padding(
-          padding: const EdgeInsets.only(bottom: 4),
+          padding: EdgeInsets.only(bottom: SoftFields.of(context) ? 6 : 4),
           child: Text.rich(TextSpan(children: [
             TextSpan(text: label),
             if (required) TextSpan(text: ' *', style: TextStyle(color: danger)),
-          ]), style: T.sm.copyWith(color: SoftFields.of(context) ? c.fg : c.muted, fontWeight: SoftFields.of(context) ? FontWeight.w500 : null)),
+          ]), style: T.sm.copyWith(
+              color: SoftFields.of(context) ? c.fg : c.muted,
+              fontSize: SoftFields.of(context) ? 13 : null,
+              fontWeight: SoftFields.of(context) ? FontWeight.w600 : null)),
         ),
       child,
       if ((error ?? hint) != null)
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Text((error ?? hint)!, style: T.sm.copyWith(color: error != null ? danger : c.muted)),
+          child: Text((error ?? hint)!,
+              style: T.sm.copyWith(
+                  color: error != null ? danger : (good ? toneColorsOf(context, 'success').$2 : c.muted), fontWeight: good && error == null ? FontWeight.w600 : null)),
         ),
     ]);
   }
@@ -138,7 +144,7 @@ class ZSearchField extends StatelessWidget {
       controller: controller,
       onChanged: onChanged,
       textInputAction: TextInputAction.search,
-      style: T.base.copyWith(fontSize: 16, color: c.fg),
+      style: T.base.copyWith(fontSize: 15, fontWeight: FontWeight.w500, color: c.fg),
       decoration: pill
           ? d.copyWith(border: b(Colors.transparent), enabledBorder: b(Colors.transparent), focusedBorder: b(c.link, 1.5))
           : d,
@@ -194,7 +200,7 @@ class ZSelect extends StatelessWidget {
               Expanded(
                 child: Text(sel?.label ?? placeholder,
                     overflow: TextOverflow.ellipsis,
-                    style: T.base.copyWith(fontSize: 16, color: sel == null ? c.muted.withValues(alpha: .7) : c.fg)),
+                    style: T.base.copyWith(fontSize: 15, fontWeight: sel == null ? null : FontWeight.w500, color: sel == null ? c.muted : c.fg)),
               ),
               const SizedBox(width: 8),
               ZIcon('down', size: 18, color: c.muted),
@@ -208,14 +214,14 @@ class ZSelect extends StatelessWidget {
 
 /// The phone sheet of overlay.jsx Modal: rounded-t-3xl, grab handle, title (text-xl), close, scrolling body, footer.
 Future<R?> showZSheet<R>(BuildContext context,
-    {required String title, required Widget Function(BuildContext) body, List<Widget> Function(BuildContext)? footer}) {
+    {required String title, required Widget Function(BuildContext) body, List<Widget> Function(BuildContext)? footer, bool close = true}) {
   return showModalBottomSheet<R>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: C.of(context).card,
     barrierColor: const Color(0xFF0C1D32).withValues(alpha: .6),
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .9),
     builder: (ctx) {
       final c = C.of(ctx);
@@ -230,13 +236,13 @@ Future<R?> showZSheet<R>(BuildContext context,
                 decoration: BoxDecoration(color: c.line, borderRadius: BorderRadius.circular(999))),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 12, 8),
+            padding: close ? const EdgeInsets.fromLTRB(20, 12, 12, 4) : const EdgeInsets.fromLTRB(20, 18, 20, 0),
             child: Row(children: [
-              Expanded(child: Text(title, style: T.xl.copyWith(fontWeight: FontWeight.w600, color: c.fg))),
-              RoundButton('close', label: 'Close', onTap: () => Navigator.of(ctx).pop()),
+              Expanded(child: Text(title, style: T.section.copyWith(fontSize: 22, height: 1.2, letterSpacing: -.6, color: c.fg))),
+              if (close) RoundButton('close', label: 'Close', onTap: () => Navigator.of(ctx).pop()),
             ]),
           ),
-          Flexible(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 16), child: body(ctx))),
+          Flexible(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 16), child: body(ctx))),
           if (footer != null)
             Container(
               decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
@@ -271,7 +277,7 @@ Widget _optionRow(BuildContext ctx, Opt o, bool sel, String? hint, VoidCallback 
     onTap: onTap,
     child: Container(
       constraints: const BoxConstraints(minHeight: 44),
-      padding: EdgeInsets.symmetric(horizontal: _boxPad(context)),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(color: sel ? c.panel : null, borderRadius: BorderRadius.circular(8)),
       child: Row(children: [
         Expanded(
@@ -323,7 +329,7 @@ class ZMultiSelect extends StatelessWidget {
             child: Row(children: [
               Expanded(
                 child: labels.isEmpty
-                    ? Text(placeholder, style: T.base.copyWith(fontSize: 16, color: c.muted.withValues(alpha: .7)))
+                    ? Text(placeholder, style: T.base.copyWith(fontSize: 15, color: c.muted))
                     : Wrap(spacing: 4, runSpacing: 4, children: [
                         for (final l in labels)
                           Container(
@@ -583,7 +589,7 @@ class ZSwitch extends StatelessWidget {
 
 /// Drawer (overlay.jsx) on a phone: full-width panel sliding in from the right, title row with close, scrolling body.
 Future<R?> showZDrawer<R>(BuildContext context,
-        {required String title, required Widget Function(BuildContext) body, List<Widget> Function(BuildContext)? footer}) =>
+        {required String title, required Widget Function(BuildContext) body, List<Widget> Function(BuildContext)? footer, bool canvas = false}) =>
     Navigator.of(context, rootNavigator: true).push<R>(PageRouteBuilder(
       opaque: false,
       barrierColor: const Color(0xFF0C1D32).withValues(alpha: .6),
@@ -594,18 +600,20 @@ Future<R?> showZDrawer<R>(BuildContext context,
         return Align(
           alignment: Alignment.centerRight,
           child: Material(
-            color: c.card,
+            color: canvas ? c.canvas : c.card,
             child: SafeArea(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Container(
-                  padding: const EdgeInsets.fromLTRB(24, 12, 12, 12),
-                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
                   child: Row(children: [
-                    Expanded(child: Text(title, style: T.xl.copyWith(fontWeight: FontWeight.w600, color: c.fg))),
+                    Expanded(child: Text(title, style: T.section.copyWith(fontSize: 22, height: 1.2, letterSpacing: -.6, color: c.fg))),
                     RoundButton('close', label: 'Close', onTap: () => Navigator.of(ctx).pop()),
                   ]),
                 ),
-                Expanded(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(24, 16, 24, 16), child: body(ctx))),
+                Expanded(
+                    child: SingleChildScrollView(
+                        padding: EdgeInsets.fromLTRB(canvas ? 16 : 20, 12, canvas ? 16 : 20, 16 + (footer == null ? MediaQuery.of(ctx).viewInsets.bottom : 0)),
+                        child: body(ctx))),
                 if (footer != null)
                   Container(
                     padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
@@ -855,7 +863,7 @@ class ZDatePicker extends StatelessWidget {
             child: Row(children: [
               Expanded(
                 child: Text(value.isEmpty ? placeholder : fmtISO(value),
-                    style: T.base.copyWith(fontSize: 16, color: value.isEmpty ? c.muted.withValues(alpha: .7) : c.fg)),
+                    style: T.base.copyWith(fontSize: 15, fontWeight: value.isEmpty ? null : FontWeight.w500, color: value.isEmpty ? c.muted : c.fg)),
               ),
               ZIcon('calendar', size: 18, color: c.muted),
             ]),
@@ -1104,7 +1112,7 @@ class ZTimePicker extends StatelessWidget {
             child: Row(children: [
               Expanded(
                 child: Text(value.isEmpty ? placeholder : value,
-                    style: T.base.copyWith(fontSize: 16, color: value.isEmpty ? c.muted.withValues(alpha: .7) : c.fg)),
+                    style: T.base.copyWith(fontSize: 15, fontWeight: value.isEmpty ? null : FontWeight.w500, color: value.isEmpty ? c.muted : c.fg)),
               ),
               ZIcon('clock', size: 18, color: c.muted),
             ]),

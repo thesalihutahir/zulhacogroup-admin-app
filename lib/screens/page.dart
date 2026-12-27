@@ -1,55 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../main.dart';
 import '../ui/kit.dart';
-import 'router.dart';
 
-/// The menu item a path belongs to (the longest matching href), as AdminNav works it out.
-Map? currentItem(List<Map> menu, String path) {
-  Map? best;
-  for (final i in menu) {
-    final h = '${i['href']}';
-    if (h == '/admin' && path != '/admin') continue; // Home is only Home itself
-    if ((path == h || path.startsWith('$h/')) && (best == null || h.length > '${best['href']}'.length)) best = i;
-  }
-  return best;
-}
-
-String hubOf(List<Map> menu, String path) => path == '/admin'
-    ? 'today'
-    : path.startsWith('/admin/hub/')
-        ? path.split('/')[3]
-        : '${currentItem(menu, path)?['hub'] ?? ''}';
-
-/// HubChips: the pages of this hub as chips under the top bar (only when the hub has two or more).
-class HubChips extends StatelessWidget {
-  const HubChips({super.key, required this.path});
-  final String path;
-  @override
-  Widget build(BuildContext context) {
-    final menu = List<Map>.from(ApiScope.of(context).me?['menu'] ?? const []);
-    final hub = hubOf(menu, path);
-    final items = menu.where((i) => i['hub'] == hub && hub != 'today').toList();
-    if (items.length < 2) return const SizedBox.shrink();
-    final cur = currentItem(menu, path)?['href'];
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: SizedBox(
-        height: 40,
-        child: OverflowBox(
-          maxWidth: MediaQuery.of(context).size.width,
-          child: Chips(
-            items: [for (final i in items) ('${i['href']}', '${i['label']}')],
-            current: '$cur',
-            onChanged: (h) => h == cur ? null : openHref(context, h),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Page title: the big header (PageHeader) with search, bell and, on deeper pages, a back button.
+/// Page title: the big header (PageHeader).
 class PageTitle extends StatelessWidget {
   const PageTitle(this.title, {super.key, this.action, this.sub, this.subSmall = false});
   final String title;
@@ -57,22 +10,19 @@ class PageTitle extends StatelessWidget {
   final bool subSmall; // a smaller sub line
   final Widget? action;
   @override
-  Widget build(BuildContext context) {
-    final c = C.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 0),
-      child: PageHeader(title: title, sub: sub, action: action, subStyle: (subSmall ? T.sm : T.base).copyWith(color: c.muted)),
-    );
-  }
+  Widget build(BuildContext context) => PageHeader(
+      title: title, sub: sub, action: action, subStyle: subSmall ? T.sm.copyWith(color: C.of(context).muted) : null);
 }
 
-/// A page inside the admin frame: loads its data, then shows the hub chips and its blocks 20px apart (space-y-5).
+/// A page inside the admin frame: loads its data, then shows its blocks [gap] apart. While it loads, and when it
+/// cannot, the menu or back button is already there. [foot]: buttons that stay at the bottom.
 class DataPage extends StatefulWidget {
-  const DataPage({super.key, required this.path, required this.load, required this.builder, this.gap = 20});
-  final double gap; // space-y-5 on list pages, space-y-6 on detail pages
+  const DataPage({super.key, required this.path, required this.load, required this.builder, this.gap = 12, this.foot});
+  final double gap;
   final String path;
   final Future<Map<String, dynamic>> Function(BuildContext context) load;
   final List<Widget> Function(BuildContext context, Map<String, dynamic> d, Future<void> Function() reload) builder;
+  final Widget? Function(BuildContext context, Map<String, dynamic> d, Future<void> Function() reload)? foot;
   @override
   State<DataPage> createState() => DataPageState();
 }
@@ -102,6 +52,7 @@ class DataPageState extends State<DataPage> {
     final d = _d;
     final blocks = d == null
         ? [
+            const PageHeader(),
             if (_err == null)
               const Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator()))
             else
@@ -113,33 +64,44 @@ class DataPageState extends State<DataPage> {
               ),
           ]
         : widget.builder(context, d, reload);
-    return RefreshIndicator(
+    final list = RefreshIndicator(
       color: c.link,
       onRefresh: reload,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          HubChips(path: widget.path),
-          for (var i = 0; i < blocks.length; i++) ...[if (i > 0) SizedBox(height: widget.gap), blocks[i]],
-        ],
-      ),
+      child: _Blocks(blocks, gap: widget.gap, physics: const AlwaysScrollableScrollPhysics()),
     );
+    final foot = d == null ? null : widget.foot?.call(context, d, reload);
+    return foot == null ? list : Column(children: [Expanded(child: list), foot]);
   }
 }
 
-/// A page with no data to load: the hub chips, then its blocks `gap` apart.
+/// A page with no data to load: its blocks [gap] apart, and [foot] at the bottom.
 class PageList extends StatelessWidget {
-  const PageList({super.key, required this.path, required this.children, this.gap = 20});
+  const PageList({super.key, required this.path, required this.children, this.gap = 12, this.foot});
   final String path;
   final List<Widget> children;
   final double gap;
+  final Widget? foot;
+  @override
+  Widget build(BuildContext context) {
+    final list = _Blocks(children, gap: gap);
+    return foot == null ? list : Column(children: [Expanded(child: list), foot!]);
+  }
+}
+
+class _Blocks extends StatelessWidget {
+  const _Blocks(this.blocks, {required this.gap, this.physics});
+  final List<Widget> blocks;
+  final double gap;
+  final ScrollPhysics? physics;
+  // The header carries its own space below it, and headings their own above, so only plain blocks get the gap.
+  static bool _own(Widget w) => w is PageHeader || w is PageTitle;
   @override
   Widget build(BuildContext context) => ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        physics: physics,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
-          HubChips(path: path),
-          for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]],
+          for (var i = 0; i < blocks.length; i++) ...[if (i > 0 && !_own(blocks[i - 1])) SizedBox(height: gap), blocks[i]],
         ],
       );
 }
