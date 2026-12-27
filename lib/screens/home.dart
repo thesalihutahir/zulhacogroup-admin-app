@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/format.dart';
 import '../main.dart';
 import '../ui/kit.dart';
 import '../ui/rows.dart';
@@ -94,6 +95,16 @@ class HomeScreen extends StatelessWidget {
                 for (final r in jobs) jobRow(r),
                 if (jobs.isEmpty && callBack == null) const Item(icon: 'check', tone: 'success', title: 'Nobody is waiting'),
               ]),
+              if (h['cashBox'] is num) ...[
+                const Head('Cash box'),
+                Items(children: [
+                  Item(
+                      icon: 'coins',
+                      title: '${naira(h['cashBox'] as num)} in the box',
+                      sub: 'Count it before you close',
+                      onTap: () => open('/admin/money/cash')),
+                ]),
+              ],
             ],
             if (kind == 'work') ...[
               if (needs.isNotEmpty) ...[const Head('Needs you', top: 8), Items(children: needRows((_) => 'warning'))],
@@ -125,14 +136,14 @@ class _Tiles extends StatelessWidget {
 
   Widget _tile(BuildContext context, _TileOf t) {
     final c = C.of(context);
-    final bg = t.main ? (c.dark ? c.primary : c.hero) : c.card, fg = t.main ? Colors.white : c.fg;
+    final bg = t.main ? (c.dark ? c.primary : c.hero) : c.card, fg = t.main ? (c.dark ? c.onPrimary : c.onHero) : c.fg;
     return ZCard(
       color: bg,
       onTap: t.onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 82),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          t.main ? IconCircle(t.icon, size: 42, bg: Colors.white.withValues(alpha: .15), fg: Colors.white) : IconCircle(t.icon, size: 42),
+          t.main ? IconCircle(t.icon, size: 42, bg: fg.withValues(alpha: .15), fg: fg) : IconCircle(t.icon, size: 42),
           const SizedBox(height: 14),
           Text(t.label, style: T.lg.copyWith(fontWeight: FontWeight.w600, letterSpacing: -.16, color: fg)),
         ]),

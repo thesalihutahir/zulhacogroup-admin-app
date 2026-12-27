@@ -9,13 +9,16 @@ class DocColors {
   final Color deep, accent, onAccent, soft, tint, muted;
 
   static DocColors of(String world) => switch (world) {
-        'prints' => const DocColors(Color(0xFF064F55), Color(0xFF108287), Colors.white, Color(0xFFD0E9F4), Color(0xFFF1F8FC), Color(0xFF336F74)),
+        'prints' =>
+          const DocColors(Color(0xFF003A4F), Color(0xFF007C92), Colors.white, Color(0xFFD7FCFF), Color(0xFFF2FEFF), Color(0xFF33616F)),
         'multimedia' =>
-          const DocColors(Color(0xFF183630), Color(0xFFE5C690), Color(0xFF183630), Color(0xFFF2EEE7), Color(0xFFF8F6F2), Color(0xFF3D544C)),
+          const DocColors(Color(0xFF183630), Color(0xFFDDB06A), Color(0xFF183630), Color(0xFFC3CFBC), Color(0xFFF8F4EC), Color(0xFF3D544C)),
         'apparel' =>
           const DocColors(Color(0xFF2F455C), Color(0xFFB89A7D), Color(0xFF2F455C), Color(0xFFDDD5CB), Color(0xFFF0EEEB), Color(0xFF536578)),
-        'aid' => const DocColors(Color(0xFF00412E), Color(0xFF96BF8A), Color(0xFF00412E), Color(0xFFE8EAE5), Color(0xFFF8F9F7), Color(0xFF2E6354)),
-        _ => const DocColors(Color(0xFF0C1D32), Color(0xFF007AAD), Colors.white, Color(0xFFD9E2E9), Color(0xFFF4F4F6), Color(0xFF384556)),
+        'aid' =>
+          const DocColors(Color(0xFF00412E), Color(0xFF96BF8A), Color(0xFF00412E), Color(0xFFE8EAE5), Color(0xFFF8F9F7), Color(0xFF2E6354)),
+        _ =>
+          const DocColors(Color(0xFF1C1C1C), Color(0xFF3A6C8E), Colors.white, Color(0xFFD9D9D9), Color(0xFFF3F3F3), Color(0xFF4F4F4F)),
       };
 
   /// --mark / --on-mark: the side panel fill that tells the kinds of document apart.
@@ -38,7 +41,7 @@ class DocScope extends InheritedWidget {
   bool updateShouldNotify(DocScope old) => old.colors != colors || old.type != type;
 }
 
-const _ink = Color(0xFF0C1D32);
+const _ink = Color(0xFF1C1C1C);
 const docGlyphs = {
   'mail': 'M3 5h18v14H3z M3 7l9 6 9-6',
   'phone': 'M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2',
@@ -79,16 +82,13 @@ class DocSheet extends StatelessWidget {
         Align(alignment: Alignment.centerLeft, child: Opacity(opacity: o, child: Container(width: 28, height: w, color: c)));
 
     final head = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        SvgPicture.asset('assets/brand/logo-$world.svg', height: 38),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${sheet['name'] ?? ''}', style: base.copyWith(fontSize: 15, fontWeight: FontWeight.w600)),
-            Text('${sheet['company'] ?? ''}', style: base.copyWith(fontSize: 11.5, color: k.muted)),
-          ]),
-        ),
-      ]),
+      // The horizontal logo already carries the division's name, so only the company line sits under it.
+      Align(
+        alignment: Alignment.centerLeft,
+        child: SvgPicture.asset('assets/brand/logo-$world.svg', height: 42, semanticsLabel: '${sheet['name'] ?? ''}'),
+      ),
+      const SizedBox(height: 6),
+      Text('${sheet['company'] ?? ''}', style: base.copyWith(fontSize: 11.5, color: k.muted)),
       const SizedBox(height: 14),
       Text('${sheet['title'] ?? ''}'.toUpperCase(),
           style: base.copyWith(fontSize: titleSize, height: 1, fontWeight: FontWeight.w700, letterSpacing: -0.01 * titleSize)),

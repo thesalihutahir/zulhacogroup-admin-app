@@ -1,4 +1,6 @@
 import 'admin_system.dart';
+import 'cash.dart';
+import 'staff.dart';
 import 'docs.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -51,6 +53,7 @@ Widget pageFor(String href) {
   if (path == '/admin/customers/new') return const NewCustomerPage();
   if (p.length == 3 && p[1] == 'customers') return CustomerPage(id: p[2]);
   if (path == '/admin/money') return const MoneyPage();
+  if (path == '/admin/money/cash') return const CashCountPage();
   if (path == '/admin/money/where') return const WhereMoneyIsPage();
   if (path == '/admin/notifications') return const InboxPage();
   if (path == '/admin/pricing') return const PricingPage();
@@ -67,10 +70,10 @@ Widget pageFor(String href) {
   if (path == '/admin/aid') return const AidPage();
   if (path == '/admin/donations') return const DonationsPage();
   if (path == '/admin/privacy') return const PrivacyPage();
-  if (path == '/admin/users') return const UsersPage();
+  if (path == '/admin/users') return const StaffPage();
+  if (p.length == 3 && p[1] == 'users') return PersonPage(uid: p[2]);
   if (p.length == 4 && p[1] == 'orders' && p[3] == 'label') return JobLabelPage(id: p[2]);
   if (p.length == 3 && p[1] == 'pay') return PayslipPage(id: p[2]);
-  if (path == '/admin/roles') return const RolesPage();
   if (path == '/admin/settings') return const SettingsHome();
   if (path == '/admin/settings/company') return const SettingsPage();
   if (path == '/admin/activity') return const ActivityPage();

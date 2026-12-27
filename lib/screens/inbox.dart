@@ -49,7 +49,7 @@ class _InboxPageState extends State<InboxPage> {
                         ? const SizedBox.shrink()
                         : Semantics(
                             label: 'Not read',
-                            child: Container(width: 10, height: 10, decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle))),
+                            child: Container(width: 10, height: 10, decoration: BoxDecoration(color: c.mark, shape: BoxShape.circle))),
                     onTap: () async {
                       if (n['read'] != true) {
                         try {

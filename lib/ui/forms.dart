@@ -1,5 +1,6 @@
 // Forms, sheets and lists from the website (components/ui/forms.jsx, overlay.jsx, core.jsx DataTable, admin/Board.jsx),
 // drawn the way a phone shows them.
+import '../core/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'kit.dart';
@@ -46,6 +47,11 @@ InputDecoration zInputDecoration(BuildContext context, {String? hint, Widget? pr
     focusedErrorBorder: b(toneColorsOf(context, 'danger').$2, 1.5),
   );
 }
+
+/// A big amount box: the naira sign sits right before the figure, on the same line.
+InputDecoration bigNairaDecoration(BuildContext context, TextStyle style) => zInputDecoration(context,
+        prefix: Padding(padding: const EdgeInsets.only(left: 16, top: 1.5), child: Text('₦', style: style)))
+    .copyWith(prefixIconConstraints: const BoxConstraints());
 
 /// Label above a control (`.field-label`: text-sm muted, mb-1), with an optional hint or error below.
 class Field extends StatelessWidget {
@@ -220,7 +226,7 @@ Future<R?> showZSheet<R>(BuildContext context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: C.of(context).card,
-    barrierColor: const Color(0xFF0C1D32).withValues(alpha: .6),
+    barrierColor: Z.fg.withValues(alpha: .6),
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .9),
     builder: (ctx) {
@@ -277,7 +283,7 @@ Widget _optionRow(BuildContext ctx, Opt o, bool sel, String? hint, VoidCallback 
     onTap: onTap,
     child: Container(
       constraints: const BoxConstraints(minHeight: 44),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: hint == null ? 0 : 8),
       decoration: BoxDecoration(color: sel ? c.panel : null, borderRadius: BorderRadius.circular(8)),
       child: Row(children: [
         Expanded(
@@ -295,7 +301,10 @@ Widget _optionRow(BuildContext ctx, Opt o, bool sel, String? hint, VoidCallback 
 /// MultiSelect (forms.jsx): the chosen labels as small panel chips in the box; the sheet stays open and each tap
 /// adds or removes one.
 class ZMultiSelect extends StatelessWidget {
-  const ZMultiSelect({super.key, required this.value, required this.options, required this.onChanged, this.placeholder = 'Select…', this.title});
+  const ZMultiSelect({super.key, required this.value, required this.options, required this.onChanged, this.placeholder = 'Select…', this.title, this.plain = false, this.hints = const {}, this.enabled = true});
+  final bool plain; // the chosen labels as ordinary words, not chips
+  final bool enabled;
+  final Map<String, String> hints; // a line under a choice in the sheet
   final List<String> value;
   final List<Opt> options;
   final ValueChanged<List<String>> onChanged;
@@ -304,18 +313,19 @@ class ZMultiSelect extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
+    final soft = SoftFields.of(context);
     final labels = options.where((o) => value.contains(o.value)).map((o) => o.label).toList();
     return Material(
-      color: c.card,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: c.line)),
+      color: _boxFill(context),
+      shape: _boxShape(context),
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: () {
+        borderRadius: BorderRadius.circular(soft ? 16 : 8),
+        onTap: !enabled ? null : () {
           var cur = [...value];
           showZSheet<void>(context, title: title ?? placeholder, body: (ctx) => StatefulBuilder(
                 builder: (ctx, set) => Column(children: [
                   for (final o in options)
-                    _optionRow(ctx, o, cur.contains(o.value), null, () {
+                    _optionRow(ctx, o, cur.contains(o.value), hints[o.value], () {
                       set(() => cur = cur.contains(o.value) ? cur.where((x) => x != o.value).toList() : [...cur, o.value]);
                       onChanged(cur);
                     }),
@@ -323,13 +333,15 @@ class ZMultiSelect extends StatelessWidget {
               ));
         },
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: BoxConstraints(minHeight: soft ? 52 : 48),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: EdgeInsets.symmetric(horizontal: soft ? 16 : 12, vertical: 8),
             child: Row(children: [
               Expanded(
                 child: labels.isEmpty
                     ? Text(placeholder, style: T.base.copyWith(fontSize: 15, color: c.muted))
+                    : plain
+                    ? Text(labels.join(', '), style: T.base.copyWith(fontSize: 15, fontWeight: FontWeight.w500, color: c.fg))
                     : Wrap(spacing: 4, runSpacing: 4, children: [
                         for (final l in labels)
                           Container(
@@ -552,19 +564,20 @@ class ZBoard extends StatelessWidget {
 class ZSwitch extends StatelessWidget {
   const ZSwitch({super.key, required this.value, required this.onChanged, this.label});
   final bool value;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged; // null: greyed, cannot be changed
   final String? label;
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
     return Semantics(
       toggled: value,
+      enabled: onChanged != null,
       label: label,
       child: InkWell(
-        onTap: () => onChanged(!value),
+        onTap: onChanged == null ? null : () => onChanged!(!value),
         borderRadius: BorderRadius.circular(999),
-        child: Padding(
-          padding: EdgeInsets.zero,
+        child: Opacity(
+          opacity: onChanged == null ? .5 : 1,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),
@@ -592,7 +605,7 @@ Future<R?> showZDrawer<R>(BuildContext context,
         {required String title, required Widget Function(BuildContext) body, List<Widget> Function(BuildContext)? footer, bool canvas = false}) =>
     Navigator.of(context, rootNavigator: true).push<R>(PageRouteBuilder(
       opaque: false,
-      barrierColor: const Color(0xFF0C1D32).withValues(alpha: .6),
+      barrierColor: Z.fg.withValues(alpha: .6),
       barrierDismissible: true,
       transitionDuration: const Duration(milliseconds: 250),
       pageBuilder: (ctx, _, _) {

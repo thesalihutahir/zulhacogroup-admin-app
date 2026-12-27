@@ -13,7 +13,9 @@ import 'package:zulhaco_admin/screens/hand_over.dart';
 import 'package:zulhaco_admin/screens/router.dart';
 import 'package:zulhaco_admin/screens/scan.dart';
 import 'package:zulhaco_admin/screens/shell.dart';
+import 'package:zulhaco_admin/ui/forms.dart';
 import 'package:zulhaco_admin/ui/kit.dart';
+import 'package:zulhaco_admin/ui/rows.dart';
 
 import 'fake_camera.dart';
 import 'flow_fixtures.dart';
@@ -227,5 +229,73 @@ void main() {
       await _open(t, href, scale: 1.4, b: Brightness.dark);
       expect(t.takeException(), isNull, reason: href);
     }
+  });
+
+  testWidgets('Staff: a position sets the switches, one is changed, and it is saved', (t) async {
+    await _open(t, '/admin/users');
+    expect(find.text('CEO, CMO'), findsOneWidget);
+    await _tap(t, find.text('Halima Yusuf'));
+    expect(find.text('Can do'), findsOneWidget);
+    ZSwitch sw(String label) => t.widget<ZSwitch>(find.descendant(of: find.widgetWithText(Item, label), matching: find.byType(ZSwitch)));
+    expect(sw('Take payments and give receipts').value, isTrue);
+    expect(sw('Change prices').value, isFalse);
+    expect(sw('Change the website’s text').onChanged, isNull); // Salihu does not hold it, so cannot give it
+    await _tap(t, find.descendant(of: find.widgetWithText(Item, 'Change prices'), matching: find.byType(ZSwitch)));
+    await _tap(t, find.text('Save'));
+    final (path, body) = _posts.single;
+    expect(path, '/api/admin/users');
+    expect(body['assignments'], [
+      {'roleId': 'sales_support', 'divisions': ['prints']}
+    ]);
+    expect((body['switches'] as Map)['prices'], isTrue);
+    expect((body['switches'] as Map)['take'], isTrue);
+    expect(find.text('Staff and positions'), findsOneWidget); // back on the list
+    await t.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('Staff: someone above you can only be looked at', (t) async {
+    await _open(t, '/admin/users/abdul');
+    expect(find.text('You cannot change this person.'), findsOneWidget);
+    expect(find.text('Save'), findsNothing);
+  });
+
+  testWidgets('Staff: a new person gets a link to choose a password', (t) async {
+    await _open(t, '/admin/users/new', over: {'POST /api/admin/users': {'ok': true, 'resetLink': 'https://zulhaco.test/set'}});
+    expect(_button(t, 'Save').onPressed, isNull);
+    await t.enterText(find.byType(TextField).at(0), 'Musa Bello');
+    await t.enterText(find.byType(TextField).at(1), 'musa@x.com');
+    await _tap(t, find.text('Choose a position'));
+    await _tap(t, find.text('Front Desk'));
+    await t.tapAt(const Offset(180, 20));
+    await t.pumpAndSettle();
+    await _tap(t, find.text('Save'));
+    expect(find.text('https://zulhaco.test/set'), findsOneWidget);
+    expect((_posts.single.$2['switches'] as Map)['take'], isTrue);
+    expect(_posts.single.$2['assignments'], [
+      {'roleId': 'sales_support', 'divisions': ['*']}
+    ]);
+  });
+
+  testWidgets('Cash box: from Home, a difference needs a reason', (t) async {
+    await _open(t, '/admin', over: {
+      '/api/app/home': flowData['desk'] as Object,
+      'POST /api/admin/cash-count': {'id': 'c', 'diff': -500, 'says': '₦500 short'},
+    });
+    await t.scrollUntilVisible(find.text('₦15,000 in the box'), 200, scrollable: find.byType(Scrollable).first);
+    await _tap(t, find.text('₦15,000 in the box'));
+    await t.enterText(find.byType(TextField).first, '15000');
+    await t.pumpAndSettle();
+    expect(find.text('It matches the books.'), findsOneWidget);
+    expect(_button(t, 'Save count').onPressed, isNotNull);
+    await t.enterText(find.byType(TextField).first, '14500');
+    await t.pumpAndSettle();
+    expect(find.textContaining('₦500 short. This goes to Finance'), findsOneWidget);
+    expect(_button(t, 'Save count').onPressed, isNull);
+    await t.enterText(find.byType(TextField).last, 'Gave change');
+    await t.pumpAndSettle();
+    await _tap(t, find.text('Save count'));
+    expect(_posts.single.$1, '/api/admin/cash-count');
+    expect(_posts.single.$2, {'counted': 14500, 'reason': 'Gave change'});
+    await t.pump(const Duration(seconds: 6));
   });
 }

@@ -31,7 +31,7 @@ String sectionOf(List<Map> menu, String path) {
   return 'settings';
 }
 
-/// The app frame: pages open inside it. The menu is a navy panel behind the page with the six sections; the page
+/// The app frame: pages open inside it. The menu is a charcoal panel behind the page with the six sections; the page
 /// slides aside for it. It opens and closes with the menu button or a swipe to the right and left.
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -222,9 +222,9 @@ class SideMenu extends StatelessWidget {
                           height: 22,
                           padding: const EdgeInsets.symmetric(horizontal: 6),
                           alignment: Alignment.center,
-                          decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(11)),
+                          decoration: BoxDecoration(color: c.menuAccent, borderRadius: BorderRadius.circular(11)),
                           child: Text(count > 99 ? '99+' : '$count',
-                              style: T.xs.copyWith(fontSize: 12, height: 1, fontWeight: FontWeight.w600, color: ink)),
+                              style: T.xs.copyWith(fontSize: 12, height: 1, fontWeight: FontWeight.w600, color: c.menu)),
                         ),
                       ),
                   ]),
@@ -292,9 +292,9 @@ class _Square extends StatelessWidget {
     final initials = Container(
       width: 44,
       height: 44,
-      color: c.primary,
+      color: c.menuAccent,
       alignment: Alignment.center,
-      child: Text(ini.isEmpty ? '?' : ini, style: T.lg.copyWith(fontWeight: FontWeight.w600, color: c.onPrimary)),
+      child: Text(ini.isEmpty ? '?' : ini, style: T.lg.copyWith(fontWeight: FontWeight.w600, color: c.menu)),
     );
     if (src == null || !src!.startsWith('http')) return initials;
     return Image.network(src!, width: 44, height: 44, fit: BoxFit.cover, errorBuilder: (_, _, _) => initials);

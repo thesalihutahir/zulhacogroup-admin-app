@@ -59,7 +59,7 @@ List<(String, String, bool)> owesRows(Map j) => [
       ('Still owed', ((j['owed'] as num?) ?? 0) > 0 ? naira(j['owed'] as num?) : 'Nothing', true),
     ];
 
-/// A row of equal choices, the chosen one navy (parts.jsx Choice).
+/// A row of equal choices, the chosen one charcoal (parts.jsx Choice).
 class Choice extends StatelessWidget {
   const Choice({super.key, required this.label, required this.value, required this.options, required this.onChanged, this.onCard = false});
   final String label, value;
@@ -271,11 +271,7 @@ class _TakePaymentBodyState extends State<TakePaymentBody> {
               setState(() => _error = '');
             },
             style: T.title.copyWith(fontSize: 30, height: 1.2, letterSpacing: -.6, color: c.fg, fontFeatures: T.tabular),
-            decoration: zInputDecoration(context,
-                prefix: Padding(
-                  padding: const EdgeInsets.only(left: 16),
-                  child: Text('₦', style: T.title.copyWith(fontSize: 30, height: 1.2, color: c.fg)),
-                )),
+            decoration: bigNairaDecoration(context, T.title.copyWith(fontSize: 30, height: 1.2, letterSpacing: -.6, color: c.fg)),
           ),
         ),
       ),

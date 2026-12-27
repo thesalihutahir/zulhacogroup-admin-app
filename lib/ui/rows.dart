@@ -37,7 +37,9 @@ class Item extends StatelessWidget {
       this.status,
       this.statusTone = 'neutral',
       this.trail,
+      this.compact = false,
       this.onTap});
+  final bool compact; // a lower plain row, for a list of switches
   final String? icon, tone, sub, value, status;
   final String title, statusTone;
   final InlineSpan? subSpan;
@@ -57,9 +59,9 @@ class Item extends StatelessWidget {
               onTap!();
             },
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 66),
+        constraints: BoxConstraints(minHeight: compact ? 48 : 66),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: compact ? const EdgeInsets.symmetric(horizontal: 12, vertical: 8) : const EdgeInsets.all(12),
           child: Row(children: [
             if (icon != null) ...[IconCircle(icon!, size: 42, bg: t?.$1, fg: t?.$2), const SizedBox(width: 12)],
             Expanded(
@@ -188,7 +190,7 @@ class Money extends StatelessWidget {
   }
 }
 
-/// The navy card at the top of Home, Money and a customer.
+/// The charcoal card at the top of Home, Money and a customer.
 class HeroCard extends StatelessWidget {
   const HeroCard({super.key, required this.label, required this.amount, this.note, this.onTap, this.buttons = const []});
   final String? label, note;
@@ -222,7 +224,7 @@ class HeroCard extends StatelessWidget {
   }
 }
 
-/// A 46px button on the navy card: white for the main one, see-through for the other.
+/// A 46px button on the charcoal card: white for the main one, see-through for the other.
 class HeroButton extends StatelessWidget {
   const HeroButton(this.label, {super.key, required this.icon, required this.onTap, this.main = false});
   final String label, icon;
