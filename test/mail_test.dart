@@ -6,6 +6,8 @@ import 'package:zulhaco_admin/screens/mail.dart';
 import 'package:zulhaco_admin/screens/router.dart';
 import 'package:zulhaco_admin/ui/forms.dart';
 
+import 'fake_web.dart';
+import 'flow_fixtures.dart';
 import 'open_app.dart';
 
 const _send = 'POST /api/admin/mail';
@@ -166,5 +168,51 @@ void main() {
     await openApp(t, '/admin/mail', over: {'/api/app/mail': {'boxes': [], 'items': [], 'views': [], 'unread': 0}});
     expect(find.text('No address yet'), findsOneWidget);
     expect(find.byTooltip('New email'), findsNothing);
+  });
+
+  testWidgets('An email shows as designed, and its links open outside', (t) async {
+    final web = FakeWeb.install(height: 420);
+    final over = _mail(unread: false);
+    final m = ((over['/api/app/mail/thread'] as Map)['messages'] as List).first as Map;
+    m['design'] = {'html': '<b>Hi</b>', 'head': '<head pictures>', 'held': '<head held>', 'fold': '<fold>'};
+    await openApp(t, '/admin/mail/prints/a1', over: over);
+    expect(web.pages, ['<head held><fold><b>Hi</b>']);
+    expect(find.textContaining('How much?'), findsNothing); // the words are in the design
+    await tapOn(t, find.text('Show pictures'));
+    await tapOn(t, find.text('Show earlier messages'));
+    expect(web.pages.last, '<head pictures><b>Hi</b>');
+    expect(find.text('See the whole email'), findsNothing);
+    expect(await web.asks('https://bank.example/verify'), 'prevent');
+    expect(await web.asks('javascript:alert(1)'), 'prevent');
+    expect(await web.asks('about:blank'), 'navigate');
+    web.says(9000);
+    await t.pumpAndSettle();
+    expect(t.getSize(find.byKey(FakeWeb.view)).height, 1200); // 3,600 dots
+    await tapOn(t, find.text('See the whole email'));
+    expect(find.byTooltip('Close'), findsOneWidget);
+    await _settle(t);
+  });
+
+  testWidgets('A director connects their own inbox with a code', (t) async {
+    final over = _mail();
+    (over['/api/app/mail'] as Map)['claims'] = [{'id': 'thesalihutahir', 'address': 'thesalihutahir@zulhacogroup.com'}];
+    await openApp(t, '/admin/mail', over: over);
+    await tapOn(t, find.text('thesalihutahir@'));
+    expect(_sent().last, {'action': 'claim', 'box': 'thesalihutahir'});
+    await t.enterText(_field('Code'), '123456');
+    await t.pumpAndSettle();
+    await tapOn(t, find.text('Connect'));
+    expect(_sent().last, {'action': 'claimed', 'code': '123456'});
+    expect(find.text('Type the code'), findsNothing);
+    await _settle(t);
+  });
+
+  testWidgets('The menu shows how many emails are not read', (t) async {
+    final me = Map<String, dynamic>.from(flowData['/api/app/me'] as Map);
+    me['sections'] = [...me['sections'] as List, {'id': 'mail', 'label': 'Email', 'icon': 'mail', 'href': '/admin/mail'}];
+    await openApp(t, '/admin', over: {'/api/app/me': me, '/api/admin/inbox': {'unread': 0, 'counts': {'mail': 3}}});
+    await t.tap(find.byTooltip('Menu').hitTestable().first);
+    await t.pumpAndSettle();
+    expect(find.descendant(of: find.byKey(const ValueKey('side:mail')), matching: find.text('3')), findsOneWidget);
   });
 }

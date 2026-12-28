@@ -13,6 +13,7 @@ import '../ui/forms.dart';
 import '../ui/kit.dart';
 import '../ui/rows.dart';
 import 'books.dart' show saveDownload;
+import 'mail_design.dart';
 import 'page.dart';
 import 'router.dart';
 
@@ -80,6 +81,9 @@ class _MailPageState extends State<MailPage> {
                   ? null
                   : ZButton('New email', icon: 'edit', onPressed: () => _open('/admin/mail/new${_box == 'all' ? '' : '?box=$_box'}')),
             ),
+            if ((d['claims'] as List? ?? const []).isNotEmpty) _ConnectOwn(List<Map>.from(d['claims']), done: (b) => _go(b, 'inbox')),
+            if (d['noOwn'] == true && boxes.isNotEmpty)
+              Text('You have no address of your own yet. The CEO can add one on your page under Settings, Staff.', style: T.sm.copyWith(color: c.muted)),
             if (boxes.isEmpty)
               const EmptyState(icon: 'mail', title: 'No address yet', body: 'None of the company’s addresses is yours to use. Ask the CEO.')
             else ...[
@@ -117,6 +121,64 @@ class _MailPageState extends State<MailPage> {
             ],
           ];
         },
+      );
+}
+
+/// For a director whose own company address is not on this page yet (ConnectOwn.jsx): a code sent to the private email the
+/// address is listed with shows it is theirs.
+class _ConnectOwn extends StatefulWidget {
+  const _ConnectOwn(this.claims, {required this.done});
+  final List<Map> claims;
+  final ValueChanged<String> done;
+  @override
+  State<_ConnectOwn> createState() => _ConnectOwnState();
+}
+
+class _ConnectOwnState extends State<_ConnectOwn> {
+  String? _busy;
+  final _code = TextEditingController();
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _start(Map b) async {
+    final api = ApiScope.read(context), done = widget.done;
+    setState(() => _busy = '${b['id']}');
+    final sent = await act(context, () => api.post('/api/admin/mail', {'action': 'claim', 'box': b['id']}));
+    if (!mounted) return;
+    setState(() => _busy = null);
+    if (!sent) return;
+    _code.clear();
+    final ok = await actionDrawer(context,
+        title: 'Type the code',
+        sheet: true,
+        submit: 'Connect',
+        ready: () => _code.text.trim().length >= 6,
+        run: (ctx) => act(ctx, () => api.post('/api/admin/mail', {'action': 'claimed', 'code': _code.text}), done: 'Your own inbox is ready.'),
+        body: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text('We sent a code to the private email listed for ${b['address']}. Look in Spam too.', style: T.base),
+              const SizedBox(height: 14),
+              Field(label: 'Code', child: ZInput(controller: _code, keyboard: TextInputType.number, autofocus: true, autofill: const [AutofillHints.oneTimeCode], onChanged: (_) => set(() {}))),
+            ]));
+    if (ok) done('${b['id']}');
+  }
+
+  @override
+  Widget build(BuildContext context) => ZCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Connect your own inbox', style: T.base.copyWith(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text('Choose your address. We send a code to the private email it is listed with, to be sure it is you.', style: T.sm.copyWith(color: C.of(context).muted)),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final b in widget.claims)
+              ZButton('${'${b['address']}'.split('@').first}@',
+                  size: 'sm', variant: BtnVariant.soft, loading: _busy == b['id'], onPressed: _busy != null ? null : () => _start(b)),
+          ]),
+        ]),
       );
 }
 
@@ -170,8 +232,8 @@ class _Row extends StatelessWidget {
   }
 }
 
-/// /admin/mail/{box}/{id} (MailThread.jsx): one conversation, then the buttons. The app shows an email's words; its
-/// original layout is on the website. Data: GET /api/app/mail/thread.
+/// /admin/mail/{box}/{id} (MailThread.jsx): one conversation, then the buttons. An email shows as its sender designed
+/// it (mail_design.dart). Data: GET /api/app/mail/thread.
 class MailThreadPage extends StatefulWidget {
   const MailThreadPage({super.key, required this.box, required this.id});
   final String box, id;
@@ -262,13 +324,16 @@ class _Message extends StatefulWidget {
 
 class _MessageState extends State<_Message> {
   late bool _open = widget.open;
-  bool _more = false;
+  bool _more = false, _pictures = false;
+  // Kept from the first load: the addresses of its pictures are new each time, and the email would blink.
+  late final Map? _design = widget.m['design'] as Map?;
 
   @override
   Widget build(BuildContext context) {
     final c = C.of(context), m = widget.m, small = T.sm.copyWith(fontSize: 13, height: 1.4, color: c.muted);
     final to = [...m['to'] as List? ?? const [], ...m['cc'] as List? ?? const []].join(', '), bcc = List.from(m['bcc'] ?? const []);
     final who = m['mine'] == true && '${m['by'] ?? ''}'.isNotEmpty ? 'Sent by ${m['by']}' : '${m['email']}';
+    final d = _design, earlier = d == null ? '${m['quote'] ?? ''}'.trim().isNotEmpty : d['fold'] != null;
     final text = '${m['text'] ?? ''}'.trim(), quote = '${m['quote'] ?? ''}'.trim(), files = List<Map>.from(m['files'] ?? const []);
     final warn = toneColorsOf(context, 'warning');
     return ZCard(
@@ -299,7 +364,7 @@ class _MessageState extends State<_Message> {
         ),
         if (_open)
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (m['sender'] == 'no') ...[
                 Container(
@@ -318,18 +383,26 @@ class _MessageState extends State<_Message> {
                 const SizedBox(height: 14),
               ],
               if (bcc.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text('Hidden copy to ${bcc.join(', ')}', style: small)),
-              _Words(text.isEmpty ? 'This email has no words.' : text),
-              if (m['note'] != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text('${m['note']}', style: small)),
-              if (m['designed'] == true)
+              if (d == null) _Words(text.isEmpty ? 'This email has no words.' : text),
+              if (d?['held'] != null && !_pictures)
                 Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Text('Only the words are shown here. Open Email on the web admin to see the original layout and pictures.', style: small),
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: ZButton('Show pictures', icon: 'image', size: 'sm', variant: BtnVariant.soft, onPressed: () => setState(() => _pictures = true)),
                 ),
-              if (quote.isNotEmpty) ...[
+            ]),
+          ),
+        // Edge to edge, as the sender designed it.
+        if (_open && d != null) MailDesign(designPage(d, more: _more, pictures: _pictures)),
+        if (_open)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (m['note'] != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text('${m['note']}', style: small)),
+              if (earlier) ...[
                 const SizedBox(height: 12),
                 ZButton(_more ? 'Hide earlier messages' : 'Show earlier messages',
                     size: 'sm', variant: BtnVariant.soft, onPressed: () => setState(() => _more = !_more)),
-                if (_more) Padding(padding: const EdgeInsets.only(top: 12), child: SelectableText(quote, style: small)),
+                if (_more && d == null) Padding(padding: const EdgeInsets.only(top: 12), child: SelectableText(quote, style: small)),
               ],
               for (final f in files) Padding(padding: const EdgeInsets.only(top: 10), child: _FileRow(f)),
             ]),
@@ -337,6 +410,13 @@ class _MessageState extends State<_Message> {
       ]),
     );
   }
+}
+
+/// shortLink (mailboxes.js): a very long web address, as in emails sent by machines, is shown short.
+String _shortLink(String url) {
+  if (url.length <= 70) return url;
+  final s = url.replaceFirst(RegExp(r'^https?://(www\.)?', caseSensitive: false), '').replaceFirst(RegExp(r'[?#].*$'), '');
+  return '${s.length > 45 ? s.substring(0, 45) : s}…';
 }
 
 /// The words, which can be selected; web addresses in them open in the browser.
@@ -373,7 +453,7 @@ class _WordsState extends State<_Words> {
       _taps.add(tap);
       spans
         ..add(TextSpan(text: widget.text.substring(from, l.start)))
-        ..add(TextSpan(text: l[0], recognizer: tap, style: TextStyle(color: c.link, decoration: TextDecoration.underline)));
+        ..add(TextSpan(text: _shortLink(l[0]!), recognizer: tap, style: TextStyle(color: c.link, decoration: TextDecoration.underline)));
       from = l.end;
     }
     spans.add(TextSpan(text: widget.text.substring(from)));
