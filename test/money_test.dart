@@ -455,4 +455,27 @@ void main() {
     expect(spanOf([{'date': '2026-12-05'}]), '5 Dec');
     expect(spanOf([{'date': '2025-12-05'}, {'date': '2026-01-02'}]), '5 Dec 2025 to 2 Jan 2026');
   });
+
+  testWidgets('Paystack set-up shows what works above the five steps, and still opens on an older website', (t) async {
+    const old = {'ready': false, 'mode': 'test', 'approvalUrl': 'https://x.test/ask'};
+    await _open(t, '/admin/money/send/setup', over: {'/api/app/money/send-setup': old});
+    expect(find.text('Sending money is off'), findsOneWidget);
+    expect(find.text('Works'), findsNothing);
+    await _open(t, '/admin/money/send/setup', over: {
+      '/api/app/money/send-setup': {
+        ...old,
+        'ready': true,
+        'webhookUrl': 'https://x.test/hook',
+        'checks': [
+          {'id': 'payments', 'label': 'Key for customer payments', 'ok': true, 'note': 'Test money'},
+          {'id': 'question', 'label': 'Paystack asks us before money leaves', 'ok': false, 'note': 'Not asked yet.'},
+        ],
+      },
+    });
+    expect(find.text('Sending money is on'), findsOneWidget);
+    expect(find.text('Works'), findsOneWidget);
+    expect(find.text('Not yet'), findsOneWidget);
+    await _see(t, find.text('https://x.test/hook'));
+    await _see(t, find.text('Send a small amount first'));
+  });
 }
