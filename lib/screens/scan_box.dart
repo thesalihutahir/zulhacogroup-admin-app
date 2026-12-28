@@ -141,7 +141,8 @@ class _ScanBoxState extends State<ScanBox> with TickerProviderStateMixin {
     // The same code stays in view for a while: it is looked up once.
     final now = DateTime.now(), again = text == _last && now.difference(_seen) < _forget;
     _seen = now;
-    if (again) return;
+    // A page this scanner opened can lie on top of it, with the camera still running underneath.
+    if (again || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
     _last = text;
     final turned = const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight].contains(_cam.value.deviceOrientation);
     _go(_Phase.check, lock: lockOn(code.corners, turned ? cap.size.flipped : cap.size, _box));
@@ -150,9 +151,9 @@ class _ScanBoxState extends State<ScanBox> with TickerProviderStateMixin {
     _go(next == null ? _Phase.no : _Phase.ok);
     await Future.delayed(next == null ? _showNo : _showOk);
     if (!mounted) return;
-    if (next != null) return next();
+    next?.call();
     _seen = DateTime.now();
-    _go(_Phase.look);
+    _go(_Phase.look); // also after a page was opened: this one is still here when they come back
   }
 
   @override
