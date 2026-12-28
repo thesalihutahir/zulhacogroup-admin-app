@@ -17,16 +17,16 @@ import 'take_payment.dart' show ErrorBox;
 Future<bool> proveAndSend(BuildContext context,
     {required String title, required String text, required String email, required Future<void> Function(Map<String, dynamic> proof) run}) async {
   final lock = LockScope.of(context);
-  final canFinger = lock != null && await lock.available();
+  final canFinger = lock != null && await lock.canSend();
   if (!context.mounted) return false;
   return await showZSheet<bool>(context,
-          title: title, close: false, body: (_) => _Prove(text: text, email: email, run: run, lock: canFinger ? lock : null)) ==
+          title: title, close: false, body: (_) => _Prove(title: title, text: text, email: email, run: run, lock: canFinger ? lock : null)) ==
       true;
 }
 
 class _Prove extends StatefulWidget {
-  const _Prove({required this.text, required this.email, required this.run, this.lock});
-  final String text, email;
+  const _Prove({required this.title, required this.text, required this.email, required this.run, this.lock});
+  final String title, text, email;
   final Future<void> Function(Map<String, dynamic> proof) run;
   final AppLock? lock; // null: this phone has no fingerprint to use
   @override
@@ -36,8 +36,22 @@ class _Prove extends StatefulWidget {
 class _ProveState extends State<_Prove> {
   final _pw = TextEditingController();
   late bool _finger = widget.lock?.sends ?? false;
-  bool _setUp = false, _busy = false, _unsure = false;
+  // Someone who already opens the app with their fingerprint most likely wants it here too.
+  late bool _setUp = widget.lock?.on ?? false;
+  bool _busy = false, _unsure = false;
   String _pwError = '', _error = '';
+
+  @override
+  void initState() {
+    super.initState();
+    // With the fingerprint set up, the phone asks for it straight away.
+    if (_finger) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _go() : null);
+  }
+
+  void _useFinger() {
+    setState(() => (_finger = true, _error = '', _pwError = ''));
+    _go();
+  }
 
   @override
   void dispose() {
@@ -54,7 +68,7 @@ class _ProveState extends State<_Prove> {
     setState(() => (_busy = true, _pwError = '', _error = ''));
     var sending = false; // the money request itself has left the phone
     try {
-      final proof = _finger ? {'phoneKey': await lock!.sendKey()} : {'idToken': await api.provePassword(widget.email, _pw.text)};
+      final proof = _finger ? {'phoneKey': await lock!.sendKey(widget.title, widget.text)} : {'idToken': await api.provePassword(widget.email, _pw.text)};
       sending = true;
       await widget.run(proof);
       Sound.play('success');
@@ -66,7 +80,11 @@ class _ProveState extends State<_Prove> {
       return;
     } on SendKeyError catch (e) {
       _error = e.message;
-      if (e.gone) _finger = false;
+      _finger = false;
+      if (e.message.isEmpty) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
     } on ApiError catch (e) {
       if (e.code == 'bad_phone') {
         await lock?.forgetSending();
@@ -118,16 +136,16 @@ class _ProveState extends State<_Prove> {
               ),
             ),
           ],
-          if (_finger)
+          if (!_finger && lock != null && lock.sends)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
                 style: TextButton.styleFrom(foregroundColor: c.link, minimumSize: const Size(44, 44), padding: EdgeInsets.zero),
-                onPressed: _busy ? null : () => setState(() => (_finger = false, _error = '')),
-                child: Text('Use my password instead', style: T.sm.copyWith(fontWeight: FontWeight.w600, color: c.link)),
+                onPressed: _busy || _unsure ? null : _useFinger,
+                child: Text('Use my fingerprint instead', style: T.sm.copyWith(fontWeight: FontWeight.w600, color: c.link)),
               ),
             )
-          else if (lock != null && !lock.sends) ...[
+          else if (!_finger && lock != null) ...[
             const SizedBox(height: 12),
             ZCheckbox(value: _setUp, enabled: !_busy, label: 'Use my fingerprint next time', onChanged: (v) => setState(() => _setUp = v)),
           ],
