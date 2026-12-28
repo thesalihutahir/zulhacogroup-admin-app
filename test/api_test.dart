@@ -50,6 +50,30 @@ void main() {
     expect(api.can('orders:view'), isFalse);
   });
 
+  test('a password reset is emailed by the website; Firebase only stands in when the website cannot', () async {
+    var status = 200;
+    final asked = <String>[];
+    Map? sent;
+    final api = Api(client: MockClient((r) async {
+      asked.add(r.url.path);
+      if (r.url.path == '/api/app/config') return j({'firebaseApiKey': 'k'});
+      if (r.url.path == '/api/account/email-link') {
+        sent = jsonDecode(r.body) as Map;
+        return j(status == 200 ? {'ok': true} : {'error': 'Not now'}, status);
+      }
+      return j({});
+    }));
+    await api.sendPasswordReset(' Ada@Example.com ');
+    expect(sent, {'kind': 'reset', 'email': 'ada@example.com', 'staff': true});
+    expect(asked, isNot(contains('/v1/accounts:sendOobCode')));
+    status = 429;
+    await expectLater(api.sendPasswordReset('a@x.com'), throwsA(isA<ApiError>()));
+    expect(asked, isNot(contains('/v1/accounts:sendOobCode')));
+    status = 503;
+    await api.sendPasswordReset('a@x.com');
+    expect(asked.last, '/v1/accounts:sendOobCode');
+  });
+
   test('a 401 from the website ends the app session', () async {
     FlutterSecureStorage.setMockInitialValues({
       'session': 'old-token-xxxxxxxxxxxxxxxxxx',
