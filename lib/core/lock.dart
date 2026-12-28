@@ -41,6 +41,9 @@ class SendKeyError implements Exception {
 class SendKeyStore {
   const SendKeyStore();
   static const _ch = MethodChannel('zulhaco/send');
+
+  /// The phone has a strong enough reader. A simple face unlock is not: it cannot open the secure chip.
+  Future<bool> ready() async => await _ch.invokeMethod<bool>('ready') ?? false;
   Future<void> save(String key) => _ch.invokeMethod('save', key);
   Future<String?> read() => _ch.invokeMethod<String>('read');
   Future<void> clear() => _ch.invokeMethod('clear');
@@ -143,6 +146,14 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
 
   /// This person confirms their transfers with this phone's fingerprint.
   bool get sends => _sends != null && _sends == '${_api.me?['uid'] ?? ''}';
+
+  Future<bool> canSend() async {
+    try {
+      return await _keys.ready();
+    } catch (_) {
+      return false;
+    }
+  }
 
   /// After the password was typed ([idToken] is its proof): the website trusts this phone, and the phone keeps the key
   /// behind the fingerprint. Returns null, or why not.

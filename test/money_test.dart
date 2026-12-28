@@ -46,6 +46,9 @@ class _Finger extends Biometrics {
 class _Chip extends SendKeyStore {
   _Chip([this.key]);
   String? key, refuse; // refuse: what the phone answers instead
+  bool strong = true;
+  @override
+  Future<bool> ready() async => strong;
   @override
   Future<void> save(String k) async => key = k;
   @override
@@ -248,6 +251,10 @@ void main() {
     await tapOn(t, find.text('Send now'));
     expect(find.text('Your password'), findsOneWidget);
     expect(posts.any((p) => p.$2['action'] == 'send'), false);
+
+    // A phone with only a simple face unlock is not offered it.
+    await _toProof(t, chip: _Chip()..strong = false);
+    expect(find.text('Use my fingerprint next time'), findsNothing);
 
     // Someone else's phone key is never used.
     FlutterSecureStorage.setMockInitialValues({'sendUid': 'another'});

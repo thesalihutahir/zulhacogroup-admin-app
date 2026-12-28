@@ -17,7 +17,7 @@ import 'take_payment.dart' show ErrorBox;
 Future<bool> proveAndSend(BuildContext context,
     {required String title, required String text, required String email, required Future<void> Function(Map<String, dynamic> proof) run}) async {
   final lock = LockScope.of(context);
-  final canFinger = lock != null && await lock.available();
+  final canFinger = lock != null && await lock.canSend();
   if (!context.mounted) return false;
   return await showZSheet<bool>(context,
           title: title, close: false, body: (_) => _Prove(text: text, email: email, run: run, lock: canFinger ? lock : null)) ==
