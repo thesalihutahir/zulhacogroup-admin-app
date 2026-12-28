@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/format.dart';
 import '../core/widgets.dart';
 import '../main.dart';
+import '../ui/paper_buttons.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
 import 'books.dart' show saveDownload;
@@ -638,7 +639,13 @@ class RegisterView extends StatelessWidget {
     final c = C.of(context);
     final cols = List<String>.from(def['columns'] ?? const []);
     return gapCol([
-      _introBar(context, '${def['intro'] ?? ''}', ZButton('Add an entry', icon: 'plus', size: 'sm', onPressed: () => _edit(context, null))),
+      _introBar(context, '${def['intro'] ?? ''}', Row(mainAxisSize: MainAxisSize.min, children: [
+        ZButton('Add an entry', icon: 'plus', size: 'sm', onPressed: () => _edit(context, null)),
+        if (entries.isNotEmpty) ...[
+          const SizedBox(width: 8),
+          paperRound(context, title: '${def['label'] ?? 'Register'}', href: '/api/papers/list/register?id=$kind'),
+        ],
+      ])),
       DataCards<Map>(
         rows: entries,
         empty: const EmptyState(icon: 'book', title: 'Nothing recorded yet'),

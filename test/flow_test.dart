@@ -165,6 +165,7 @@ void main() {
   test('scanned and typed codes', () {
     expect(readCode('zg-pr-2026-0004 · ab12 cd34'), 'o');
     expect(readCode('https://zulhacogroup.com/v/o/ZG-PR-2026-0004/AB12CD34'), 'o');
+    expect(readCode('https://zulhacogroup.com/v/t/zgt-1/AB12CD34'), 't');
     expect(readCode('3LYZ TKEK'), '');
     expect(readCode('hello'), isNull);
     expect(scanTarget('https://evil.example/admin/orders/1'), isNull);

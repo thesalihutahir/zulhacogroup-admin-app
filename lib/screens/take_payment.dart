@@ -5,6 +5,7 @@ import '../core/format.dart';
 import '../core/sound.dart';
 import '../core/widgets.dart';
 import '../main.dart';
+import '../ui/paper_buttons.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
@@ -421,10 +422,7 @@ class ReceiptScreen extends StatelessWidget {
           FootBar([
             ZButton('Print', icon: 'printer', block: true, variant: BtnVariant.outline, onPressed: has('invoiceId').isEmpty
                 ? null
-                : () {
-                    Navigator.of(context).pop();
-                    openHref(context, '/admin/finance/invoices/${has('invoiceId')}?view=receipt');
-                  }),
+                : () => receiptSheet(context, has('number').replaceFirst(RegExp('^RCT'), 'INV'))),
             ZButton('WhatsApp', icon: 'whatsapp', block: true, onPressed: has('phone').isEmpty ? null : () => whatsapp(has('phone'), has('message'))),
           ]),
         ]),

@@ -13,7 +13,6 @@ import 'package:zulhaco_admin/screens/inventory.dart';
 import 'package:zulhaco_admin/screens/admin_system.dart';
 import 'package:zulhaco_admin/screens/aid.dart';
 import 'package:zulhaco_admin/screens/docs.dart';
-import 'package:zulhaco_admin/ui/doc_pdf.dart';
 import 'package:zulhaco_admin/screens/governance.dart';
 import 'package:zulhaco_admin/screens/people.dart';
 import 'package:zulhaco_admin/screens/records.dart';
@@ -503,27 +502,20 @@ void main() {
     expect(find.textContaining('switches test data off on this site for good'), findsOneWidget);
   });
 
-  testWidgets('Job label and payslip, with their PDFs', (t) async {
+  testWidgets('Job label and payslip', (t) async {
     await _pump(t, const JobLabelPage(id: 'o1'));
-    expect(find.text('ZG-PR-2026-0004'), findsOneWidget);
+    expect(find.text('ZG-PR-2026-0004, for the 80 mm roll printer'), findsOneWidget);
     expect(find.text('Print label'), findsOneWidget);
-    expect(find.text('Download PDF'), findsNothing); // labels print only, as on the website
-    expect(find.text('Scan to open this job'), findsOneWidget);
+    await t.tap(find.byTooltip('One package more'));
+    await t.pump();
+    expect(find.text('Print 2 labels'), findsOneWidget);
     await _pump(t, const PayslipPage(id: 'ps1'));
     expect(find.text('PAYSLIP'), findsOneWidget);
-    expect(find.text('Download PDF'), findsOneWidget);
+    for (final b in ['Download', 'Print', 'Share']) {
+      expect(find.text(b), findsOneWidget);
+    }
     await t.ensureVisible(find.text('NET PAY'));
     expect(find.text('Pension (employee)'), findsOneWidget);
-    final pay = docData['/api/app/pay/ps1'] as Map;
-    final bytes = await t.runAsync(() async {
-      final doc = Map.from(pay['doc'] as Map);
-      final a = await buildDocPdf(Map.from(doc['sheet'] as Map), [...documentParts(doc), const DPTotals([('Net pay', 'N1', true)])]);
-      final b = await buildLabelPdf(docData['/api/app/orders/o1/label'] as Map);
-      return [a, b];
-    });
-    for (final x in bytes!) {
-      expect(String.fromCharCodes(x.take(5)), '%PDF-');
-    }
   });
 
   testWidgets('Sign in and code screens', (t) async {

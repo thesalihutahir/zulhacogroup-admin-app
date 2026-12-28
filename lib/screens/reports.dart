@@ -5,6 +5,7 @@ import '../core/sound.dart';
 import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
+import '../ui/paper_buttons.dart';
 import '../ui/rows.dart';
 import 'books.dart' show saveDownload;
 import 'money_parts.dart';
@@ -95,8 +96,11 @@ class _ReportsPageState extends State<ReportsPage> {
                   ),
                 ),
               ),
-              RoundButton('download',
-                  label: 'Download ${'${r['title']}'.toLowerCase()} as a spreadsheet', onTap: () => saveDownload(context, '${r['file']}')),
+              if (r['paper'] is String)
+                paperRound(context, href: '${r['paper']}', csv: '${r['file']}', title: '${r['title']}', label: 'Save or print ${'${r['title']}'.toLowerCase()}', filled: false)
+              else
+                RoundButton('download',
+                    label: 'Download ${'${r['title']}'.toLowerCase()} as a spreadsheet', onTap: () => saveDownload(context, '${r['file']}')),
             ]);
           }
 

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/format.dart';
 import '../core/widgets.dart';
 import '../main.dart';
+import '../ui/paper_buttons.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
@@ -100,7 +101,10 @@ class _JobPageState extends State<JobPage> {
                       onTap: () => whatsapp(phone, 'Hello $first, this is Zulhaco about ${job['ref'] ?? d['ref']}.')),
                 ],
                 if (order != null)
-                  RoundButton('printer', label: 'Label', filled: true, onTap: () => openHref(context, '/admin/orders/${order['id']}/label')),
+                  ...[
+                    RoundButton('printer', label: 'Label', filled: true, onTap: () => openHref(context, '/admin/orders/${order['id']}/label')),
+                    paperRound(context, title: 'Delivery note', label: 'Delivery note', icon: 'truck', href: '/api/papers/delivery/${order['id']}'),
+                  ],
               ],
             ),
             _card([

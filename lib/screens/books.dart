@@ -5,8 +5,7 @@ import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/doc.dart';
 import '../ui/forms.dart';
-import '../ui/doc_pdf.dart';
-import '../ui/print_buttons.dart';
+import '../ui/paper_buttons.dart';
 import '../ui/kit.dart';
 import 'page.dart';
 
@@ -70,10 +69,7 @@ class _BooksPageState extends State<BooksPage> {
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerLeft,
-                child: PrintButtons(
-                  fileName: '${Map.from(d['sheet'] ?? const {})['fileName'] ?? 'Books.pdf'}',
-                  build: () => buildDocPdf(Map.from(d['sheet'] ?? const {}), booksParts(List<Map>.from(d['blocks'] ?? const []))),
-                ),
+                child: PaperButtons(href: '/api/papers/books/${d['month']}?scope=${d['scope']}'),
               ),
             ]),
             Wrap(spacing: 8, runSpacing: 8, children: [

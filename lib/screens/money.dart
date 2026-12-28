@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/format.dart';
 import '../main.dart';
+import '../ui/paper_buttons.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
 import '../ui/rows.dart';
-import 'books.dart' show saveDownload;
 import 'money_parts.dart';
 import 'page.dart';
 import 'router.dart';
@@ -180,8 +180,12 @@ class _TransactionsPageState extends State<TransactionsPage> {
           return [
             PageHeader(title: 'Transactions', actions: [
               if (days.isNotEmpty)
-                RoundButton('download',
-                    label: 'Download', filled: true, onTap: () => saveDownload(context, '${Uri(path: '/api/admin/transactions', queryParameters: {'kind': _kind, 'q': _q})}')),
+                paperRound(
+                  context,
+                  title: 'Transactions',
+                  href: '${Uri(path: '/api/papers/list/transactions', queryParameters: {'kind': _kind, 'q': _q})}',
+                  csv: '${Uri(path: '/api/admin/transactions', queryParameters: {'kind': _kind, 'q': _q})}',
+                ),
             ]),
             ZSearchField(pill: true, hint: 'Name, amount or reference', onChanged: (v) => setState(() => _q = v)),
             const SizedBox(height: 12),

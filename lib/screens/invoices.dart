@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../main.dart';
 import '../ui/doc.dart';
 import '../ui/forms.dart';
-import '../ui/doc_pdf.dart';
-import '../ui/print_buttons.dart';
+import '../ui/paper_buttons.dart';
 import '../ui/kit.dart';
 import 'page.dart';
 import 'router.dart';
@@ -137,13 +136,7 @@ class _InvoicePageState extends State<InvoicePage> {
                   setState(() => _q = {for (final e in Map.from(s['query'] ?? const {}).entries) '${e.key}': '${e.value}'});
                   _page.currentState?.reload();
                 }),
-              PrintButtons(
-                fileName: '${Map.from(Map.from(d['doc'] ?? const {})['sheet'] ?? const {})['fileName'] ?? 'Invoice.pdf'}',
-                build: () {
-                  final doc = Map.from(d['doc'] ?? const {});
-                  return buildDocPdf(Map.from(doc['sheet'] ?? const {}), documentParts(doc));
-                },
-              ),
+              if (d['paper'] is String) PaperButtons(href: '${d['paper']}', slip: d['slip'] as String?),
             ]),
             DocumentView(d: Map.from(d['doc'] ?? const {})),
             list('Payments', List.from(d['payments'] ?? const []), 'None yet.'),

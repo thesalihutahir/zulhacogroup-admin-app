@@ -16,7 +16,7 @@ import 'take_payment.dart';
 /// K7M4 PX2R", or the 8 letters and numbers alone. Returns the kind of link ('o' order, 'r' receipt, '' typed).
 String? readCode(String text) {
   final t = text.trim();
-  final m = RegExp(r'/v/([orcp])/([^/?#]+)/([A-Za-z0-9]{8})(?:[/?#]|$)').firstMatch(t);
+  final m = RegExp(r'/v/([orcptg])/([^/?#]+)/([A-Za-z0-9]{8})(?:[/?#]|$)').firstMatch(t);
   if (m != null) return m.group(1);
   if (RegExp(r'^(ZG-[A-Z]{2}-\d{4}-\d+)[\s·.,:-]+([A-Z0-9]{4})\s*([A-Z0-9]{4})$').hasMatch(t.toUpperCase())) return 'o';
   return RegExp(r'^[A-Z2-9]{8}$').hasMatch(t.toUpperCase().replaceAll(RegExp(r'[\s-]'), '')) ? '' : null;

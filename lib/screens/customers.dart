@@ -4,6 +4,7 @@ import '../core/format.dart';
 import '../core/sound.dart';
 import '../core/widgets.dart';
 import '../main.dart';
+import '../ui/paper_buttons.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
 import '../ui/rows.dart';
@@ -158,6 +159,7 @@ class _CustomerPageState extends State<CustomerPage> {
             title: name,
             sub: ['${who['organisation'] ?? ''}', phone, email == '–' ? '' : email].where((x) => x.isNotEmpty).join(', '),
             actions: [
+              if (d['paper'] is String) paperRound(context, title: 'Statement for $name', href: '${d['paper']}', icon: 'file', label: 'Statement'),
               if (phone.isNotEmpty) ...[
                 RoundButton('phone', label: 'Call', filled: true, onTap: () => callNumber(phone)),
                 RoundButton('whatsapp', label: 'WhatsApp', filled: true, onTap: () => whatsapp(phone, 'Hello ${name.split(' ').first}, this is Zulhaco.')),

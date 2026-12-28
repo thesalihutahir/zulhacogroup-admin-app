@@ -70,6 +70,7 @@ class DocSheet extends StatelessWidget {
     final boxes = List<List>.from((sheet['boxes'] as List?)?.map((e) => List.from(e)) ?? const []);
     final side = sheet['side'] as Map?;
     final qr = sheet['qr'] as Map?;
+    final card = sheet['card'] as Map?;
     final titleSize = switch ('${sheet['titleSize'] ?? ''}') { 'mid' => 30.0, 'long' => 25.0, _ => 38.0 };
     final contact = Map.from(sheet['contact'] ?? const {});
     final panelFg = quotation ? k.deep : onMark;
@@ -117,6 +118,21 @@ class DocSheet extends StatelessWidget {
                 ),
             ]),
           ),
+        ),
+      ],
+      if (card != null) ...[
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${card['label'] ?? ''}', style: base.copyWith(fontSize: 12.5, color: k.muted)),
+            Text('${card['code'] ?? ''}', style: base.copyWith(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: 1.76)),
+            if (card['note'] != null) ...[
+              const SizedBox(height: 4),
+              Text('${card['note']}', style: base.copyWith(fontSize: 12.5, color: k.muted)),
+            ],
+          ]),
         ),
       ],
       if (side != null) ...[
@@ -192,88 +208,104 @@ class DocSheet extends StatelessWidget {
               BoxShadow(color: _ink.withValues(alpha: .08), offset: const Offset(0, 8), blurRadius: 24),
             ],
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head, const SizedBox(height: 18), panelBox]),
-            ),
-            if (sheet['stamp'] != null)
-              Align(
-                alignment: Alignment.centerRight,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 18, 22, 0),
-                  child: Transform.rotate(
-                    angle: -10 * 3.14159265 / 180,
-                    child: Opacity(
-                      opacity: .85,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .7),
-                          border: Border.all(color: mark, width: 3),
-                          borderRadius: BorderRadius.circular(10),
+          child: Stack(children: [
+            const Positioned.fill(child: _Pattern()),
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head, const SizedBox(height: 18), panelBox]),
+              ),
+              if (sheet['stamp'] != null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(0, 18, 22, 0),
+                    child: Transform.rotate(
+                      angle: -10 * 3.14159265 / 180,
+                      child: Opacity(
+                        opacity: .85,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .7),
+                            border: Border.all(color: mark, width: 3),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text('${sheet['stamp']}',
+                              style: base.copyWith(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: 2.4, color: mark)),
                         ),
-                        child: Text('${sheet['stamp']}',
-                            style: base.copyWith(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: 2.4, color: mark)),
                       ),
                     ),
                   ),
                 ),
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 20), children[i]],
-              ]),
-            ),
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-              padding: const EdgeInsets.fromLTRB(0, 18, 0, 20),
-              decoration: BoxDecoration(border: Border(top: BorderSide(color: k.deep, width: 1.5))),
-              child: DefaultTextStyle(
-                style: base.copyWith(fontSize: 12),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (sheet['thanks'] != null || sheet['terms'] != null) ...[
-                    if (sheet['thanks'] != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text('${sheet['thanks']}', style: base.copyWith(fontSize: 14, fontWeight: FontWeight.w600)),
-                      ),
-                    if (sheet['terms'] != null) Text('${sheet['terms']}', style: base.copyWith(fontSize: 12, color: k.muted)),
-                    const SizedBox(height: 14),
-                  ],
-                  for (final (i, (g, v)) in [
-                    ('mail', '${contact['email'] ?? ''}'),
-                    ('phone', List.from(contact['phones'] ?? const []).join(' · ')),
-                    ('pin', '${contact['address'] ?? ''}'),
-                  ].indexed) ...[
-                    if (i > 0) const SizedBox(height: 7),
-                    Row(children: [
-                      Container(
-                        width: 22,
-                        height: 22,
-                        decoration: BoxDecoration(color: k.deep, borderRadius: BorderRadius.circular(5)),
-                        alignment: Alignment.center,
-                        child: SvgPicture.string(
-                          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${docGlyphs[g]}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-                          width: 13,
-                          height: 13,
-                        ),
-                      ),
-                      const SizedBox(width: 9),
-                      Expanded(child: Text(v)),
-                    ]),
-                  ],
-                  const SizedBox(height: 14),
-                  Text('${sheet['footLine'] ?? ''}', style: base.copyWith(fontSize: 11, color: k.muted)),
+                  for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 20), children[i]],
                 ]),
               ),
-            ),
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.fromLTRB(0, 18, 0, 20),
+                decoration: BoxDecoration(border: Border(top: BorderSide(color: k.deep, width: 1.5))),
+                child: DefaultTextStyle(
+                  style: base.copyWith(fontSize: 12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    if (sheet['thanks'] != null || sheet['terms'] != null) ...[
+                      if (sheet['thanks'] != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text('${sheet['thanks']}', style: base.copyWith(fontSize: 14, fontWeight: FontWeight.w600)),
+                        ),
+                      if (sheet['terms'] != null) Text('${sheet['terms']}', style: base.copyWith(fontSize: 12, color: k.muted)),
+                      const SizedBox(height: 14),
+                    ],
+                    for (final (i, (g, v)) in [
+                      ('mail', [contact['web'], contact['email']].where((x) => '${x ?? ''}'.isNotEmpty).join(' · ')),
+                      ('phone', List.from(contact['phones'] ?? const []).join(' · ')),
+                      ('pin', '${contact['address'] ?? ''}'),
+                    ].indexed) ...[
+                      if (i > 0) const SizedBox(height: 7),
+                      Row(children: [
+                        Container(
+                          width: 22,
+                          height: 22,
+                          decoration: BoxDecoration(color: k.deep, borderRadius: BorderRadius.circular(5)),
+                          alignment: Alignment.center,
+                          child: SvgPicture.string(
+                            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${docGlyphs[g]}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+                            width: 13,
+                            height: 13,
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(child: Text(v)),
+                      ]),
+                    ],
+                    const SizedBox(height: 14),
+                    Text('${sheet['footLine'] ?? ''}', style: base.copyWith(fontSize: 11, color: k.muted)),
+                  ]),
+                ),
+              ),
+            ]),
           ]),
         ),
       ),
     );
   }
+}
+
+/// The letterhead's pattern, faint over the whole page and under everything on it.
+class _Pattern extends StatelessWidget {
+  const _Pattern();
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final h = box.maxWidth * 842 / 595;
+        return Stack(clipBehavior: Clip.hardEdge, children: [
+          for (var y = 0.0; y < box.maxHeight; y += h)
+            Positioned(top: y, left: 0, width: box.maxWidth, height: h, child: SvgPicture.asset('assets/brand/pattern.svg', fit: BoxFit.fill, excludeFromSemantics: true)),
+        ]);
+      });
 }
 
 /// DocCard: a white block with a small label, for report figures and comments.

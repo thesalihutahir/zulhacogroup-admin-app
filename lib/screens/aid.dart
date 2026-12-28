@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/format.dart';
 import '../core/widgets.dart';
 import '../main.dart';
+import '../ui/paper_buttons.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
 import '../ui/rows.dart';
@@ -174,6 +175,13 @@ class DonationsPage extends StatelessWidget {
                     ? 'warning'
                     : 'danger',
               ),
+            ),
+            (
+              label: 'Receipt',
+              cell: (r) => r['status'] == 'success'
+                  ? LinkText('Save or print',
+                      onTap: () => paperSheet(context, title: 'Donation receipt', href: '/api/papers/donation/${Uri.encodeComponent('${r['id']}')}'))
+                  : const Text('–'),
             ),
           ],
         ),
