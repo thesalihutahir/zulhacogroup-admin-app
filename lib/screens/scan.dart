@@ -11,12 +11,15 @@ String? scanTarget(String text) {
   final u = Uri.tryParse(text.trim());
   if (u == null) return null;
   final abs = u.hasScheme ? u : site.resolveUri(u);
-  // The website's own address, each division's (prints.zulhacogroup.com), and the address it had before (codes printed then must keep working).
+  // The website's own address, the admin's and each division's (admin., prints.zulhacogroup.com), and the address it had before (codes printed then must keep working).
   const ours = {'zulhacogroup.com', 'www.zulhacogroup.com', 'zulhacogroup.vercel.app'};
-  final division = RegExp(r'^(prints|multimedia|apparel|aid)\.zulhacogroup\.com$').hasMatch(abs.host);
-  if (!(abs.host == site.host || ours.contains(abs.host) || division) || !(abs.scheme == 'https' || abs.scheme == 'http')) return null;
-  if (!RegExp(r'^/(v|admin|invoice|quote|account)/').hasMatch(abs.path)) return null;
-  return abs.hasQuery ? '${abs.path}?${abs.query}' : abs.path;
+  final own = RegExp(r'^(admin|prints|multimedia|apparel|aid)\.zulhacogroup\.com$').hasMatch(abs.host);
+  if (!(abs.host == site.host || ours.contains(abs.host) || own) || !(abs.scheme == 'https' || abs.scheme == 'http')) return null;
+  var path = abs.path;
+  // On its own address the admin leaves /admin out: admin.zulhacogroup.com/orders/ab12 is /admin/orders/ab12 here.
+  if (abs.host == 'admin.zulhacogroup.com' && !RegExp(r'^/(v|admin|invoice|quote|account)/').hasMatch(path)) path = '/admin$path';
+  if (!RegExp(r'^/(v|admin|invoice|quote|account)/').hasMatch(path)) return null;
+  return abs.hasQuery ? '$path?${abs.query}' : path;
 }
 
 /// /v/{kind}/{key}/{sig}: a scanned check code (receipt, credit note, payslip, collection code), as the website's

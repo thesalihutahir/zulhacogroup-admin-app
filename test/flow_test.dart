@@ -170,6 +170,8 @@ void main() {
     expect(scanTarget('https://evil.example/admin/orders/1'), isNull);
     expect(scanTarget('/admin/orders/1'), '/admin/orders/1');
     expect(scanTarget('https://prints.zulhacogroup.com/v/r/INV-1/K7M4PX2R'), '/v/r/INV-1/K7M4PX2R');
+    expect(scanTarget('https://admin.zulhacogroup.com/admin/orders/1'), '/admin/orders/1');
+    expect(scanTarget('https://admin.zulhacogroup.com/orders/1'), '/admin/orders/1');
     expect(scanTarget('https://prints.zulhacogroup.com.evil.example/v/r/INV-1/K7M4PX2R'), isNull);
     expect(scanTarget('/elsewhere'), isNull);
   });
