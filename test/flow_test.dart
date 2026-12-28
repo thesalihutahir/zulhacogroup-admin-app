@@ -192,6 +192,8 @@ void main() {
     await openApp(t, '/admin/users');
     expect(find.text('CEO, CMO'), findsOneWidget);
     await tapOn(t, find.text('Halima Yusuf'));
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -260));
+    await t.pumpAndSettle();
     expect(find.text('Can do'), findsOneWidget);
     ZSwitch sw(String label) => t.widget<ZSwitch>(find.descendant(of: find.widgetWithText(Item, label), matching: find.byType(ZSwitch)));
     expect(sw('Take payments and give receipts').value, isTrue);
@@ -210,6 +212,15 @@ void main() {
     await t.pump(const Duration(seconds: 6));
   });
 
+  testWidgets('Staff: a company email is given later with one tap', (t) async {
+    await openApp(t, '/admin/users');
+    await tapOn(t, find.text('Halima Yusuf'));
+    await tapOn(t, find.text('Use halima@zulhacogroup.com'));
+    await tapOn(t, find.text('Save'));
+    expect(posts.single.$2['mailName'], 'halima');
+    await t.pump(const Duration(seconds: 6));
+  });
+
   testWidgets('Staff: someone above you can only be looked at', (t) async {
     await openApp(t, '/admin/users/abdul');
     expect(find.text('You cannot change this person.'), findsOneWidget);
@@ -220,6 +231,8 @@ void main() {
     await openApp(t, '/admin/users/new', over: {'POST /api/admin/users': {'ok': true, 'resetLink': 'https://zulhaco.test/set'}});
     expect(buttonOf(t, 'Save').onPressed, isNull);
     await t.enterText(find.byType(TextField).at(0), 'Musa Bello');
+    await t.pumpAndSettle();
+    expect(find.textContaining('musa.bello@zulhacogroup.com'), findsOneWidget); // musa@ is taken
     await t.enterText(find.byType(TextField).at(1), 'musa@x.com');
     await tapOn(t, find.text('Choose a position'));
     await tapOn(t, find.text('Front Desk'));
@@ -227,6 +240,7 @@ void main() {
     await t.pumpAndSettle();
     await tapOn(t, find.text('Save'));
     expect(find.text('https://zulhaco.test/set'), findsOneWidget);
+    expect(posts.single.$2['mailName'], 'musa.bello');
     expect((posts.single.$2['switches'] as Map)['take'], isTrue);
     expect(posts.single.$2['assignments'], [
       {'roleId': 'sales_support', 'divisions': ['*']}
