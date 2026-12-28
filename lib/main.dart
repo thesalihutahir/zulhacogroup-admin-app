@@ -26,6 +26,7 @@ void main() {
 class ApiScope extends InheritedNotifier<Api> {
   const ApiScope({super.key, required Api api, required super.child}) : super(notifier: api);
   static Api of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<ApiScope>()!.notifier!;
+  static Api? maybeRead(BuildContext context) => context.getInheritedWidgetOfExactType<ApiScope>()?.notifier;
   static Api read(BuildContext context) => context.getInheritedWidgetOfExactType<ApiScope>()!.notifier!;
 }
 

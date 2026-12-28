@@ -194,7 +194,9 @@ class Money extends StatelessWidget {
 
 /// The charcoal card at the top of Home, Money and a customer.
 class HeroCard extends StatelessWidget {
-  const HeroCard({super.key, required this.label, required this.amount, this.note, this.onTap, this.buttons = const []});
+  const HeroCard({super.key, required this.label, required this.amount, this.note, this.onTap, this.buttons = const [], this.child, this.blank = false});
+  final bool blank; // the figure is not known: only the words
+  final Widget? child; // under the amount, in place of a note
   final String? label, note;
   final num? amount;
   final VoidCallback? onTap;
@@ -212,9 +214,10 @@ class HeroCard extends StatelessWidget {
         if (label != null) ...[
           Text(label!, style: small),
           const SizedBox(height: 6),
-          CountTo((amount ?? 0).toDouble(), builder: (_, v) => Money(v, color: c.onHero, reads: amount ?? 0)),
+          if (!blank) CountTo((amount ?? 0).toDouble(), builder: (_, v) => Money(v, color: c.onHero, reads: amount ?? 0)),
         ],
         if (note != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(note!, style: small)),
+        ?child,
         if (buttons.isNotEmpty) ...[
           if (label != null) const SizedBox(height: 18),
           Row(children: [
@@ -228,8 +231,9 @@ class HeroCard extends StatelessWidget {
 
 /// A 46px button on the charcoal card: white for the main one, see-through for the other.
 class HeroButton extends StatelessWidget {
-  const HeroButton(this.label, {super.key, required this.icon, required this.onTap, this.main = false});
-  final String label, icon;
+  const HeroButton(this.label, {super.key, this.icon, required this.onTap, this.main = false});
+  final String label;
+  final String? icon;
   final VoidCallback onTap;
   final bool main;
   @override
@@ -247,8 +251,7 @@ class HeroButton extends StatelessWidget {
         child: SizedBox(
           height: 46,
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            ZIcon(icon, size: 18, color: fg),
-            const SizedBox(width: 8),
+            if (icon != null) ...[ZIcon(icon!, size: 18, color: fg), const SizedBox(width: 8)],
             Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: T.base.copyWith(fontWeight: FontWeight.w600, color: fg))),
           ]),
         ),

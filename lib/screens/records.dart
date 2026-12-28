@@ -199,7 +199,7 @@ class _RecordFilesState extends State<RecordFiles> {
 
 // ───────────────────────────── the page ─────────────────────────────
 
-/// /admin/finance/records (RecordsView.jsx): assets, financing, supplier bills, owners' money, cash, bank, stock count.
+/// /admin/finance/records (RecordsView.jsx): assets, financing, supplier bills, owners' money, cash, stock count.
 /// Data: GET /api/app/finance/records?tab=… (loadRecords, the same as the website page).
 class RecordsPage extends StatefulWidget {
   const RecordsPage({super.key, this.query = const {}});
@@ -210,7 +210,7 @@ class RecordsPage extends StatefulWidget {
 
 class _RecordsPageState extends State<RecordsPage> {
   final _page = GlobalKey<DataPageState>();
-  late Map<String, String> _q = {for (final k in ['tab', 'month', 'bank']) if (widget.query[k] != null) k: widget.query[k]!};
+  late Map<String, String> _q = {for (final k in ['tab', 'month']) if (widget.query[k] != null) k: widget.query[k]!};
 
   void go(Map<String, String> q) {
     setState(() => _q = q);
@@ -250,7 +250,6 @@ class _RecordsPageState extends State<RecordsPage> {
               'bills' => BillsTab(bills: List<Map>.from(data['bills'] ?? const []), suppliers: List<Map>.from(data['suppliers'] ?? const []), x: ctx),
               'owners' => OwnersTab(entries: List<Map>.from(data['owner'] ?? const []), x: ctx),
               'cash' => CashTab(moves: List<Map>.from(data['moves'] ?? const []), balances: Map.from(data['balances'] ?? const {}), x: ctx),
-              'bank' => BankTab(bank: Map.from(data['bank'] ?? const {}), x: ctx, accounts: optsFrom(d['bankAccounts']), postAccounts: optsFrom(d['postAccounts'])),
               'count' => CountTab(stock: List<Map>.from(data['stock'] ?? const []), counts: List<Map>.from(data['counts'] ?? const []), x: ctx),
               _ => const SizedBox.shrink(),
             },

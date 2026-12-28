@@ -79,7 +79,10 @@ final _hints = <String, List<RegExp>>{
     RegExp('debit|money out|outflow|withdrawal', caseSensitive: false),
   ],
   'amount': [RegExp(r'^amount$', caseSensitive: false), RegExp('amount', caseSensitive: false)],
-  'balance': [RegExp('balance', caseSensitive: false)],
+  'balance': [
+    RegExp('balance.*after|closing balance|running balance', caseSensitive: false),
+    RegExp('balance(?!.*before)', caseSensitive: false),
+  ],
   'reference': [RegExp('ref|reference|session|transaction id', caseSensitive: false)],
 };
 
@@ -129,7 +132,8 @@ List<Map<String, dynamic>> statementLines(List<List<String>> rows, int headerRow
 
     out.add({
       'date': date,
-      'description': cut(at(r, 'description'), 300),
+      // Moniepoint ends its words with "/TRF|2MPT...|1842...", which is the reference again
+      'description': cut((at(r, 'description') ?? '').replaceFirst(RegExp(r'\s*\/?[A-Z]{2,5}(\|[^\s|]+){2,}\s*$'), ''), 300),
       'amount': (amount * 100).round() / 100,
       'balance': map['balance'] != null ? parseStatementAmount(at(r, 'balance')) : null,
       'reference': cut(at(r, 'reference'), 100),

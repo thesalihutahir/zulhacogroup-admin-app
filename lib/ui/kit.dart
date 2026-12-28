@@ -3,6 +3,8 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/config.dart';
+import '../main.dart';
 import '../core/icon_paths.dart';
 import '../core/theme.dart';
 import 'motion.dart';
@@ -345,6 +347,31 @@ class ShellBar extends InheritedWidget {
   bool updateShouldNotify(ShellBar old) => old.unread != unread;
 }
 
+/// A person's picture. A picture they uploaded lives on our website behind the sign-in ("/api/avatar/…"), so it is
+/// asked for with this session; a Google picture has a full address and never gets the session.
+class PersonPhoto extends StatelessWidget {
+  const PersonPhoto(this.src, {super.key, required this.size, required this.fallback});
+  final String? src;
+  final double size;
+  final Widget fallback;
+  @override
+  Widget build(BuildContext context) {
+    final s = src ?? '', ours = s.startsWith('/') && !s.startsWith('//');
+    if (!ours && !s.startsWith('https://')) return fallback;
+    final token = ours ? ApiScope.maybeRead(context)?.token : null;
+    return Image.network(
+      ours ? '$siteUrl$s' : s,
+      headers: token == null ? null : {'authorization': 'Bearer $token'},
+      width: size,
+      height: size,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) => fallback,
+      frameBuilder: (_, child, frame, now) => frame == null && !now ? fallback : child,
+    );
+  }
+}
+
 class Avatar extends StatelessWidget {
   const Avatar({super.key, required this.name, this.src, this.size = 36});
   final String name;
@@ -353,11 +380,7 @@ class Avatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
-    if (src != null && src!.startsWith('http')) {
-      return ClipOval(
-          child: Image.network(src!, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, _, _) => _initials(c)));
-    }
-    return _initials(c);
+    return ClipOval(child: PersonPhoto(src, size: size, fallback: _initials(c)));
   }
 
   Widget _initials(C c) {

@@ -587,7 +587,7 @@ class _Bubble extends StatelessWidget {
                 child: SizedBox(
                     width: shown.length.isOdd && i == 0 ? wide - 8 : (wide - 12) / 2, height: (wide - 12) / 2, child: shown[i])),
         ]),
-      for (final f in docs) _doc(context, '${f['name']}', (f['size'] as num?) ?? 0, '${f['status']}', fg, own && !note, '${f['id']}'),
+      for (final f in docs) _doc(context, '${f['name']}', (f['size'] as num?) ?? 0, '${f['status']}', fg, own && !note, '${f['id']}', raw: f['unscanned'] == true),
       for (final f in outDocs) _doc(context, f.name, f.bytes.length, 'sending', fg, own && !note, null),
       if (text.isNotEmpty)
         Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7), child: Text(text, style: T.base.copyWith(fontSize: 15, height: 1.4, color: fg))),
@@ -639,10 +639,10 @@ class _Bubble extends StatelessWidget {
     );
   }
 
-  Widget _doc(BuildContext context, String name, num size, String status, Color fg, bool onColour, String? id) {
+  Widget _doc(BuildContext context, String name, num size, String status, Color fg, bool onColour, String? id, {bool raw = false}) {
     final ok = status == 'clean' && id != null;
     final note = switch (status) {
-      'clean' => _size(size),
+      'clean' => raw ? '${_size(size)}, Not virus-scanned' : _size(size),
       'sending' => 'Sending',
       'pending' => 'Being checked, please wait',
       _ => 'Blocked. This file is not safe to open',

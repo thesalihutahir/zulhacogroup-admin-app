@@ -21,6 +21,15 @@ void main() {
     expect(lines[1]['amount'], -50);
   });
 
+  test('Moniepoint: the balance after, and no repeated reference in the words', () {
+    const csv = 'Date,Narration,Reference,Debit,Credit,Balance Before,Balance After\n'
+        '2026-12-01T09:00:00,Transfer from Musa /TRF|2MPTabc|1842001,REF1,0.00,"22,500.00",0.00,"22,500.00"\n';
+    final rows = parseCsv(csv), d = detectColumns(rows);
+    expect(d.map['balance'], 6);
+    final l = statementLines(rows, d.headerRow, d.map).single;
+    expect((l['description'], l['amount'], l['balance'], l['reference']), ('Transfer from Musa', 22500, 22500, 'REF1'));
+  });
+
   test('dates and amounts the way Nigerian banks write them', () {
     expect(parseStatementDate('2026-12-05 10:00'), '2026-12-05');
     expect(parseStatementDate('5/1/26'), '2026-01-05');
