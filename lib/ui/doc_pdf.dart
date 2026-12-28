@@ -216,7 +216,7 @@ Future<Uint8List> buildDocPdf(Map sheet, List<DocPart> body) async {
     crossAxisAlignment: pw.CrossAxisAlignment.start,
     children: [
       gap(4),
-      pw.SvgImage(svg: logo, height: _p(50)),
+      pw.SvgImage(svg: logo, height: _p(56)),
       gap(6),
       text('${sheet['company'] ?? ''}', ts(11.5, color: k.muted)),
       gap(16),
