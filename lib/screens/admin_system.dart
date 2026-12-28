@@ -334,6 +334,7 @@ class _TestDataState extends State<_TestData> {
     final logins = List<Map>.from(s['logins'] ?? const []);
     final problems = List<String>.from(s['problems'] ?? const []);
     final preview = Map<String, dynamic>.from(s['preview'] ?? const {});
+    final real = (preview['real'] as num?) ?? 0, blocked = '${preview['blocked'] ?? ''}'; // why clearing must wait
     if (s['locked'] == true) {
       return Panel(
         title: 'Test data',
@@ -476,9 +477,18 @@ class _TestDataState extends State<_TestData> {
           const SizedBox(height: 4),
           Text(
             'Now: ${preview['records'] ?? 0} records and ${preview['accounts'] ?? 0} sign-in accounts would go (every client and '
-            'every test login). Your account, other staff you added yourself, settings, roles and website content stay.',
+            'every test login). Your account, other staff you added yourself, settings, roles and website content stay.'
+            '${real > 0 ? ' $real records of real payments and transfers stay too, with their customers and the whole job each belongs to.' : ''}',
             style: T.sm.copyWith(color: c.muted),
           ),
+          if (blocked.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: wbg, borderRadius: BorderRadius.circular(16)),
+              child: Text(blocked, style: T.sm.copyWith(color: wfg)),
+            ),
+          ],
           const SizedBox(height: 12),
           if (_mode == null)
             Wrap(
@@ -489,7 +499,7 @@ class _TestDataState extends State<_TestData> {
                   'Clear test data',
                   icon: 'refresh',
                   variant: BtnVariant.outline,
-                  onPressed: _busy
+                  onPressed: _busy || blocked.isNotEmpty
                       ? null
                       : () => setState(() => _mode = 'clear'),
                 ),
@@ -497,7 +507,7 @@ class _TestDataState extends State<_TestData> {
                   'Clear and go live',
                   icon: 'flag',
                   variant: BtnVariant.danger,
-                  onPressed: _busy
+                  onPressed: _busy || blocked.isNotEmpty
                       ? null
                       : () => setState(() => _mode = 'golive'),
                 ),
