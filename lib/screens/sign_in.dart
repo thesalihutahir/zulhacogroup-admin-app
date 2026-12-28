@@ -25,8 +25,9 @@ class AuthFrame extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 384),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  SvgPicture.asset('assets/brand/logo-group${c.dark ? '-light' : ''}.svg', height: 56, semanticsLabel: 'Zulhaco Group'),
-                  const SizedBox(height: 24),
+                  // Centred with room around it, so the stacked logo: the horizontal one carries its weight on the left.
+                  SvgPicture.asset('assets/brand/logo-group-stacked${c.dark ? '-light' : ''}.svg', height: 120, semanticsLabel: 'Zulhaco Group'),
+                  const SizedBox(height: 40),
                   DecoratedBox(
                     decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(20), boxShadow: c.shadowMd),
                     child: Padding(padding: const EdgeInsets.all(24), child: child),
