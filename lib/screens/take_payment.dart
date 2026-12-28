@@ -26,7 +26,7 @@ String moneyText(Object v) {
 /// Label and value lines with a hairline between them; the last strong one is larger (parts.jsx Lines).
 class MoneyLines extends StatelessWidget {
   const MoneyLines(this.rows, {super.key});
-  final List<(String, String, bool)> rows;
+  final List<(String, Object, bool)> rows; // the value: words, or a widget such as a status
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
@@ -41,7 +41,7 @@ class MoneyLines extends StatelessWidget {
               const SizedBox(width: 12),
               ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: box.maxWidth * .68),
-                child: Text(rows[i].$2,
+                child: rows[i].$2 is Widget ? rows[i].$2 as Widget : Text('${rows[i].$2}',
                     textAlign: TextAlign.right,
                     style: rows[i].$3
                         ? T.section.copyWith(color: c.fg, fontFeatures: T.tabular)

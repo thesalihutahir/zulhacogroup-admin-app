@@ -213,7 +213,11 @@ class ZSelect extends StatelessWidget {
       this.placeholder = 'Select…',
       this.title,
       this.enabled = true,
-      this.hints = const {}});
+      this.hints = const {},
+      this.icons = const {},
+      this.search = false});
+  final Map<String, String> icons; // an icon before a choice, also in the box
+  final bool search; // a long list: a search box above it
   final String value;
   final List<Opt> options;
   final Map<String, String> hints; // option hint lines (`hint` in the website's options)
@@ -233,7 +237,7 @@ class ZSelect extends StatelessWidget {
         onTap: !enabled
             ? null
             : () async {
-                final v = await pickOption(context, title: title ?? placeholder, options: options, value: value, hints: hints);
+                final v = await pickOption(context, title: title ?? placeholder, options: options, value: value, hints: hints, icons: icons, search: search);
                 if (v != null) onChanged(v);
               },
         child: ConstrainedBox(
@@ -241,6 +245,7 @@ class ZSelect extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: _boxPad(context)),
             child: Row(children: [
+              if (icons[value] != null) ...[ZIcon(icons[value]!, size: 18, color: c.fg), const SizedBox(width: 10)],
               Expanded(
                 child: Text(sel?.label ?? placeholder,
                     overflow: TextOverflow.ellipsis,
@@ -306,15 +311,34 @@ Future<R?> showZSheet<R>(BuildContext context,
 
 /// Listbox in a sheet: 44px rows, rounded-lg, the chosen one in link colour with a tick.
 Future<String?> pickOption(BuildContext context,
-        {required String title, required List<Opt> options, String? value, Map<String, String> hints = const {}}) =>
+        {required String title,
+        required List<Opt> options,
+        String? value,
+        Map<String, String> hints = const {},
+        Map<String, String> icons = const {},
+        bool search = false}) =>
     showZSheet<String>(context, title: title, body: (ctx) {
-      return Column(children: [
-        for (final o in options) _optionRow(ctx, o, o.value == value, hints[o.value], () => Navigator.of(ctx).pop(o.value)),
-      ]);
+      Widget rows(List<Opt> l) => Column(children: [
+            for (final o in l)
+              _optionRow(ctx, o, o.value == value, hints[o.value], () => Navigator.of(ctx).pop(o.value), icon: icons[o.value]),
+          ]);
+      if (!search) return rows(options);
+      var q = '';
+      return StatefulBuilder(builder: (ctx, set) {
+        final found = [for (final o in options) if ('${o.label} ${hints[o.value] ?? ''}'.toLowerCase().contains(q)) o];
+        return Column(children: [
+          SoftFields(child: ZSearchField(onChanged: (v) => set(() => q = v.trim().toLowerCase()))),
+          const SizedBox(height: 8),
+          if (found.isEmpty)
+            Padding(padding: const EdgeInsets.all(16), child: Text('Nothing found', style: T.base.copyWith(color: C.of(ctx).muted)))
+          else
+            rows(found),
+        ]);
+      });
     });
 
 /// One Listbox row: label (and its hint under it), link colour and a tick when chosen.
-Widget _optionRow(BuildContext ctx, Opt o, bool sel, String? hint, VoidCallback onTap) {
+Widget _optionRow(BuildContext ctx, Opt o, bool sel, String? hint, VoidCallback onTap, {String? icon}) {
   final c = C.of(ctx);
   return InkWell(
     borderRadius: BorderRadius.circular(8),
@@ -324,6 +348,7 @@ Widget _optionRow(BuildContext ctx, Opt o, bool sel, String? hint, VoidCallback 
       padding: EdgeInsets.symmetric(horizontal: 12, vertical: hint == null ? 0 : 8),
       decoration: BoxDecoration(color: sel ? c.panel : null, borderRadius: BorderRadius.circular(8)),
       child: Row(children: [
+        if (icon != null) ...[ZIcon(icon, size: 18, color: c.fg), const SizedBox(width: 12)],
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text(o.label, style: T.sm.copyWith(color: sel ? c.link : c.fg)),
@@ -784,7 +809,8 @@ class ZRadioGroup extends StatelessWidget {
 
 /// FileDropzone on a phone: dashed rounded-3xl box with the upload icon, a label and a hint; tap to choose.
 class ZDropzone extends StatelessWidget {
-  const ZDropzone({super.key, required this.onTap, this.label = 'Drop files here or tap to choose', this.hint, this.disabled = false});
+  const ZDropzone({super.key, required this.onTap, this.label = 'Drop files here or tap to choose', this.hint, this.disabled = false, this.slim = false});
+  final bool slim; // one line of words inside a form card
   final VoidCallback onTap;
   final String label;
   final String? hint;
@@ -798,11 +824,11 @@ class ZDropzone extends StatelessWidget {
         onTap: disabled ? null : onTap,
         borderRadius: BorderRadius.circular(24),
         child: CustomPaint(
-          painter: _Dashed(c.line),
+          painter: _Dashed(c.line, slim ? 16 : 24, slim ? 1.2 : 2),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+            padding: EdgeInsets.symmetric(horizontal: 24, vertical: slim ? 16 : 32),
             child: Column(children: [
-              ZIcon('upload', size: 28, color: c.link),
+              ZIcon('upload', size: slim ? 22 : 28, color: slim ? c.fg : c.link),
               const SizedBox(height: 8),
               Text(label, textAlign: TextAlign.center, style: T.base.copyWith(color: c.fg)),
               if (hint != null) ...[
@@ -818,15 +844,16 @@ class ZDropzone extends StatelessWidget {
 }
 
 class _Dashed extends CustomPainter {
-  _Dashed(this.color);
+  _Dashed(this.color, this.radius, this.width);
   final Color color;
+  final double radius, width;
   @override
   void paint(Canvas canvas, Size size) {
     final p = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(24)));
+      ..strokeWidth = width;
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)));
     for (final m in path.computeMetrics()) {
       for (double d = 0; d < m.length; d += 10) {
         canvas.drawPath(m.extractPath(d, d + 5), p);
@@ -862,12 +889,12 @@ class SectionCard extends StatelessWidget {
 
 /// useDialogs().confirm: a small sheet with the message, Cancel and the confirm button (red when dangerous).
 Future<bool> confirmSheet(BuildContext context,
-    {required String title, String? message, String confirmLabel = 'Confirm', bool danger = false}) async {
+    {required String title, String? message, String confirmLabel = 'Confirm', String cancelLabel = 'Cancel', bool danger = false}) async {
   final r = await showZSheet<bool>(context,
       title: title,
       body: (ctx) => message == null ? const SizedBox.shrink() : Text(message, style: T.base.copyWith(color: C.of(ctx).muted)),
       footer: (ctx) => [
-            ZButton('Cancel', size: 'sm', variant: BtnVariant.outline, onPressed: () => Navigator.of(ctx).pop(false)),
+            ZButton(cancelLabel, size: 'sm', variant: BtnVariant.outline, onPressed: () => Navigator.of(ctx).pop(false)),
             ZButton(confirmLabel, size: 'sm', variant: danger ? BtnVariant.danger : BtnVariant.primary, onPressed: () => Navigator.of(ctx).pop(true)),
           ]);
   return r == true;

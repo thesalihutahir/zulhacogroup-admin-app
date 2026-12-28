@@ -20,7 +20,7 @@ Future<void> saveDownload(BuildContext context, String href) async {
   });
 }
 
-/// /admin/finance/books: one month's books for the Group or a division, as a document, with CSV downloads.
+/// /admin/finance/books/month: one month's books for the Group or a division, as a document, with CSV downloads.
 /// Data: GET /api/app/finance/books (loadBooksPage + booksBlocks, the same as the website page).
 class BooksPage extends StatefulWidget {
   const BooksPage({super.key, this.query = const {}});
@@ -47,9 +47,8 @@ class _BooksPageState extends State<BooksPage> {
         builder: (context, d, reload) {
           final c = C.of(context);
           return [
-            const PageTitle('Monthly books',
-                sub: 'Every book the company keeps, made from the ledger. They are prepared automatically on the last day of each '
-                    'month at 11:30 pm and can be downloaded at any time.'),
+            const PageTitle('Books of the month',
+                sub: 'Every book for one month in one document. Frozen when the month is closed.'),
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               ZSelect(value: '${d['scope']}', title: 'Division', options: optsFrom(d['scopes']), onChanged: (v) => _go('scope', v)),
               const SizedBox(height: 12),

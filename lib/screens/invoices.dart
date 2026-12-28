@@ -9,19 +9,26 @@ import '../ui/kit.dart';
 import 'page.dart';
 import 'router.dart';
 
-/// /admin/finance/invoices, as on the website (InvoicesView.jsx): Open, Overdue, Owed after handover, Paid, All, a search,
+/// /admin/finance/invoices?view=all, as on the website (InvoicesView.jsx): Open, Overdue, Owed after handover, Paid, All, a search,
 /// then the rows. ?view=debtors opens on Owed after handover (jobs closed with money still owed).
 /// Data: GET /api/app/finance/invoices (loadInvoices, the same rows as the website page).
 class InvoicesPage extends StatefulWidget {
-  const InvoicesPage({super.key, this.start = 'open'});
-  final String start;
+  const InvoicesPage({super.key, this.start = 'all', this.find = ''});
+  final String start, find;
   @override
   State<InvoicesPage> createState() => _InvoicesPageState();
 }
 
 class _InvoicesPageState extends State<InvoicesPage> {
   late String _tab = widget.start;
-  String _q = '';
+  late String _q = widget.find;
+  late final _find = TextEditingController(text: widget.find);
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
+  }
 
   static bool _open(Map r) => r['status'] == 'issued' || r['status'] == 'part_paid';
 
@@ -38,7 +45,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
         builder: (context, d, _) {
           final all = List<Map>.from(d['rows'] ?? const []);
           return [
-            const PageTitle('Invoices', sub: 'Everything you have billed, and what is still owed.'),
+            const PageHeader(title: 'Every invoice'),
             Align(
               alignment: Alignment.centerLeft,
               child: Segmented(
@@ -52,7 +59,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
                 onChanged: (v) => setState(() => _tab = v),
               ),
             ),
-            ZSearchField(hint: 'Search invoice, order or customer…', onChanged: (v) => setState(() => _q = v.trim())),
+            ZSearchField(controller: _find, hint: 'Search invoice, order or customer…', onChanged: (v) => setState(() => _q = v.trim())),
             DataCards<Map>(
               rows: all.where(_show).toList(),
               empty: const EmptyState(icon: 'receipt', title: 'No invoices here'),

@@ -5,10 +5,13 @@ import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
+import '../ui/rows.dart';
 import 'books.dart' show saveDownload;
+import 'money_parts.dart';
 import 'page.dart';
 import 'records.dart' show gapCol, mutedText, numOf;
 import 'router.dart' show openHref;
+import 'take_payment.dart' show MoneyLines;
 
 // ───────────────────────────── shared (PayrollHome.jsx / RunView.jsx) ─────────────────────────────
 
@@ -16,20 +19,26 @@ const _runTone = {
   'draft': 'neutral',
   'pending_approval': 'warning',
   'approved': 'info',
-  'paying': 'primary',
+  'paying': 'warning',
   'paid': 'success',
   'cancelled': 'danger',
 };
 const _runLabel = {
   'draft': 'Draft',
-  'pending_approval': 'Awaiting approval',
-  'approved': 'Approved',
-  'paying': 'Paying',
+  'pending_approval': 'Needs approval',
+  'approved': 'To pay',
+  'paying': 'Being paid',
   'paid': 'Paid',
   'cancelled': 'Cancelled',
 };
-const _lineTone = {'pending': 'neutral', 'queued': 'primary', 'paid': 'success', 'failed': 'danger', 'skipped': 'neutral'};
-const _lineLabel = {'pending': 'To pay', 'queued': 'Sent to bank', 'paid': 'Paid', 'failed': 'Failed', 'skipped': 'Nothing to pay'};
+const _state = {
+  'draft': ('Not sent for approval yet', 'neutral'),
+  'pending_approval': ('Waiting for approval', 'warning'),
+  'approved': ('Approved, not paid yet', 'info'),
+  'paying': ('Being paid', 'warning'),
+  'paid': ('Paid', 'success'),
+  'cancelled': ('Cancelled', 'neutral'),
+};
 
 /// Kobo as naira (the website's `naira(k(v))`).
 String _k(dynamic kobo) => naira(((kobo as num?) ?? 0) / 100);
@@ -64,18 +73,8 @@ Widget _label(BuildContext context, String t) => Text(
   style: T.sm.copyWith(fontWeight: FontWeight.w500, color: C.of(context).fg),
 );
 
-/// Posts to a payroll endpoint and toasts the server's message (or [done]); returns the answer, or null when it failed.
-Future<Map?> _post(BuildContext context, String path, Map<String, dynamic> body, [String done = 'Saved.']) async {
-  try {
-    final r = await ApiScope.read(context).post(path, body);
-    final m = Map.from(r);
-    if (context.mounted) toast(context, '${m['message'] ?? done}');
-    return m;
-  } catch (e) {
-    if (context.mounted) toast(context, e.toString(), error: true);
-    return null;
-  }
-}
+/// Posts to a payroll endpoint, with the sound and the words for how it went; null when it was refused.
+Future<Map?> _post(BuildContext context, String path, Map<String, dynamic> body, [String? done]) => send(context, path, body, done);
 
 // ───────────────────────────── /admin/payroll ─────────────────────────────
 
@@ -124,7 +123,7 @@ class _PayrollPageState extends State<PayrollPage> {
   List<_Rule>? _rules;
   List<_Band> _bands = [];
   final _taxLabel = TextEditingController();
-  String _approvals = '2';
+  String _approvals = '1';
   bool _saving = false;
 
   @override
@@ -146,7 +145,7 @@ class _PayrollPageState extends State<PayrollPage> {
     _rules = [for (final r in List<Map>.from(cfg['deductions'] ?? const [])) _Rule(r)];
     _bands = [for (final b in List<Map>.from(cfg['taxBands'] ?? const [])) _Band(b)];
     _taxLabel.text = '${cfg['taxLabel'] ?? ''}';
-    _approvals = '${cfg['approvalsRequired'] ?? 2}';
+    _approvals = '${cfg['approvalsRequired'] ?? 1}';
   }
 
   @override
@@ -156,15 +155,17 @@ class _PayrollPageState extends State<PayrollPage> {
     builder: (context, d, reload) {
       final canPrepare = d['canPrepare'] == true, canApprove = d['canApprove'] == true;
       _initRules(Map.from(d['config'] ?? const {}));
-      final tabs = [('runs', 'Pay runs'), if (canPrepare) ('profiles', 'Staff pay profiles'), if (canApprove) ('rules', 'Rules')];
+      final tabs = [('runs', 'Months'), if (canPrepare) ('profiles', 'People'), if (canApprove) ('rules', 'Rules')];
       final tab = tabs.any((t) => t.$1 == _tab) ? _tab : 'runs';
       return [
-        const PageTitle('Payroll', sub: 'Prepare, approve and pay salaries. Every step is recorded.'),
-        Segmented(items: tabs, current: tab, onChanged: (t) => setState(() => _tab = t)),
+        PageHeader(title: 'Payroll', actions: [
+          if (canPrepare) ZButton('Prepare pay', icon: 'plus', onPressed: () => _newRun(context, d, reload)),
+        ]),
+        if (tabs.length > 1) Segmented(items: tabs, current: tab, onChanged: (t) => setState(() => _tab = t)),
         switch (tab) {
           'profiles' => _profiles(context, d, reload),
           'rules' => _rulesTab(context),
-          _ => _runs(context, d, canPrepare),
+          _ => _runs(context, d, reload),
         },
       ];
     },
@@ -172,35 +173,39 @@ class _PayrollPageState extends State<PayrollPage> {
 
   // ───── Pay runs ─────
 
-  Widget _runs(BuildContext context, Map d, bool canPrepare) => gapCol([
-    if (canPrepare)
-      Align(
-        alignment: Alignment.centerRight,
-        child: ZButton('New pay run', icon: 'plus', size: 'sm', onPressed: () => _newRun(context, d)),
-      ),
-    DataCards<Map>(
-      rows: List<Map>.from(d['runs'] ?? const []),
-      empty: const EmptyState(icon: 'wallet', title: 'No pay runs yet', body: 'Set up staff pay profiles, then create the first run.'),
-      columns: [
-        (label: 'Run', cell: (r) => LinkText('${r['label']}', onTap: () => openHref(context, '/admin/payroll/${r['id']}'))),
-        (label: 'Staff', cell: (r) => Text('${r['count']}')),
-        (label: 'Gross', cell: (r) => Text(_k(r['gross']))),
-        (label: 'Net pay', cell: (r) => Text(_k(r['net']))),
-        (label: 'Status', cell: (r) => StatusPill(_runLabel['${r['status']}'] ?? '${r['status']}', tone: _runTone['${r['status']}'] ?? 'neutral')),
-      ],
-    ),
-  ], 16);
+  Widget _runs(BuildContext context, Map d, Future<void> Function() reload) {
+    final runs = List<Map>.from(d['runs'] ?? const []);
+    if (runs.isEmpty) {
+      return const EmptyState(
+          icon: 'wallet', title: 'Nobody has been paid here yet', body: 'Add each person’s pay and bank under People, then prepare the month.');
+    }
+    return Items(children: [
+      for (final r in runs)
+        Item(
+          icon: 'wallet',
+          title: '${r['title']}',
+          sub: '${r['count']} ${r['count'] == 1 ? 'person' : 'people'}',
+          value: _k(r['net']),
+          status: _runLabel['${r['status']}'],
+          statusTone: _runTone['${r['status']}'] ?? 'neutral',
+          onTap: () async {
+            await openHref(context, '/admin/payroll/${r['id']}');
+            await reload();
+          },
+        ),
+    ]);
+  }
 
-  Future<void> _newRun(BuildContext context, Map d) async {
+  Future<void> _newRun(BuildContext context, Map d, Future<void> Function() reload) async {
     final months = optsFrom(d['months']);
     var month = '${d['currentMonth'] ?? months.firstOrNull?.value ?? ''}';
     String? id;
     final ok = await actionDrawer(
       context,
-      title: 'New pay run',
-      submit: 'Create run',
+      title: 'Prepare pay',
+      submit: 'Prepare',
       run: (ctx) async {
-        final r = await _post(ctx, '/api/admin/payroll', {'action': 'run.create', 'month': month}, 'Pay run created.');
+        final r = await _post(ctx, '/api/admin/payroll', {'action': 'run.create', 'month': month}, 'Prepared. Check it, then ask for approval.');
         id = r?['id']?.toString();
         return r != null;
       },
@@ -209,56 +214,41 @@ class _PayrollPageState extends State<PayrollPage> {
           label: 'Month',
           child: ZSelect(value: month, title: 'Month', options: months, onChanged: (v) => set(() => month = v)),
         ),
-        mutedText(ctx, 'Everyone with an active pay profile is added. You can adjust bonuses and deductions before submitting.'),
+        mutedText(ctx, 'Everyone with pay set up is added. You can change one person’s pay before asking for approval.'),
       ]),
     );
-    if (ok && id != null && context.mounted) openHref(context, '/admin/payroll/$id');
+    if (ok && id != null && context.mounted) {
+      await openHref(context, '/admin/payroll/$id');
+      await reload();
+    }
   }
 
   // ───── Staff pay profiles ─────
 
-  Widget _profiles(BuildContext context, Map d, Future<void> Function() reload) {
-    final c = C.of(context);
-    return gapCol([
-      mutedText(
-        context,
-        'Monthly basic pay, allowances and bank details for each person. Bank details are visible only to people who prepare payroll.',
-      ),
-      for (final s in List<Map>.from(d['staff'] ?? const []))
-        () {
-          final p = s['profile'] is Map ? Map.from(s['profile']) : null;
-          final bank = p?['bank'] is Map ? Map.from(p!['bank']) : null;
-          final acct = '${bank?['accountNumber'] ?? ''}';
-          final sub =
-              '${((p?['basic'] as num?) ?? 0) != 0 ? '${naira(p!['basic'] as num)} basic' : 'No pay profile'}'
-              '${acct.isNotEmpty ? ' · ${'${bank?['bankName'] ?? ''}'.isEmpty ? 'Bank' : bank!['bankName']} ••••${acct.substring(acct.length > 4 ? acct.length - 4 : 0)}' : ''}';
-          return ZCard(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${s['name']}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: T.base.copyWith(color: c.fg),
-                      ),
-                      Text(sub, style: T.sm.copyWith(color: c.muted)),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                if (p?['active'] == false) ...[const StatusPill('Inactive', dot: false), const SizedBox(width: 8)],
-                ZButton(p != null ? 'Edit' : 'Set up', size: 'sm', variant: BtnVariant.soft, onPressed: () => _profile(context, d, s, reload)),
-              ],
-            ),
-          );
-        }(),
-    ], 12);
-  }
+  Widget _profiles(BuildContext context, Map d, Future<void> Function() reload) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Items(children: [
+          for (final s in List<Map>.from(d['staff'] ?? const []))
+            () {
+              final p = s['profile'] as Map?, bank = p?['bank'] as Map?, basic = (p?['basic'] as num?) ?? 0;
+              final name = '${bank?['bankName'] ?? ''}';
+              return Item(
+                icon: 'user',
+                title: '${s['name']}',
+                sub: '${bank?['accountNumber'] ?? ''}'.isEmpty
+                    ? 'No bank account yet'
+                    : '${name.isEmpty ? 'Bank' : name}, ${bank!['confirmed'] == true ? 'name confirmed' : 'name not checked'}',
+                value: basic > 0 ? naira(basic) : null,
+                status: basic <= 0 ? 'Add pay' : (p?['active'] == false ? 'Not paid here' : null),
+                statusTone: basic <= 0 ? 'warning' : 'neutral',
+                onTap: () => _profile(context, d, s, reload),
+              );
+            }(),
+        ]),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 16, 8, 0),
+          child: Text('Only people who prepare payroll see these bank details.', style: T.sm.copyWith(fontSize: 13, color: C.of(context).muted)),
+        ),
+      ]);
 
   Future<void> _profile(BuildContext context, Map d, Map s, Future<void> Function() reload) async {
     final p = s['profile'] is Map ? Map.from(s['profile']) : <String, dynamic>{};
@@ -284,7 +274,7 @@ class _PayrollPageState extends State<PayrollPage> {
     ];
     final ok = await actionDrawer(
       context,
-      title: 'Pay profile: ${s['name']}',
+      title: '${s['name']}’s pay',
       submit: 'Save',
       run: (ctx) async {
         final hasBank = acct.text.isNotEmpty || bankCode.text.isNotEmpty;
@@ -358,6 +348,7 @@ class _PayrollPageState extends State<PayrollPage> {
                   value: bankCode.text,
                   title: 'Bank',
                   placeholder: 'Choose the bank',
+                  search: true,
                   options: banks!,
                   onChanged: (v) => set(() {
                     bankCode.text = v;
@@ -384,29 +375,7 @@ class _PayrollPageState extends State<PayrollPage> {
                   set(() {});
                 },
               ),
-              if (paystack)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: ZButton(
-                    'Check account',
-                    size: 'sm',
-                    variant: BtnVariant.soft,
-                    onPressed: acct.text.length != 10 || bankCode.text.isEmpty
-                        ? null
-                        : () async {
-                            try {
-                              final r = await ApiScope.read(ctx)
-                                  .post('/api/admin/payroll/verify', {'accountNumber': acct.text, 'bankCode': bankCode.text});
-                              final name = '${(r as Map)['accountName'] ?? ''}';
-                              set(() => acctName.text = name);
-                              if (ctx.mounted) toast(ctx, 'Account name: $name');
-                            } catch (e) {
-                              if (ctx.mounted) toast(ctx, e.toString(), error: true);
-                            }
-                          },
-                  ),
-                ),
-              ZInput(controller: acctName, hint: 'Account name'),
+              mutedText(ctx, paystack ? 'The bank confirms the name when you save.' : 'The name is checked once Paystack is set up.'),
             ], 12),
           ),
           Field(
@@ -539,8 +508,8 @@ class _PayrollPageState extends State<PayrollPage> {
       ]),
       ZCard(
         child: Field(
-          label: 'Approvals needed before a run can be paid',
-          hint: 'The person who prepared a run can never approve it.',
+          label: 'How many people must approve pay',
+          hint: 'The person who prepared it can never approve it.',
           child: ZSelect(
             value: _approvals,
             title: 'Approvals',
@@ -576,160 +545,206 @@ class _PayrollPageState extends State<PayrollPage> {
 
 // ───────────────────────────── /admin/payroll/{id} ─────────────────────────────
 
-/// One pay run (RunView.jsx). Data: GET /api/app/payroll/{id} (loadPayRun). Writes: POST /api/admin/payroll.
-class PayRunPage extends StatelessWidget {
+/// One month's pay (RunView.jsx, approved 27 Dec 2026): who gets what, a second person's yes with their code, then
+/// Paystack pays each person once. Data: GET /api/app/payroll/{id}. Writes: POST /api/admin/payroll.
+class PayRunPage extends StatefulWidget {
   const PayRunPage({super.key, required this.id});
   final String id;
+  @override
+  State<PayRunPage> createState() => _PayRunPageState();
+}
+
+class _PayRunPageState extends State<PayRunPage> {
+  final _page = GlobalKey<DataPageState>();
+  String _busy = '';
+
+  Future<Map?> _call(BuildContext ctx, Map<String, dynamic> b, [String? done]) async {
+    final r = await _post(ctx, '/api/admin/payroll', {'id': widget.id, ...b}, done);
+    if (r != null) await _page.currentState?.reload();
+    return r;
+  }
+
+  Future<void> _press(Map<String, dynamic> b, [String? done]) async {
+    setState(() => _busy = '${b['action']}');
+    await _call(context, b, done);
+    if (mounted) setState(() => _busy = '');
+  }
+
+  // Approving and paying both need the second sign-in step, like any other money that leaves.
+  Future<void> _withCode(Map d, {required bool pay}) async {
+    final run = d['run'] as Map, hero = d['hero'] as Map, short = (hero['short'] as num?) ?? 0;
+    final more = !pay && (run['approvals'] as List).length + 1 < ((d['required'] as num?) ?? 1);
+    var said = '';
+    final ok = await askCode(context,
+        title: more ? 'Approve this pay?' : 'Pay ${naira(hero['amount'] as num?)} now?',
+        text: d['paystack'] != true
+            ? 'Payslips are made. Then Finance pays with the bank file.'
+            : short > 0
+                ? 'Paystack is short by ${naira(short)}, so nobody is paid until it is added.'
+                : '${'${hero['label']}'.replaceFirst('To pay ', '')}, from Paystack. It cannot be called back.',
+        label: 'Code from your authenticator app',
+        action: pay ? 'Pay now' : 'Approve',
+        run: (code) async => said =
+            '${(await ApiScope.read(context).post('/api/admin/payroll', pay ? {'id': widget.id, 'action': 'run.disburse', 'method': 'paystack', 'code': code} : {'id': widget.id, 'action': 'run.approve', 'code': code}))['message'] ?? 'Saved.'}');
+    if (!mounted) return;
+    if (ok) toast(context, said);
+    await _page.currentState?.reload();
+  }
+
+  Future<void> _sendBack(Map run) async {
+    final note = await promptSheet(context, title: 'Send it back?', label: 'What should ${run['createdBy']} change?', confirmLabel: 'Send back');
+    if (note != null && mounted) await _press({'action': 'run.return', 'note': note});
+  }
+
+  Future<void> _submit() async {
+    if (await confirmSheet(context,
+            title: 'Ask for approval?',
+            message: 'Each account name is checked with the bank first. You can take it back until it is approved.',
+            confirmLabel: 'Ask for approval') &&
+        mounted) {
+      await _press({'action': 'run.submit'}, 'Sent for approval.');
+    }
+  }
+
+  Future<void> _cancel() async {
+    if (await confirmSheet(context,
+            title: 'Cancel this pay run?',
+            message: 'Nobody is paid. You can prepare the month again.',
+            confirmLabel: 'Cancel the run',
+            cancelLabel: 'Keep it',
+            danger: true) &&
+        mounted) {
+      await _press({'action': 'run.cancel'}, 'Cancelled. Nobody was paid.');
+    }
+  }
+
+  Future<void> _byHand() async {
+    final ref = await promptSheet(context,
+        title: 'Mark everyone as paid?', message: 'Only after you have paid them another way.', label: 'Reference (optional)', confirmLabel: 'Mark as paid');
+    if (ref != null && mounted) await _press({'action': 'run.disburse', 'method': 'manual', 'reference': ref});
+  }
+
+  static int _count(Map run, List<String> st) => List<Map>.from(run['lines'] ?? const [])
+      .where((l) => st.contains(l['payStatus']) && (((l['calc'] as Map?)?['net'] as num?) ?? 0) > 0)
+      .length;
+  static bool _decides(Map d) {
+    final run = d['run'] as Map;
+    return run['status'] == 'pending_approval' &&
+        d['canApprove'] == true &&
+        run['createdByUid'] != d['meUid'] &&
+        !List<Map>.from(run['approvals'] ?? const []).any((a) => a['uid'] == d['meUid']);
+  }
+
+  Widget? _foot(Map d) {
+    final run = d['run'] as Map, status = '${run['status']}', hero = d['hero'] as Map;
+    final released = status == 'approved' || status == 'paying', free = _busy.isEmpty, blocked = d['needsSecondStep'] == true;
+    final toPay = _count(run, ['pending', 'failed']), withPaystack = _count(run, ['sending', 'queued']);
+    final canPay = d['canDisburse'] == true || d['canApprove'] == true, paystack = d['paystack'] == true;
+    if (_decides(d)) {
+      return FootBar([
+        ZButton('Send back', block: true, variant: BtnVariant.outline, loading: _busy == 'run.return', onPressed: free ? () => _sendBack(run) : null),
+        ZButton('Approve', block: true, onPressed: free && !blocked ? () => _withCode(d, pay: false) : null),
+      ]);
+    }
+    if (status == 'draft' && d['canPrepare'] == true) {
+      return FootBar([
+        ZButton('Cancel run', block: true, variant: BtnVariant.outline, loading: _busy == 'run.cancel', onPressed: free ? _cancel : null),
+        ZButton('Ask for approval', block: true, loading: _busy == 'run.submit', onPressed: free ? _submit : null),
+      ]);
+    }
+    if (status == 'pending_approval' && run['createdByUid'] == d['meUid']) {
+      return FootBar([
+        ZButton('Take it back',
+            block: true, variant: BtnVariant.outline, loading: _busy == 'run.return', onPressed: free ? () => _press({'action': 'run.return'}) : null),
+      ]);
+    }
+    if (released && paystack && toPay > 0 && canPay) {
+      return FootBar([
+        ZButton(_count(run, ['failed']) > 0 ? 'Try the failed ones again' : 'Pay now',
+            block: true, onPressed: free && !blocked && ((hero['short'] as num?) ?? 0) <= 0 ? () => _withCode(d, pay: true) : null),
+      ]);
+    }
+    if (released && paystack && withPaystack > 0 && d['canDisburse'] == true) {
+      return FootBar([
+        ZButton('Check again',
+            icon: 'refresh', block: true, variant: BtnVariant.outline, loading: _busy == 'run.check', onPressed: free ? () => _press({'action': 'run.check'}) : null),
+      ]);
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) => DataPage(
-    path: '/admin/payroll',
-    load: (ctx) async => Map<String, dynamic>.from(await ApiScope.read(ctx).get('/api/app/payroll/$id') as Map),
-    builder: (context, d, reload) {
-      final c = C.of(context);
-      final run = Map<String, dynamic>.from(d['run'] ?? const {});
-      final status = '${run['status']}';
-      final totals = Map.from(run['totals'] ?? const {});
-      final canPrepare = d['canPrepare'] == true, canApprove = d['canApprove'] == true, canDisburse = d['canDisburse'] == true;
-      final paystack = d['paystack'] == true;
-      final approvals = List<Map>.from(run['approvals'] ?? const []);
-      final mine = run['createdByUid'] == d['meUid'];
-      final approved = approvals.any((a) => a['uid'] == d['meUid']);
-      final lines = List<Map>.from(run['lines'] ?? const []);
-      Future<Map?> call(BuildContext ctx, Map<String, dynamic> b, [String done = 'Saved.']) async {
-        final r = await _post(ctx, '/api/admin/payroll', {'id': run['id'], ...b}, done);
-        if (r != null) await reload();
-        return r;
-      }
-
-      final cancel = ZButton('Cancel run', variant: BtnVariant.outline, onPressed: () => call(context, {'action': 'run.cancel'}, 'Run cancelled.'));
-      final buttons = <Widget>[
-        if (status == 'draft' && canPrepare) ...[
-          ZButton(
-            'Submit for approval',
-            onPressed: () async {
-              if (await confirmSheet(
-                    context,
-                    title: 'Submit for approval?',
-                    message: 'You will not be able to change the figures after this.',
-                    confirmLabel: 'Submit',
-                  ) &&
-                  context.mounted) {
-                await call(context, {'action': 'run.submit'}, 'Submitted for approval.');
-              }
-            },
-          ),
-          cancel,
-        ],
-        if (status == 'pending_approval' && canApprove) ...[
-          ZButton('Approve', icon: 'check', onPressed: mine || approved ? null : () => call(context, {'action': 'run.approve'})),
-          if (mine || approved)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(
-                mine ? 'You prepared this run, so another person must approve it.' : 'You have already approved.',
-                style: T.sm.copyWith(color: c.muted),
-              ),
-            ),
-        ],
-        if (status == 'pending_approval' && canPrepare) cancel,
-        if ((status == 'approved' || status == 'paying') && canDisburse) ...[
-          if (paystack)
-            ZButton(
-              status == 'paying' ? 'Retry failed payments' : 'Pay with Paystack',
-              icon: 'wallet',
-              onPressed: () async {
-                if (await confirmSheet(
-                      context,
-                      title: 'Pay ${_k(totals['net'])} through Paystack?',
-                      message: 'Each person is paid to their saved bank account. Check the totals first. This cannot be undone.',
-                      confirmLabel: 'Send payments',
-                    ) &&
-                    context.mounted) {
-                  await call(context, {'action': 'run.disburse', 'method': 'paystack'});
-                }
-              },
-            ),
-          ZButton(
-            'Mark all as paid',
-            variant: BtnVariant.outline,
-            onPressed: () async {
-              final ref = await promptSheet(
-                context,
-                title: 'Mark everyone as paid?',
-                message: 'Use this after you have paid with the bank file or another method.',
-                label: 'Reference (optional)',
-                confirmLabel: 'Mark as paid',
-              );
-              if (ref != null && context.mounted) await call(context, {'action': 'run.disburse', 'method': 'manual', 'reference': ref});
-            },
-          ),
-        ],
-        if ((status == 'approved' || status == 'paying' || status == 'paid') && (canDisburse || canApprove))
-          ZButton(
-            'Bank file (CSV)',
-            icon: 'download',
-            variant: BtnVariant.outline,
-            onPressed: () => saveDownload(context, '/api/admin/payroll/${run['id']}/csv'),
-          ),
-      ];
+    key: _page,
+    path: '/admin/payroll/run',
+    load: (ctx) async => Map<String, dynamic>.from(await ApiScope.read(ctx).get('/api/app/payroll/${widget.id}') as Map),
+    foot: (context, d, _) => _foot(d),
+    builder: (context, d, _) {
+      final run = Map<String, dynamic>.from(d['run'] ?? const {}), hero = d['hero'] as Map, status = '${run['status']}';
+      final totals = Map.from(run['totals'] ?? const {}), waits = status == 'pending_approval', decides = _decides(d);
+      final released = status == 'approved' || status == 'paying', paystack = d['paystack'] == true, required = ((d['required'] as num?) ?? 1).toInt();
+      final toPay = _count(run, ['pending', 'failed']);
+      final (word, tone) = _state[status] ?? _state['draft']!;
+      final deductions = (totals['deductions'] as num?) ?? 0, employer = (totals['employer'] as num?) ?? 0;
       return [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            PageHeader(title: '${run['label']}', sub: 'Payroll', back: true),
-          ],
-        ),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            StatusPill(_runLabel[status] ?? status, tone: _runTone[status] ?? 'neutral'),
-            Text(
-              'Prepared by ${run['createdBy'] ?? ''}${status == 'pending_approval' ? ' · approvals ${approvals.length} of ${d['required']}' : ''}',
-              style: T.sm.copyWith(color: c.muted),
-            ),
-          ],
-        ),
-        gapCol([
-          for (final (l, k) in [('Gross pay', 'gross'), ('Deductions', 'deductions'), ('Net pay', 'net'), ('Employer cost on top', 'employer')])
-            ZCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(l, style: T.sm.copyWith(color: c.muted)),
-                  Text(_k(totals[k]), style: T.x2.copyWith(color: c.ink)),
-                ],
-              ),
-            ),
-        ], 16),
-        if (buttons.isNotEmpty) Wrap(spacing: 12, runSpacing: 12, children: buttons),
-        if ((status == 'approved' || status == 'paying') && !paystack)
-          _note(context, 'Paystack is not connected, so use the bank file and then mark the run as paid.', 'info', tight: true),
-        DataCards<Map>(
-          rows: lines,
-          columns: [
-            (label: 'Staff', cell: (l) => LinkText('${l['name']}', onTap: () => _line(context, d, run, l, call))),
-            (label: 'Charged to', cell: (l) => Text('${l['division'] ?? ''}')),
-            (label: 'Gross', cell: (l) => Text(_k((l['calc'] as Map?)?['gross']))),
-            (label: 'Deductions', cell: (l) => Text(_k((l['calc'] as Map?)?['totalDeductions']))),
-            (label: 'Net', cell: (l) => Text(_k((l['calc'] as Map?)?['net']))),
-            (
-              label: 'Bank',
-              cell: (l) {
-                final b = l['bank'] is Map ? Map.from(l['bank']) : null;
-                final n = '${b?['accountNumber'] ?? ''}';
-                if (n.isEmpty) return Text('Missing', style: TextStyle(color: toneColorsOf(context, 'danger').$2));
-                return Text('${'${b?['bankName'] ?? ''}'.isEmpty ? 'Bank' : b!['bankName']} ••••${n.substring(n.length > 4 ? n.length - 4 : 0)}');
+        PageHeader(title: '${d['title']}', sub: 'Prepared by ${run['createdBy'] ?? ''}'),
+        HeroCard(label: '${hero['label']}', amount: hero['amount'] as num?, note: hero['note'] as String?),
+        if (!waits && status != 'paid') Align(alignment: Alignment.centerLeft, child: StatusPill(word, tone: tone)),
+        if (status == 'draft' && '${d['returnNote'] ?? ''}'.isNotEmpty) WarnCard('Sent back. ${d['returnNote']}'),
+        Items(children: [
+          for (final r in List<Map>.from(d['rows'] ?? const []))
+            Item(
+              icon: 'user',
+              title: '${r['name']}',
+              sub: '${r['sub']}',
+              value: naira(r['net'] as num?),
+              status: r['status'] as String?,
+              statusTone: '${r['tone'] ?? 'neutral'}',
+              onTap: () {
+                final l = List<Map>.from(run['lines'] ?? const []).where((x) => x['uid'] == r['uid']).firstOrNull;
+                if (l != null) _line(context, d, run, l);
               },
             ),
-            (
-              label: 'Payment',
-              cell: (l) => StatusPill(_lineLabel['${l['payStatus']}'] ?? '${l['payStatus']}', tone: _lineTone['${l['payStatus']}'] ?? 'neutral'),
+        ]),
+        if (deductions != 0 || employer != 0)
+          linesCard(MoneyLines([
+            ('Pay before deductions', _k(totals['gross']), false),
+            ('Deductions', _k(deductions), false),
+            if (employer != 0) ('The company pays on top', _k(employer), false),
+          ])),
+        if (waits && !decides) ...[
+          if (required > 1)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text('${(run['approvals'] as List? ?? const []).length} of $required approvals so far.',
+                  style: T.sm.copyWith(fontSize: 13, color: C.of(context).muted)),
             ),
-          ],
-        ),
+          ApproverCard(
+              names: List<String>.from(d['approvers'] ?? const []), note: 'Nobody is paid before that', nobody: 'Nobody else can approve pay yet.'),
+        ],
+        if (released && !paystack)
+          const WarnCard('Paystack is not set up to send money yet. Pay with the bank file, then mark the run as paid.'),
+        if (d['needsSecondStep'] == true && (decides || (released && paystack && toPay > 0)))
+          WarnCard('Before you can approve or pay, turn on your second sign-in step.', link: 'Turn it on', onLink: () async {
+            await openHref(context, '/admin/security');
+            await _page.currentState?.reload();
+          }),
+        if (status != 'paid' && status != 'cancelled')
+          const Hint('Each person is paid once. If one payment is slow, it is checked with Paystack before anyone can try again.', icon: 'shield'),
+        if (released && (d['canDisburse'] == true || d['canApprove'] == true))
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Head('Another way', top: 10),
+            Items(children: [
+              Item(
+                icon: 'file',
+                title: 'Bank file',
+                sub: 'Names, accounts and amounts, to pay from the bank’s own app',
+                onTap: () => saveDownload(context, '/api/admin/payroll/${widget.id}/csv'),
+              ),
+              if (d['canDisburse'] == true && toPay > 0)
+                Item(icon: 'check', title: 'Mark everyone as paid', sub: 'After paying them another way', onTap: _byHand),
+            ]),
+          ]),
       ];
     },
   );
@@ -740,8 +755,8 @@ class PayRunPage extends StatelessWidget {
     Map d,
     Map run,
     Map l,
-    Future<Map?> Function(BuildContext ctx, Map<String, dynamic> b, [String done]) call,
   ) async {
+    final call = _call;
     final calc = Map.from(l['calc'] ?? const {});
     final draft = run['status'] == 'draft' && d['canPrepare'] == true;
     final adj = [
@@ -757,72 +772,45 @@ class PayRunPage extends StatelessWidget {
       context,
       title: '${l['name']}',
       body: (ctx) {
-        final c = C.of(ctx);
-        Widget dl(List<Widget> rows) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(color: c.panel.withValues(alpha: .5), borderRadius: BorderRadius.circular(16)),
-          child: Column(
-            children: [
-              for (final (i, r) in rows.indexed)
-                Container(
-                  decoration: BoxDecoration(
-                    border: i == 0 ? null : Border(top: BorderSide(color: c.line)),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: r,
-                ),
-            ],
-          ),
-        );
-        Widget row(String a, String b, {TextStyle? big}) => Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Text(a, style: T.sm.copyWith(color: c.fg)),
-            ),
-            const SizedBox(width: 12),
-            Text(b, style: big ?? T.sm.copyWith(color: c.fg)),
-          ],
-        );
-        final earnings = [
-          ('Basic pay', calc['basic']),
-          for (final a in List<Map>.from(l['allowances'] ?? const [])) ('${a['label']}', ((a['amount'] as num?) ?? 0) * 100),
-          for (final a in List<Map>.from(l['adjustments'] ?? const []))
-            if (a['kind'] == 'earning') ('${a['label']} (extra)', ((a['amount'] as num?) ?? 0) * 100),
-        ];
-        final deductions = List<Map>.from(calc['deductions'] ?? const []);
+        final bank = l['bank'] as Map?;
         final employer = List<Map>.from(calc['employer'] ?? const []);
         final canMarkPaid =
             (run['status'] == 'approved' || run['status'] == 'paying') &&
             d['canDisburse'] == true &&
-            ['pending', 'failed', 'queued'].contains(l['payStatus']) &&
+            ['pending', 'failed'].contains(l['payStatus']) &&
             ((calc['net'] as num?) ?? 0) > 0;
         return StatefulBuilder(
           builder: (ctx, set) => gapCol([
-            dl([for (final (a, v) in earnings) row(a, _k(v)), row('Gross pay', _k(calc['gross']))]),
-            dl([
-              if (deductions.isEmpty) Text('No deductions.', style: T.sm.copyWith(color: c.muted)),
-              for (final x in deductions) row('${x['label']}', '−${_k(x['amount'])}'),
-              row('Net pay', _k(calc['net']), big: T.lg.copyWith(color: c.fg)),
+            MoneyLines([
+              ('Basic pay', _k(calc['basic']), false),
+              for (final a in List<Map>.from(l['allowances'] ?? const [])) ('${a['label']}', naira(a['amount'] as num?), false),
+              for (final a in List<Map>.from(l['adjustments'] ?? const []))
+                if (a['kind'] == 'earning') ('${a['label']} (extra)', naira(a['amount'] as num?), false),
+              for (final x in List<Map>.from(calc['deductions'] ?? const [])) ('${x['label']}', '−${_k(x['amount'])}', false),
+              ('They receive', _k(calc['net']), false),
+              if ('${bank?['accountNumber'] ?? ''}'.isNotEmpty) ...[
+                ('Account', '${bank!['bankName'] ?? 'Bank'}, ${bank['accountNumber']}', false),
+                if ('${bank['accountName'] ?? ''}'.isNotEmpty) ('Name at the bank', '${bank['accountName']}', false),
+              ],
             ]),
             if (employer.isNotEmpty)
-              mutedText(ctx, 'Paid by the company on top: ${employer.map((e) => '${e['label']} ${_k(e['amount'])}').join(', ')}'),
+              mutedText(ctx, 'The company pays on top: ${employer.map((e) => '${e['label']} ${_k(e['amount'])}').join(', ')}'),
             if (l['error'] != null) _note(ctx, '${l['error']}', 'danger', tight: true, radius: 12),
             if (draft)
               gapCol([
-                _label(ctx, 'One-off adjustments this month'),
+                _label(ctx, 'Only this month'),
                 for (final (i, a) in adj.indexed)
                   _panel(
                     ctx,
                     gapCol([
-                      ZInput(controller: a.label, hint: 'e.g. Bonus'),
+                      ZInput(controller: a.label, hint: 'Bonus'),
                       ZInput(controller: a.amount, hint: '₦', keyboard: const TextInputType.numberWithOptions(decimal: true)),
                       ZSelect(
                         value: a.kind[0],
                         title: 'Kind',
                         options: const [
                           (value: 'earning', label: 'Extra pay'),
-                          (value: 'deduction', label: 'Deduction'),
+                          (value: 'deduction', label: 'Take off'),
                           (value: 'advance', label: 'Loan repayment'),
                         ],
                         onChanged: (v) => set(() => a.kind[0] = v),
@@ -852,7 +840,7 @@ class PayRunPage extends StatelessWidget {
                       onPressed: () => set(() => adj.add((label: TextEditingController(), amount: TextEditingController(), kind: ['earning']))),
                     ),
                     ZButton(
-                      'Save adjustments',
+                      'Save',
                       size: 'sm',
                       onPressed: () async {
                         final r = await call(ctx, {
@@ -868,20 +856,20 @@ class PayRunPage extends StatelessWidget {
                                   if (a.kind[0] != 'earning') 'type': a.kind[0] == 'advance' ? 'advance' : 'other',
                                 },
                           ],
-                        }, 'Adjustments saved.');
+                        }, 'Saved.');
                         if (r != null && ctx.mounted) Navigator.of(ctx).pop();
                       },
                     ),
                     ZButton(
-                      'Remove from run',
+                      'Leave out this month',
                       size: 'sm',
                       variant: BtnVariant.ghost,
                       onPressed: lines.length < 2
                           ? null
                           : () async {
-                              if (await confirmSheet(ctx, title: 'Remove ${l['name']} from this run?', confirmLabel: 'Remove', danger: true) &&
+                              if (await confirmSheet(ctx, title: 'Leave ${l['name']} out this month?', confirmLabel: 'Leave out', danger: true) &&
                                   ctx.mounted) {
-                                final r = await call(ctx, {'action': 'run.remove', 'uid': l['uid']}, 'Removed from the run.');
+                                final r = await call(ctx, {'action': 'run.remove', 'uid': l['uid']}, 'Left out of this month.');
                                 if (r != null && ctx.mounted) Navigator.of(ctx).pop();
                               }
                             },
@@ -893,13 +881,14 @@ class PayRunPage extends StatelessWidget {
               Align(
                 alignment: Alignment.centerLeft,
                 child: ZButton(
-                  'Mark as paid manually',
+                  'Mark as paid another way',
                   size: 'sm',
                   variant: BtnVariant.outline,
                   onPressed: () async {
                     final ref = await promptSheet(
                       ctx,
                       title: 'Mark ${l['name']} as paid?',
+                      message: 'Only after you have paid them another way.',
                       label: 'Reference (optional)',
                       confirmLabel: 'Mark as paid',
                     );

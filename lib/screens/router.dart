@@ -1,5 +1,6 @@
 import 'admin_system.dart';
 import 'cash.dart';
+import 'spending.dart';
 import 'staff.dart';
 import 'docs.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,10 +10,12 @@ import '../ui/motion.dart';
 import 'content.dart';
 import 'home.dart';
 import 'books.dart';
+import 'divisions.dart';
 import 'finance.dart';
 import 'finance_desks.dart';
 import 'invoices.dart';
 import 'records.dart';
+import 'reports.dart';
 import 'inventory.dart';
 import 'inbox.dart';
 import 'jobs.dart';
@@ -22,11 +25,13 @@ import 'customers.dart';
 import 'settings.dart';
 import 'hand_over.dart';
 import 'payroll.dart';
+import 'paystack.dart';
 import 'aid.dart';
 import 'governance.dart';
 import 'people.dart';
 import 'order_detail.dart';
 import 'job.dart';
+import 'match.dart';
 import 'me.dart';
 import 'scan.dart';
 import 'work.dart';
@@ -56,15 +61,26 @@ Widget pageFor(String href) {
   if (path == '/admin/money') return const MoneyPage();
   if (path == '/admin/money/cash') return const CashCountPage();
   if (path == '/admin/money/where') return const WhereMoneyIsPage();
+  if (path == '/admin/money/transactions') return const TransactionsPage();
+  if (path == '/admin/money/refund') return RefundPage(payment: q['payment'] ?? '');
+  if (path == '/admin/money/send') return SendMoneyPage(again: q['again'] ?? '');
+  if (path == '/admin/money/send/setup') return const SendSetupPage();
+  if (p.length == 4 && p[1] == 'money' && p[2] == 'account') return AccountPage(id: p[3]);
+  if (p.length == 4 && p[1] == 'money' && p[2] == 'transfer') return TransferPage(id: p[3]);
   if (path == '/admin/notifications') return const InboxPage();
   if (path == '/admin/pricing') return const PricingPage();
   if (p.length == 3 && p[1] == 'content') return ContentListPage(type: p[2]);
   if (p.length == 4 && p[1] == 'content') return ContentEditPage(type: p[2], id: p[3]);
   if (path == '/admin/finance') return FinancePage(query: q);
-  // Old statement links: the statements are tabs on Finance now (finance/reports/page.js redirects the same way).
+  // Old statement links (finance/reports/page.js redirects the same way).
   if (path == '/admin/finance/reports') return FinancePage(query: {...q, 'view': q['view'] ?? 'pl'});
-  if (path == '/admin/finance/invoices') return InvoicesPage(start: q['view'] == 'debtors' ? 'debtors' : 'open');
-  if (path == '/admin/finance/books') return BooksPage(query: q);
+  if (path == '/admin/finance/invoices') {
+    return q['view'] == 'all' || q['view'] == 'debtors'
+        ? InvoicesPage(start: q['view'] == 'debtors' ? 'debtors' : 'all', find: q['q'] ?? '')
+        : const OwedPage();
+  }
+  if (path == '/admin/finance/books/month' || (path == '/admin/finance/books' && q['month'] != null)) return BooksPage(query: q);
+  if (path == '/admin/finance/books') return ReportsPage(query: q);
   if (path == '/admin/finance/records') return RecordsPage(query: q);
   if (path == '/admin/inventory') return InventoryPage(tab: q['tab']);
   if (path == '/admin/payroll') return PayrollPage(tab: q['tab']);
@@ -77,14 +93,17 @@ Widget pageFor(String href) {
   if (p.length == 3 && p[1] == 'pay') return PayslipPage(id: p[2]);
   if (path == '/admin/settings') return const SettingsHome();
   if (path == '/admin/settings/company') return const SettingsPage();
+  if (path == '/admin/settings/divisions') return const RequestFormPage();
   if (path == '/admin/activity') return const ActivityPage();
   if (path == '/admin/system') return const SystemPage();
   if (path == '/admin/governance') return GovernancePage(tab: q['tab']);
   if (path == '/admin/people') return const PeoplePage();
   if (p.length == 3 && p[1] == 'payroll') return PayRunPage(id: p[2]);
-  if (path == '/admin/finance/payments') return const PaymentsPage();
+  if (path == '/admin/finance/payments') return const PaystackPage();
+  if (path == '/admin/finance/match') return MatchPage(query: q);
   if (path == '/admin/finance/ledger') return const LedgerPage();
-  if (path == '/admin/finance/expenses') return ExpensesPage(startNew: q['new'] == '1');
+  if (path == '/admin/finance/expenses/new' || (path == '/admin/finance/expenses' && q['new'] == '1')) return const AddExpensePage();
+  if (path == '/admin/finance/expenses') return const ExpensesPage();
   if (p.length == 4 && p[2] == 'invoices') return InvoicePage(id: p[3], query: q);
   if (path == '/admin/me') return const MyProfilePage();
   if (path == '/admin/me/pay') return const MyPayPage();
@@ -93,6 +112,26 @@ Widget pageFor(String href) {
   return PageNotFound(path: path);
 }
 
+Widget _slide(BuildContext context, Animation<double> a, Animation<double> over, Widget child, {bool tab = false}) {
+  if (Motion.calm(context)) return FadeTransition(opacity: a, child: child);
+  return AnimatedBuilder(
+    animation: Listenable.merge([a, over]),
+    child: child,
+    builder: (_, child) {
+      final t = Motion.arrive.transform(a.value), o = Motion.arrive.transform(over.value);
+      return Opacity(
+        opacity: (t * 1.6).clamp(0, 1),
+        child: Transform.translate(
+          offset: Offset((tab ? 0 : 72 * (1 - t)) - 36 * o, 0),
+          child: Transform.scale(scale: tab ? .95 + .05 * t : 1, child: child),
+        ),
+      );
+    },
+  );
+}
+
+Widget _forward(BuildContext context, Animation<double> a, Animation<double> over, Widget child) => _slide(context, a, over, child, tab: true);
+
 /// Going deeper, the new page slides in from the right while the one before it moves a little to the left; going back
 /// plays the same the other way. A section of the menu ([tab]) comes forward instead, since it is not deeper.
 Route<void> routeFor(String href, {bool tab = false}) => PageRouteBuilder(
@@ -100,23 +139,16 @@ Route<void> routeFor(String href, {bool tab = false}) => PageRouteBuilder(
       transitionDuration: Motion.page,
       reverseTransitionDuration: Motion.pageBack,
       pageBuilder: (_, _, _) => _Framed(pageFor(href)),
-      transitionsBuilder: (context, a, over, child) {
-        if (Motion.calm(context)) return FadeTransition(opacity: a, child: child);
-        return AnimatedBuilder(
-          animation: Listenable.merge([a, over]),
-          child: child,
-          builder: (_, child) {
-            final t = Motion.arrive.transform(a.value), o = Motion.arrive.transform(over.value);
-            return Opacity(
-              opacity: (t * 1.6).clamp(0, 1),
-              child: Transform.translate(
-                offset: Offset((tab ? 0 : 72 * (1 - t)) - 36 * o, 0),
-                child: Transform.scale(scale: tab ? .95 + .05 * t : 1, child: child),
-              ),
-            );
-          },
-        );
-      },
+      transitionsBuilder: tab ? _forward : _slide,
+    );
+
+/// A page that has no link of its own, opened inside the admin frame (the second screen of a form).
+Route<R> pageRoute<R>(String name, Widget page) => PageRouteBuilder<R>(
+      settings: RouteSettings(name: name),
+      transitionDuration: Motion.page,
+      reverseTransitionDuration: Motion.pageBack,
+      pageBuilder: (_, _, _) => _Framed(page),
+      transitionsBuilder: _slide,
     );
 
 /// A finished step that takes the whole screen (a receipt) rises from the bottom.

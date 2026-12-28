@@ -341,8 +341,7 @@ class _Square extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(ini.isEmpty ? '?' : ini, style: T.lg.copyWith(fontWeight: FontWeight.w600, color: c.menu)),
     );
-    if (src == null || !src!.startsWith('http')) return initials;
-    return Image.network(src!, width: 44, height: 44, fit: BoxFit.cover, errorBuilder: (_, _, _) => initials);
+    return PersonPhoto(src, size: 44, fallback: initials);
   }
 }
 

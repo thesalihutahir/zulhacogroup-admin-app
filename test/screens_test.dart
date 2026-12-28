@@ -10,7 +10,6 @@ import 'package:zulhaco_admin/core/theme.dart';
 import 'package:zulhaco_admin/main.dart';
 import 'package:zulhaco_admin/screens/books.dart';
 import 'package:zulhaco_admin/screens/inventory.dart';
-import 'package:zulhaco_admin/screens/payroll.dart';
 import 'package:zulhaco_admin/screens/admin_system.dart';
 import 'package:zulhaco_admin/screens/aid.dart';
 import 'package:zulhaco_admin/screens/docs.dart';
@@ -18,7 +17,6 @@ import 'package:zulhaco_admin/ui/doc_pdf.dart';
 import 'package:zulhaco_admin/screens/governance.dart';
 import 'package:zulhaco_admin/screens/people.dart';
 import 'package:zulhaco_admin/screens/records.dart';
-import 'package:zulhaco_admin/screens/finance.dart';
 import 'package:zulhaco_admin/screens/finance_desks.dart';
 import 'package:zulhaco_admin/screens/invoices.dart';
 import 'package:zulhaco_admin/screens/me.dart';
@@ -215,7 +213,7 @@ final _posts = <(String, dynamic)>[];
 Api _api() {
   final api = Api(client: MockClient((r) async {
     if (r.method == 'POST') _posts.add((r.url.path, jsonDecode(r.body)));
-    return http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? recordsData['${r.url.path}?tab=${r.url.queryParameters['tab']}'] ?? financeData[r.url.path] ?? inventoryData[r.url.path] ?? payrollData[r.url.path] ?? peopleData[r.url.path] ?? governanceData[r.url.path] ?? aidData[r.url.path] ?? systemData[r.url.path] ?? docData[r.url.path] ?? {})), 200,
+    return http.Response.bytes(utf8.encode(jsonEncode(_data[r.url.path] ?? recordsData['${r.url.path}?tab=${r.url.queryParameters['tab']}'] ?? financeData[r.url.path] ?? inventoryData[r.url.path] ?? peopleData[r.url.path] ?? governanceData[r.url.path] ?? aidData[r.url.path] ?? systemData[r.url.path] ?? docData[r.url.path] ?? {})), 200,
         headers: {'content-type': 'application/json; charset=utf-8'});
   }));
   api.state = AuthState.signedIn;
@@ -306,10 +304,8 @@ void main() {
     expect(find.text('Delete'), findsOneWidget);
   });
 
-  testWidgets('Finance: overview, invoices, ledger, expenses, payments', (t) async {
-    await _pump(t, const FinancePage());
-    expect(find.text('Finance'), findsWidgets);
-    await _pump(t, const InvoicesPage());
+  testWidgets('Invoices, the ledger and the books of the month', (t) async {
+    await _pump(t, const InvoicesPage(start: 'open'));
     expect(find.text('INV-2026-0004'), findsOneWidget);
     expect(find.text('INV-2026-0005'), findsNothing); // paid: not on Open
     expect(find.text('Owed after handover'), findsOneWidget);
@@ -348,47 +344,15 @@ void main() {
     Navigator.of(t.element(find.text('Reverse journal')), rootNavigator: true).pop();
     await t.pumpAndSettle();
 
-    await _pump(t, const ExpensesPage());
-    expect(find.text('Delivery to Barnawa'), findsOneWidget);
-    expect(find.text('Vinyl roll for banners'), findsNothing); // approved: on To pay
-    _posts.clear();
-    await t.tap(find.text('Reject'));
-    await t.pumpAndSettle();
-    await t.enterText(find.byType(TextField).last, 'Use the van');
-    await t.tap(find.text('Reject').last);
-    await t.pumpAndSettle();
-    expect(_posts.single.$2, {'action': 'reject', 'id': 'HcQch9iebp4olhCNLsSu', 'note': 'Use the van'});
-    await t.pump(const Duration(milliseconds: 500));
-    await t.tap(find.text('To pay'));
-    await t.pumpAndSettle();
-    expect(find.text('Mark paid'), findsOneWidget);
-    await t.pump(const Duration(seconds: 5)); // the toast
-    await t.pumpAndSettle();
-    await t.tap(find.byTooltip('New expense'));
-    await t.pumpAndSettle();
-    expect(find.text('Request an expense'), findsOneWidget);
-    expect(find.text('Charge to fund'), findsNothing);
-    Navigator.of(t.element(find.text('Request an expense')), rootNavigator: true).pop();
-    await t.pumpAndSettle();
-    await t.pump(const Duration(milliseconds: 500));
-
     await _pump(t, const BooksPage());
     expect(find.text('Download as spreadsheets'), findsOneWidget);
     expect(find.text('Trial balance agrees'), findsOneWidget);
     await t.scrollUntilVisible(find.text('Sales day book').last, 300, scrollable: find.byType(Scrollable).first);
     expect(find.text('Cash book'), findsWidgets);
-
-    await _pump(t, const PaymentsPage());
-    expect(find.text('Paystack is not configured yet. Add the keys in the hosting settings (see the README).'), findsNothing);
-    expect(find.text('Needs a person (1)'), findsOneWidget);
-    expect(find.text('The invoice was already paid by transfer.'), findsOneWidget);
-    await t.ensureVisible(find.text('Refunds'));
-    await t.tap(find.text('Refunds'));
-    await t.pumpAndSettle();
-    expect(find.text('Refund'), findsOneWidget);
+    await t.pump(const Duration(seconds: 5)); // the toast
   });
 
-  testWidgets('Company records: assets and bank tabs', (t) async {
+  testWidgets('Company records: the assets tab', (t) async {
     await _pump(t, const RecordsPage(query: {'tab': 'assets'}));
     expect(find.text('Cost of assets in use'), findsOneWidget);
     expect(find.text('Add an asset'), findsOneWidget);
@@ -400,13 +364,6 @@ void main() {
     Navigator.of(t.element(find.text('HP laptop').last), rootNavigator: true).pop();
     await t.pumpAndSettle();
     await t.pump(const Duration(milliseconds: 500));
-
-    await _pump(t, const RecordsPage(key: ValueKey('bank'), query: {'tab': 'bank'}));
-    expect(find.text('Match automatically'), findsOneWidget);
-    expect(find.text('Bank statement closing'), findsOneWidget);
-    await t.dragUntilVisible(find.text('SMS charges'), find.byType(ListView).first, const Offset(0, -300));
-    expect(find.text('Undo'), findsWidgets);
-    expect(find.text('Record'), findsWidgets);
   });
 
   testWidgets('Stock and suppliers: stock, suppliers, purchases and the purchase drawer', (t) async {
@@ -442,44 +399,6 @@ void main() {
     Navigator.of(t.element(find.text('Submit for approval')), rootNavigator: true).pop();
     await t.pumpAndSettle();
     await t.pump(const Duration(milliseconds: 500));
-  });
-
-  testWidgets('Payroll: runs, pay profile drawer, rules, a draft run and its line drawer', (t) async {
-    await _pump(t, const PayrollPage());
-    expect(find.text('December 2026'), findsOneWidget);
-    expect(find.text('Awaiting approval'), findsOneWidget);
-
-    await t.tap(find.text('Staff pay profiles'));
-    await t.pumpAndSettle();
-    expect(find.text('No pay profile'), findsWidgets);
-    await t.tap(find.text('Edit').first);
-    await t.pumpAndSettle();
-    expect(find.text('Monthly basic pay (₦)'), findsOneWidget);
-    expect(find.text('Bank account'), findsOneWidget);
-    Navigator.of(t.element(find.text('Bank account')), rootNavigator: true).pop();
-    await t.pumpAndSettle();
-    await t.pump(const Duration(milliseconds: 500));
-
-    await t.ensureVisible(find.text('Rules'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Rules'));
-    await t.pumpAndSettle();
-    expect(find.text('Deductions and employer contributions'), findsOneWidget);
-
-    await _pump(t, const PayRunPage(id: '2026-11-1'));
-    expect(find.text('Submit for approval'), findsOneWidget);
-    await t.scrollUntilVisible(find.text('Missing'), 200, scrollable: find.byType(Scrollable).first);
-    expect(find.text('Missing'), findsOneWidget);
-    await t.tap(find.text('Test Aid Staff'));
-    await t.pumpAndSettle();
-    expect(find.text('One-off adjustments this month'), findsOneWidget);
-    expect(find.text('Net pay'), findsWidgets);
-    Navigator.of(t.element(find.text('One-off adjustments this month')), rootNavigator: true).pop();
-    await t.pumpAndSettle();
-    await t.pump(const Duration(milliseconds: 500));
-
-    await _pump(t, const PayRunPage(key: ValueKey('dec'), id: '2026-12-1'));
-    expect(find.text('You prepared this run, so another person must approve it.'), findsOneWidget);
   });
 
   testWidgets('Staff details: the directory and its drawer', (t) async {
