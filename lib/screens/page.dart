@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../core/live.dart';
 import '../ui/kit.dart';
 
 /// Page title: the big header (PageHeader).
@@ -31,10 +34,52 @@ class DataPageState extends State<DataPage> {
   Map<String, dynamic>? _d;
   Object? _err;
 
+  // Live: when something changes the data loads again, soon after the last of its writes and never too often. A page
+  // under another one waits until it is on top again.
+  static const _settle = Duration(milliseconds: 700), _gap = Duration(seconds: 4), _busy = Duration(seconds: 30);
+  StreamSubscription<LiveChange>? _live;
+  Timer? _due;
+  final _done = <DateTime>[];
+  bool _top = true, _stale = false;
+
   @override
   void initState() {
     super.initState();
     reload();
+    _live = liveChanges.stream.listen((c) {
+      if (c.mine || c.what.any((w) => w != 'inbox')) _soon();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _top = ModalRoute.of(context)?.isCurrent ?? true;
+    if (_top && _stale) _soon();
+  }
+
+  @override
+  void dispose() {
+    _live?.cancel();
+    _due?.cancel();
+    super.dispose();
+  }
+
+  void _soon() {
+    if (!_top) {
+      _stale = true;
+      return;
+    }
+    if (_due?.isActive == true) return;
+    _stale = false;
+    final now = DateTime.now();
+    final gap = _done.length == 10 && now.difference(_done.first) < const Duration(minutes: 1) ? _busy : _gap;
+    final wait = _done.isEmpty ? _settle : gap - now.difference(_done.last);
+    _due = Timer(wait > _settle ? wait : _settle, () {
+      _done.add(DateTime.now());
+      if (_done.length > 10) _done.removeAt(0);
+      if (_d != null) reload();
+    });
   }
 
   Future<void> reload() async {

@@ -601,8 +601,9 @@ class ZSwitch extends StatelessWidget {
 }
 
 /// Drawer (overlay.jsx) on a phone: full-width panel sliding in from the right, title row with close, scrolling body.
+/// [fill]: the body takes the whole space above the keyboard and scrolls by itself (a chat).
 Future<R?> showZDrawer<R>(BuildContext context,
-        {required String title, required Widget Function(BuildContext) body, List<Widget> Function(BuildContext)? footer, bool canvas = false}) =>
+        {required String title, required Widget Function(BuildContext) body, List<Widget> Function(BuildContext)? footer, bool canvas = false, bool fill = false}) =>
     Navigator.of(context, rootNavigator: true).push<R>(PageRouteBuilder(
       opaque: false,
       barrierColor: Z.fg.withValues(alpha: .6),
@@ -624,7 +625,9 @@ Future<R?> showZDrawer<R>(BuildContext context,
                   ]),
                 ),
                 Expanded(
-                    child: SingleChildScrollView(
+                    child: fill
+                        ? Padding(padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom), child: body(ctx))
+                        : SingleChildScrollView(
                         padding: EdgeInsets.fromLTRB(canvas ? 16 : 20, 12, canvas ? 16 : 20, 16 + (footer == null ? MediaQuery.of(ctx).viewInsets.bottom : 0)),
                         child: body(ctx))),
                 if (footer != null)

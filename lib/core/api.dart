@@ -226,6 +226,39 @@ class Api extends ChangeNotifier {
     return s;
   }
 
+  /// Sends a picture or file for a job's chat straight to storage (POST /api/chat/upload gives the one-off address).
+  /// Returns the receipt the message then carries.
+  Future<String> uploadToChat(String requestId, String name, String type, List<int> bytes, {List<int>? small, void Function(double done)? onProgress}) async {
+    final s = await post('/api/chat/upload',
+        {'id': requestId, 'name': name, 'size': bytes.length, 'contentType': type, 'small': small?.length ?? 0}, idempotent: false);
+    await _put('${s['url']}', '${s['contentType']}', bytes, onProgress);
+    if (small != null && s['smallUrl'] is String) await _put('${s['smallUrl']}', 'image/jpeg', small, null);
+    return '${s['receipt']}';
+  }
+
+  Future<void> _put(String url, String type, List<int> bytes, void Function(double done)? onProgress) async {
+    const step = 64 * 1024;
+    Stream<List<int>> parts() async* {
+      for (var i = 0; i < bytes.length; i += step) {
+        yield bytes.sublist(i, min(bytes.length, i + step));
+        onProgress?.call(min(bytes.length, i + step) / bytes.length);
+      }
+    }
+
+    final req = http.StreamedRequest('PUT', Uri.parse(url))
+      ..headers['content-type'] = type
+      ..contentLength = bytes.length;
+    try {
+      unawaited(req.sink.addStream(parts()).then((_) => req.sink.close(), onError: (_) => req.sink.close()));
+      final r = await _http.send(req).timeout(const Duration(minutes: 10));
+      if (r.statusCode >= 300) throw ApiError('The upload did not finish (${r.statusCode}). Try again.');
+    } on ApiError {
+      rethrow;
+    } catch (_) {
+      throw ApiError('The upload did not finish. Check your connection.');
+    }
+  }
+
   /// Writes carry an Idempotency-Key, so a double tap or a retry on a bad network never records anything twice.
   Future<Map<String, dynamic>> post(String path, Map<String, dynamic> body, {bool idempotent = true}) async =>
       Map<String, dynamic>.from(await _send('POST', path, body: body, idempotent: idempotent) as Map);
@@ -293,6 +326,8 @@ class Api extends ChangeNotifier {
   }
 
   static final _rnd = Random.secure();
+  /// A new random id for one message or one write.
+  static String newKey() => _key();
   static String _key() => List.generate(16, (_) => _rnd.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
 
   bool can(String cap) => me?['can']?[cap] == true;
