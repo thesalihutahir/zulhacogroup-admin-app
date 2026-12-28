@@ -51,6 +51,22 @@ void main() {
     await t.pump(const Duration(milliseconds: 1200));
   });
 
+  testWidgets('after a job label opened its page, going back scans again', (t) async {
+    await openApp(t, '/admin/scan');
+    cam.show('https://zulhacogroup.com/admin/jobs/designJob');
+    await t.pumpAndSettle(const Duration(milliseconds: 700));
+    expect(find.textContaining('Job ZG-PR-2026-0004'), findsOneWidget);
+    cam.show(code); // the camera is under the page now
+    await t.pumpAndSettle();
+    expect(lookUps(), 0);
+    Navigator.of(t.element(find.textContaining('Job ZG-PR-2026-0004'))).pop();
+    await t.pumpAndSettle();
+    expect(find.text('Point at the code on the receipt'), findsOneWidget);
+    cam.show(code);
+    await t.pumpAndSettle(const Duration(milliseconds: 700));
+    expect(find.text('20 T-shirts. Code matches.'), findsOneWidget);
+  });
+
   testWidgets('leaving while a code is being answered does nothing more', (t) async {
     await openApp(t, '/admin/scan');
     cam.show(code);
