@@ -12,15 +12,31 @@ import '../ui/kit.dart';
 import 'lock_screen.dart';
 import 'take_payment.dart' show ErrorBox;
 
+/// One question at a time: a second tap before the sheet is open would ask, and send, twice.
+bool _opening = false;
+
 /// Asks, then [run] sends the money with the proof ({idToken or phoneKey}); what it throws is shown here.
 /// Returns true when it went through.
 Future<bool> proveAndSend(BuildContext context,
-    {required String title, required String text, required String email, String action = 'Send now', required Future<void> Function(Map<String, dynamic> proof) run}) async {
+    {required String title,
+    required String text,
+    required String email,
+    String action = 'Send now',
+    required Future<void> Function(Map<String, dynamic> proof) run}) async {
+  if (_opening) return false;
   final lock = LockScope.of(context);
-  final canFinger = lock != null && await lock.canSend();
+  bool canFinger;
+  _opening = true;
+  try {
+    canFinger = lock != null && await lock.canSend();
+  } finally {
+    _opening = false; // from here the open sheet covers the button
+  }
   if (!context.mounted) return false;
   return await showZSheet<bool>(context,
-          title: title, close: false, body: (_) => _Prove(title: title, text: text, email: email, action: action, run: run, lock: canFinger ? lock : null)) ==
+          title: title,
+          close: false,
+          body: (_) => _Prove(title: title, text: text, email: email, action: action, run: run, lock: canFinger ? lock : null)) ==
       true;
 }
 
