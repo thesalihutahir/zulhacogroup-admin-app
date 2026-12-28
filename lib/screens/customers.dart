@@ -63,6 +63,18 @@ class _CustomersPageState extends State<CustomersPage> {
             title: 'Customers',
             action: d['canAdd'] == true ? ZButton('New customer', icon: 'plus', onPressed: () => go('/admin/customers/new')) : null,
           ),
+          // Not sent by a website older than this page.
+          if (d['feedbackWaiting'] case final num n)
+            Items(children: [
+              Item(
+                icon: 'star',
+                title: 'Feedback',
+                sub: 'What customers say',
+                status: n > 0 ? '$n waiting' : null,
+                statusTone: 'warning',
+                onTap: () => go('/admin/customers/feedback'),
+              ),
+            ]),
           ZSearchField(pill: true, hint: 'Name, phone or business', onChanged: (v) => setState(() => _q = v)),
           if (money)
             Segmented(
