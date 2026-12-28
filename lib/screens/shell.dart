@@ -17,7 +17,7 @@ import 'search.dart';
 /// How far the page moves aside for the menu, and how small it gets (the approved design, 27 Dec 2026).
 const _slide = 272.0, _scale = .86, _curve = Cubic(.2, .8, .2, 1);
 
-/// Which of the six sections a page belongs to (lib/nav.js sectionOf): its own menu entry, or the closest one.
+/// Which section of the menu a page belongs to (lib/nav.js sectionOf): its own menu entry, or the closest one.
 String sectionOf(List<Map> menu, String path) {
   if (path == '/admin') return 'home';
   Map? best;
@@ -31,6 +31,7 @@ String sectionOf(List<Map> menu, String path) {
   if (on('/admin/money') || on('/admin/inventory') || on('/admin/donations') || on('/admin/aid') || on('/admin/finance')) return 'money';
   if (on('/admin/customers')) return 'customers';
   if (on('/admin/pricing')) return 'prices';
+  if (on('/admin/me') || on('/admin/security') || on('/admin/pay')) return 'me';
   return 'settings';
 }
 
@@ -277,14 +278,16 @@ class SideMenu extends StatelessWidget {
             _Follow(out, 0, Row(children: [
               ClipRRect(borderRadius: BorderRadius.circular(14), child: _Square(name: name, src: me['photo']?.toString())),
               const SizedBox(width: 12),
-              Expanded(
+              // As wide as the part of the menu the page leaves free, so long positions wrap instead of going under it.
+              SizedBox(
+                width: _slide - 20 - 44 - 12 - 16,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('Hello, ${first.isEmpty ? 'there' : first}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: T.xl.copyWith(height: 1.2, fontWeight: FontWeight.w600, letterSpacing: -.36, color: ink)),
-                  Text('${me['roles'] ?? ''}',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: T.sm.copyWith(fontSize: 13, color: ink.withValues(alpha: .7))),
+                  const SizedBox(height: 2),
+                  Text('${me['roles'] ?? ''}', style: T.sm.copyWith(fontSize: 13, height: 1.35, color: ink.withValues(alpha: .7))),
                 ]),
               ),
             ])),
@@ -345,20 +348,35 @@ class _Square extends StatelessWidget {
   }
 }
 
+/// Knows which page is on top. It keeps the open pages in order itself: when a section replaces the pages above Home,
+/// Flutter reports each closed page after the new one opened, and those reports say nothing about what is on top.
 class _PathObserver extends NavigatorObserver {
   _PathObserver(this.onPath);
   final ValueChanged<String> onPath;
-  void _top(Route? r) {
-    final n = r?.settings.name;
+  final _open = <Route>[];
+  void _tell() {
+    final n = [for (final r in _open) ?r.settings.name].lastOrNull; // sheets and dialogs have no name
     if (n != null) WidgetsBinding.instance.addPostFrameCallback((_) => onPath(Uri.parse(n).path));
   }
 
   @override
-  void didPush(Route route, Route? previousRoute) => _top(route);
+  void didPush(Route route, Route? previousRoute) {
+    _open.add(route);
+    _tell();
+  }
+
   @override
-  void didPop(Route route, Route? previousRoute) => _top(previousRoute);
+  void didPop(Route route, Route? previousRoute) => didRemove(route, previousRoute);
   @override
-  void didRemove(Route route, Route? previousRoute) => _top(previousRoute);
+  void didRemove(Route route, Route? previousRoute) {
+    _open.remove(route);
+    _tell();
+  }
+
   @override
-  void didReplace({Route? newRoute, Route? oldRoute}) => _top(newRoute);
+  void didReplace({Route? newRoute, Route? oldRoute}) {
+    final i = oldRoute == null ? -1 : _open.indexOf(oldRoute);
+    if (newRoute != null) i < 0 ? _open.add(newRoute) : _open[i] = newRoute;
+    _tell();
+  }
 }

@@ -12,6 +12,7 @@ import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
+import '../ui/rows.dart';
 import 'page.dart';
 import 'router.dart';
 
@@ -35,7 +36,10 @@ class InfoRows extends StatelessWidget {
             padding: EdgeInsets.symmetric(vertical: vPad),
             decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: c.line))),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(rows[i].$1, style: T.sm.copyWith(color: c.muted)),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .45),
+                child: Text(rows[i].$1, style: T.sm.copyWith(color: c.muted)),
+              ),
               const SizedBox(width: 16),
               Expanded(child: Text(rows[i].$2, textAlign: TextAlign.right, style: T.sm.copyWith(color: c.fg))),
             ]),
@@ -45,8 +49,8 @@ class InfoRows extends StatelessWidget {
   }
 }
 
-/// /admin/me (MyProfile): picture, name, title, roles; employment details; your contact details.
-/// Data: GET /api/app/me/profile. Saves with POST /api/admin/me; the picture goes to /api/me/avatar.
+/// /admin/me, My Profile: who you are, to read, with "Edit my info"; then your pay, and your password and second step.
+/// Data: GET /api/app/me/profile, /api/app/me/pay and /api/app/security. Saves with POST /api/admin/me.
 class MyProfilePage extends StatelessWidget {
   const MyProfilePage({super.key});
   @override
@@ -54,49 +58,40 @@ class MyProfilePage extends StatelessWidget {
     final api = ApiScope.of(context);
     return DataPage(
       path: '/admin/me',
-      load: (_) async => Map<String, dynamic>.from(await api.get('/api/app/me/profile') as Map),
-      builder: (context, d, reload) {
-        final c = C.of(context);
-        final me = Map<String, dynamic>.from(d['me'] ?? const {});
-        final p = Map<String, dynamic>.from(d['profile'] ?? const {});
-        String or(String? v) => (v ?? '').isEmpty ? 'Not set' : v!;
-        return [
-          const PageTitle('My profile'),
-          ZCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              AvatarPicker(name: '${me['name']}', src: me['photo'] as String?, uploaded: me['uploaded'] == true, onChanged: reload),
-              const SizedBox(height: 16),
-              Text('${me['name']}', style: T.xl.copyWith(color: c.fg)),
-              Text('${me['title'] ?? ''}'.isEmpty ? 'No title set' : '${me['title']}', style: T.base.copyWith(color: c.muted, height: 1.5)),
-              Text('${me['email'] ?? ''}', style: T.sm.copyWith(color: c.muted)),
-              const SizedBox(height: 8),
-              Wrap(spacing: 6, runSpacing: 6, children: [for (final r in (me['roles'] as List? ?? const [])) StatusPill('$r', dot: false)]),
-            ]),
-          ),
-          InfoRows([
-            ('Employed since', or(p['employmentDateLabel'])),
-            ('Employment type', or(p['employmentType'])),
-            ('Reports to', or(d['managerName'])),
-          ]),
-          _ContactDetails(profile: p),
-        ];
+      gap: 0,
+      load: (_) async {
+        // No payslips part while payroll is switched off, or for the technical account.
+        final pay = api.me?['employee'] == false
+            ? Future<dynamic>.value()
+            : api.get('/api/app/me/pay').then<dynamic>((v) => v, onError: (Object e) => e is ApiError && e.status == 403 ? null : throw e);
+        final [profile, slips, security] = await Future.wait<dynamic>([api.get('/api/app/me/profile'), pay, api.get('/api/app/security')]);
+        return {...profile as Map, 'pay': slips, 'security': security};
       },
+      builder: (context, d, reload) => [
+        const PageHeader(title: 'My Profile'),
+        _MyInfo(d: d, onChanged: reload),
+        if (d['pay'] is Map) PayPart(d['pay'] as Map),
+        const Head('Password and second step'),
+        SecurityPart(d: d['security'] as Map? ?? const {}, onChanged: reload, email: '${(d['me'] as Map?)?['email'] ?? ''}'),
+      ],
     );
   }
 }
 
-class _ContactDetails extends StatefulWidget {
-  const _ContactDetails({required this.profile});
-  final Map profile;
+/// Your details: to read first. "Edit my info" turns the photo and the contact details into a form.
+class _MyInfo extends StatefulWidget {
+  const _MyInfo({required this.d, required this.onChanged});
+  final Map d;
+  final Future<void> Function() onChanged;
   @override
-  State<_ContactDetails> createState() => _ContactDetailsState();
+  State<_MyInfo> createState() => _MyInfoState();
 }
 
-class _ContactDetailsState extends State<_ContactDetails> {
-  late final phone = TextEditingController(text: '${widget.profile['phone'] ?? ''}');
-  late final eName = TextEditingController(text: '${widget.profile['emergencyName'] ?? ''}');
-  late final ePhone = TextEditingController(text: '${widget.profile['emergencyPhone'] ?? ''}');
-  bool busy = false;
+class _MyInfoState extends State<_MyInfo> {
+  final phone = TextEditingController(), eName = TextEditingController(), ePhone = TextEditingController();
+  bool editing = false, busy = false;
+  Map get p => widget.d['profile'] as Map? ?? const {};
+
   @override
   void dispose() {
     phone.dispose();
@@ -105,28 +100,80 @@ class _ContactDetailsState extends State<_ContactDetails> {
     super.dispose();
   }
 
+  void _edit() => setState(() {
+        phone.text = '${p['phone'] ?? ''}';
+        eName.text = '${p['emergencyName'] ?? ''}';
+        ePhone.text = '${p['emergencyPhone'] ?? ''}';
+        editing = true;
+      });
+
+  Future<void> _save() async {
+    setState(() => busy = true);
+    final ok = await act(
+        context,
+        () => ApiScope.read(context)
+            .post('/api/admin/me', {'phone': phone.text, 'emergencyName': eName.text, 'emergencyPhone': ePhone.text}),
+        done: 'Details saved.');
+    if (ok) await widget.onChanged();
+    if (mounted) setState(() => (busy = false, editing = editing && !ok));
+  }
+
   @override
-  Widget build(BuildContext context) => ZCard(
+  Widget build(BuildContext context) {
+    final c = C.of(context), me = widget.d['me'] as Map? ?? const {};
+    final title = '${me['title'] ?? ''}';
+    String or(Object? v) => '${v ?? ''}'.isEmpty ? 'Not added' : '$v';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ZCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Your contact details', style: _h2(context, size: 16)),
+          if (editing)
+            AvatarPicker(name: '${me['name']}', src: me['photo'] as String?, uploaded: me['uploaded'] == true, onChanged: widget.onChanged)
+          else
+            Row(children: [
+              Avatar(name: '${me['name']}', src: me['photo'] as String?, size: 72),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${me['name']}', style: T.xl.copyWith(height: 1.2, fontWeight: FontWeight.w600, letterSpacing: -.36, color: c.fg)),
+                  if (title.isNotEmpty) Text(title, style: T.base.copyWith(color: c.muted)),
+                  Text('${me['email'] ?? ''}', style: T.sm.copyWith(color: c.muted)),
+                ]),
+              ),
+            ]),
           const SizedBox(height: 16),
-          Field(label: 'Phone', child: ZInput(controller: phone, keyboard: TextInputType.phone)),
-          const SizedBox(height: 16),
-          Field(label: 'Emergency contact name', child: ZInput(controller: eName)),
-          const SizedBox(height: 16),
-          Field(label: 'Emergency contact phone', child: ZInput(controller: ePhone, keyboard: TextInputType.phone)),
-          const SizedBox(height: 16),
-          ZButton('Save details', loading: busy, onPressed: () async {
-            setState(() => busy = true);
-            await act(
-                context,
-                () => ApiScope.read(context)
-                    .post('/api/admin/me', {'phone': phone.text, 'emergencyName': eName.text, 'emergencyPhone': ePhone.text}),
-                done: 'Details saved.');
-            if (mounted) setState(() => busy = false);
-          }),
+          Wrap(spacing: 6, runSpacing: 6, children: [for (final r in (me['roles'] as List? ?? const [])) StatusPill('$r', dot: false)]),
+          if (!editing) ...[
+            const SizedBox(height: 16),
+            ZButton('Edit my info', icon: 'edit', size: 'sm', variant: BtnVariant.soft, onPressed: _edit),
+          ],
         ]),
-      );
+      ),
+      const SizedBox(height: 12),
+      if (editing)
+        ZCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Field(label: 'Phone', child: ZInput(controller: phone, keyboard: TextInputType.phone)),
+            const SizedBox(height: 16),
+            Field(label: 'Emergency contact name', child: ZInput(controller: eName)),
+            const SizedBox(height: 16),
+            Field(label: 'Emergency contact phone', child: ZInput(controller: ePhone, keyboard: TextInputType.phone)),
+            const SizedBox(height: 16),
+            Wrap(spacing: 10, runSpacing: 8, children: [
+              ZButton('Save', loading: busy, onPressed: _save),
+              ZButton('Cancel', variant: BtnVariant.ghost, onPressed: busy ? null : () => setState(() => editing = false)),
+            ]),
+          ]),
+        )
+      else
+        InfoRows([
+          ('Phone', or(p['phone'])),
+          ('Emergency contact', or([p['emergencyName'], p['emergencyPhone']].where((v) => '${v ?? ''}'.isNotEmpty).join(', '))),
+          ('Employed since', or(p['employmentDateLabel'])),
+          ('Employment type', or(p['employmentType'])),
+          ('Reports to', or(widget.d['managerName'])),
+        ]),
+    ]);
+  }
 }
 
 /// AvatarPicker: the picture with Add/Change photo and Remove. The photo is cropped to a centred square and
@@ -205,55 +252,45 @@ class _AvatarPickerState extends State<AvatarPicker> {
       ]);
 }
 
-/// /admin/me/pay (MyPay): totals, Export as CSV, payslips. Data: GET /api/app/me/pay (kobo).
+/// /admin/me/pay: the pay part of My Profile alone, for the notification about a new payslip.
 class MyPayPage extends StatelessWidget {
   const MyPayPage({super.key});
   @override
+  Widget build(BuildContext context) => DataPage(
+        path: '/admin/me/pay',
+        gap: 0,
+        load: (context) async => Map<String, dynamic>.from(await ApiScope.read(context).get('/api/app/me/pay') as Map),
+        builder: (context, d, _) => [const PageHeader(), PayPart(d)],
+      );
+}
+
+/// My pay (MyPay): what was paid this year, then each payslip. Amounts are kobo.
+class PayPart extends StatelessWidget {
+  const PayPart(this.d, {super.key});
+  final Map d;
+  @override
   Widget build(BuildContext context) {
-    final api = ApiScope.of(context);
-    return DataPage(
-      path: '/admin/me/pay',
-      load: (_) async => Map<String, dynamic>.from(await api.get('/api/app/me/pay') as Map),
-      builder: (context, d, _) {
-        final c = C.of(context);
-        final t = Map<String, dynamic>.from(d['totals'] ?? const {});
-        final slips = List<Map>.from(d['slips'] ?? const []);
-        String k(num? v) => naira((v ?? 0) / 100);
-        Widget figure(String label, String value) => ZCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: T.sm.copyWith(color: c.muted)),
-                Text(value, style: T.x3.copyWith(color: c.fg)),
-              ]),
-            );
-        return [
-          const PageTitle('My pay', sub: 'Your payslips and payment history. Only you and authorised payroll staff can see this.'),
-          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            figure('Paid this year (net)', k(t['ytd'] as num?)),
-            const SizedBox(height: 16),
-            figure('Paid in total (net)', k(t['total'] as num?)),
-            const SizedBox(height: 16),
-            figure('Payslips', '${t['count'] ?? 0}'),
-          ]),
-          if (slips.isNotEmpty)
-            Align(
-              alignment: Alignment.centerRight,
-              child: ZButton('Export as CSV', icon: 'download', size: 'sm', variant: BtnVariant.outline, onPressed: () => _csv(context, slips)),
+    final t = d['totals'] as Map? ?? const {}, slips = List<Map>.from(d['slips'] ?? const []);
+    String k(Object? v) => naira((v as num? ?? 0) / 100);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Head('My pay', link: slips.isEmpty ? null : 'Export', onLink: () => _csv(context, slips)),
+      if (slips.isEmpty)
+        ZCard(child: Text('Your payslips show here once a pay run that includes you is approved.', style: T.base.copyWith(color: C.of(context).muted)))
+      else
+        Items(children: [
+          Item(icon: 'wallet', title: 'Paid this year', sub: '${k(t['total'])} in total', value: k(t['ytd'])),
+          for (final s in slips)
+            Item(
+              icon: 'receipt',
+              title: '${s['label']}',
+              sub: '${k(s['gross'])} less ${k(s['deductions'])}',
+              value: k(s['net']),
+              status: '${s['badge']?['text'] ?? ''}',
+              statusTone: '${s['badge']?['tone'] ?? 'neutral'}',
+              onTap: () => openHref(context, '/admin/pay/${s['id']}'),
             ),
-          DataCards<Map>(
-            rows: slips,
-            empty: const EmptyState(
-                icon: 'wallet', title: 'No payslips yet', body: 'Your payslips appear here once a pay run that includes you is approved.'),
-            columns: [
-              (label: 'Pay run', cell: (s) => LinkText('${s['label']}', onTap: () => openHref(context, '/admin/pay/${s['id']}'))),
-              (label: 'Gross', cell: (s) => Text(k(s['gross'] as num?))),
-              (label: 'Deductions', cell: (s) => Text(k(s['deductions'] as num?))),
-              (label: 'Net pay', cell: (s) => Text(k(s['net'] as num?))),
-              (label: 'Status', cell: (s) => StatusPill('${s['badge']?['text'] ?? ''}', tone: '${s['badge']?['tone'] ?? 'neutral'}')),
-            ],
-          ),
-        ];
-      },
-    );
+        ]),
+    ]);
   }
 
   static String _esc(Object? v) {
@@ -286,20 +323,43 @@ class MyPayPage extends StatelessWidget {
   }
 }
 
-/// /admin/security (SecurityPanel): two-factor sign-in (set up, recovery codes, turn off) and Sign out everywhere.
-/// Data: GET /api/app/security. Changes: POST /api/admin/security, as on the website.
-class SecurityPage extends StatefulWidget {
+/// /admin/security: the password and second step alone, where a page sends someone to turn it on.
+class SecurityPage extends StatelessWidget {
   const SecurityPage({super.key});
   @override
-  State<SecurityPage> createState() => _SecurityPageState();
+  Widget build(BuildContext context) => DataPage(
+        path: '/admin/security',
+        load: (context) async => Map<String, dynamic>.from(await ApiScope.read(context).get('/api/app/security') as Map),
+        builder: (context, d, reload) => [
+          const PageHeader(title: 'Password and second step'),
+          if (d['forced'] == true)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: toneColorsOf(context, 'warning').$1, borderRadius: BorderRadius.circular(16)),
+              child: Text('Your role requires two-factor sign-in. Set it up now to continue.',
+                  style: T.base.copyWith(color: toneColorsOf(context, 'warning').$2, height: 1.5)),
+            ),
+          SecurityPart(d: d, onChanged: reload, email: '${ApiScope.read(context).me?['email'] ?? ''}'),
+        ],
+      );
 }
 
-class _SecurityPageState extends State<SecurityPage> {
-  final _page = GlobalKey<DataPageState>();
+/// SecurityPanel: change the password, the second sign-in step (set up, recovery codes, turn off) and Sign out
+/// everywhere. Changes: POST /api/admin/security, as on the website.
+class SecurityPart extends StatefulWidget {
+  const SecurityPart({super.key, required this.d, required this.onChanged, this.email = ''});
+  final Map d;
+  final Future<void> Function() onChanged;
+  final String email;
+  @override
+  State<SecurityPart> createState() => _SecurityPartState();
+}
+
+class _SecurityPartState extends State<SecurityPart> {
   Map? setup;
   List<String>? codes;
   final code = TextEditingController(), off = TextEditingController();
-  bool busy = false;
+  bool busy = false, manage = false, sent = false;
 
   @override
   void dispose() {
@@ -328,29 +388,34 @@ class _SecurityPageState extends State<SecurityPage> {
 
   @override
   Widget build(BuildContext context) {
-    final api = ApiScope.of(context);
-    return DataPage(
-      key: _page,
-      path: '/admin/security',
-      load: (_) async => Map<String, dynamic>.from(await api.get('/api/app/security') as Map),
-      builder: (context, d, reload) {
-        final c = C.of(context);
-        final enabled = d['enabled'] == true, policy = d['policy'] == true;
-        final muted = T.base.copyWith(color: c.muted, height: 1.5);
-        final left = (d['recoveryLeft'] as num?) ?? 0;
-        final codeInput = ZInput(controller: code, keyboard: TextInputType.number, onChanged: (_) => setState(() {}));
-        return [
-          const PageTitle('Security'),
-          if (d['forced'] == true)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: toneColorsOf(context, 'warning').$1, borderRadius: BorderRadius.circular(16)),
-              child: Text('Your role requires two-factor sign-in. Set it up now to continue.',
-                  style: T.base.copyWith(color: toneColorsOf(context, 'warning').$2, height: 1.5)),
+    final d = widget.d, reload = widget.onChanged;
+    final c = C.of(context);
+    final enabled = d['enabled'] == true, policy = d['policy'] == true;
+    final muted = T.base.copyWith(color: c.muted, height: 1.5);
+    final left = (d['recoveryLeft'] as num?) ?? 0;
+    final codeInput = ZInput(controller: code, keyboard: TextInputType.number, onChanged: (_) => setState(() {}));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (widget.email.isNotEmpty && d['forced'] != true) ...[
+            ZCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Password', style: _h2(context, size: 16)),
+                const SizedBox(height: 8),
+                Text(sent ? 'We sent a link to ${widget.email} to set a new password.' : 'You sign in with your email and password.', style: muted),
+                if (!sent) ...[
+                  const SizedBox(height: 12),
+                  ZButton('Change password', size: 'sm', variant: BtnVariant.soft, loading: busy, onPressed: () async {
+                    setState(() => busy = true);
+                    final ok = await act(context, () => ApiScope.read(context).sendPasswordReset(widget.email));
+                    if (mounted) setState(() => (busy = false, sent = ok));
+                  }),
+                ],
+              ]),
             ),
+            const SizedBox(height: 12),
+          ],
           ZCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Two-factor sign-in', style: _h2(context)),
+              Text('Second step', style: _h2(context, size: 16)),
               const SizedBox(height: 16),
               Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 StatusPill(enabled ? 'On' : 'Off', tone: enabled ? 'success' : 'warning'),
@@ -419,7 +484,11 @@ class _SecurityPageState extends State<SecurityPage> {
                   reload();
                 }),
               ],
-              if (enabled && codes == null) ...[
+              if (enabled && codes == null && !manage) ...[
+                const SizedBox(height: 16),
+                ZButton(policy ? 'New recovery codes' : 'Change or turn off', size: 'sm', variant: BtnVariant.soft, onPressed: () => setState(() => manage = true)),
+              ],
+              if (enabled && codes == null && manage) ...[
                 const SizedBox(height: 16),
                 Divider(height: 1, color: c.line),
                 const SizedBox(height: 16),
@@ -441,6 +510,7 @@ class _SecurityPageState extends State<SecurityPage> {
                                 setState(() {
                                   codes = List<String>.from(r!['recoveryCodes']);
                                   off.clear();
+                                  manage = false;
                                 });
                               }
                             }),
@@ -454,16 +524,22 @@ class _SecurityPageState extends State<SecurityPage> {
                                 final r = await _post({'action': 'totp.disable', 'code': _digits(off)}, 'Two-factor sign-in is off.');
                                 if (r != null) {
                                   off.clear();
+                                  manage = false;
                                   await reload();
                                 }
                               }),
+                  ZButton('Cancel', size: 'sm', variant: BtnVariant.ghost, onPressed: () => setState(() {
+                        manage = false;
+                        off.clear();
+                      })),
                 ]),
               ],
             ]),
           ),
+          const SizedBox(height: 12),
           ZCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Devices', style: _h2(context)),
+              Text('Devices', style: _h2(context, size: 16)),
               const SizedBox(height: 16),
               Text(
                   'Lost a laptop or phone, or signed in on a shared computer? Sign out everywhere. '
@@ -484,9 +560,7 @@ class _SecurityPageState extends State<SecurityPage> {
               }),
             ]),
           ),
-        ];
-      },
-    );
+    ]);
   }
 }
 

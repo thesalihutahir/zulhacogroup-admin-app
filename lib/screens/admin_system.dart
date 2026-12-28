@@ -732,12 +732,9 @@ class _SettingsFormState extends State<_SettingsForm> {
         'whatsapp': t('whatsapp').text.trim(),
         'hoursText': _lines(t('hoursT').text),
         'schedule': schedule,
-        'notifyEmails': _lines(t('notifyT').text),
-        'divisionEmails': {
-          for (final dv in divisions)
-            if (t('div:${dv['slug']}').text.trim().isNotEmpty)
-              '${dv['slug']}': t('div:${dv['slug']}').text.trim(),
-        },
+        // No email goes to staff any more (28 Dec 2026): what is saved is sent back as it is.
+        'notifyEmails': s['notifyEmails'] ?? const [],
+        'divisionEmails': s['divisionEmails'] ?? const {},
         'quoteTier1Limit': _numOrNull(t('quoteTier1Limit').text) ?? 0,
         'spendLimits': {
           'eitherDirectorUpTo':
@@ -900,20 +897,7 @@ class _SettingsFormState extends State<_SettingsForm> {
             ], 12),
         ], 12),
       ]),
-      _section('Notifications and response targets', [
-        _input(
-          'Staff notification emails (one per line)',
-          'notifyT',
-          List.from(s['notifyEmails'] ?? const []).join('\n'),
-          lines: 2,
-        ),
-        for (final dv in divisions)
-          _input(
-            '${dv['name']} inbox (optional)',
-            'div:${dv['slug']}',
-            (s['divisionEmails'] as Map?)?[dv['slug']],
-            email: true,
-          ),
+      _section('Reply times', [
         _input(
           'Reminder after (working minutes)',
           'warnAfterMinutes',

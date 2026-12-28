@@ -40,10 +40,10 @@ void main() {
     expect(find.text('What do they need?'), findsOneWidget);
   });
 
-  testWidgets('The side menu: six sections, by button and by swipe, and an unknown link', (t) async {
+  testWidgets('The side menu: its sections, by button and by swipe, and an unknown link', (t) async {
     await openApp(t, '/admin');
     await tapOn(t, find.byTooltip('Menu').first);
-    for (final id in ['home', 'jobs', 'customers', 'prices', 'money', 'settings']) {
+    for (final id in ['home', 'jobs', 'customers', 'prices', 'money', 'settings', 'me']) {
       expect(find.byKey(ValueKey('side:$id')), findsOneWidget);
     }
     await t.tap(find.byKey(const ValueKey('side:money')));

@@ -258,16 +258,16 @@ void main() {
     expect(find.text('Record a payment'), findsNothing); // only with payments:record
   });
 
-  testWidgets('My profile, My pay, Security, a collection code', (t) async {
-    await _pump(t, const MyProfilePage());
-    expect(find.text('No title set'), findsOneWidget);
-    expect(find.text('Musa'), findsOneWidget); // reports to
-    expect(find.text('Add photo'), findsOneWidget);
+  testWidgets('My pay and the second step alone, a collection code', (t) async {
     await _pump(t, const MyPayPage());
     expect(find.text('₦150,000'), findsWidgets);
-    expect(find.text('Export as CSV'), findsOneWidget);
+    expect(find.text('Export'), findsOneWidget);
     await _pump(t, const SecurityPage());
     expect(find.text('Since 01/12/2026 · 7 recovery codes left'), findsOneWidget);
+    expect(find.textContaining('enter a current code'), findsNothing);
+    await t.tap(find.text('New recovery codes'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('enter a current code'), findsOneWidget);
     expect(find.text('Turn off'), findsNothing); // the role requires two-factor
     await _pump(t, const VerifyScreen(kind: 'o', keyRef: 'ZG-PR-2026-0004', sig: 'AB12CD34'));
     expect(
@@ -555,5 +555,6 @@ void main() {
     await _pump(t, const OrderDetailScreen(id: 'o1'), scale: 1.3);
     await _pump(t, const SecurityPage(), scale: 1.3, b: Brightness.dark);
     await _pump(t, const MyPayPage(), scale: 1.3);
+    await _pump(t, const MyProfilePage(), scale: 1.3);
   });
 }
