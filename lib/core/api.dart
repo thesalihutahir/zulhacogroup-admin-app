@@ -245,6 +245,13 @@ class Api extends ChangeNotifier {
     return s;
   }
 
+  /// Sends a file for an email straight to storage. Returns the receipt the email then carries.
+  Future<String> uploadToMail(String name, List<int> bytes, {void Function(double done)? onProgress}) async {
+    final s = await post('/api/admin/mail/upload', {'name': name, 'size': bytes.length, 'contentType': ''}, idempotent: false);
+    await _put('${s['url']}', '${s['contentType']}', bytes, onProgress);
+    return '${s['receipt']}';
+  }
+
   /// Sends a picture or file for a job's chat straight to storage (POST /api/chat/upload gives the one-off address).
   /// Returns the receipt the message then carries.
   Future<String> uploadToChat(String requestId, String name, String type, List<int> bytes, {List<int>? small, void Function(double done)? onProgress}) async {

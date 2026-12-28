@@ -335,7 +335,7 @@ class RoundButton extends StatelessWidget {
 }
 
 /// The six main screens: they show the menu button; every other page shows a back button.
-const kMainPages = {'/admin', '/admin/jobs', '/admin/customers', '/admin/pricing', '/admin/money', '/admin/settings', '/admin/me'};
+const kMainPages = {'/admin', '/admin/jobs', '/admin/customers', '/admin/mail', '/admin/pricing', '/admin/money', '/admin/settings', '/admin/me'};
 
 /// What the app frame gives every page header: the menu, search, handing over and the bell with its unread count.
 class ShellBar extends InheritedWidget {

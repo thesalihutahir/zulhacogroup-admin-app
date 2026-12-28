@@ -33,6 +33,7 @@ import 'governance.dart';
 import 'people.dart';
 import 'order_detail.dart';
 import 'job.dart';
+import 'mail.dart';
 import 'match.dart';
 import 'me.dart';
 import 'scan.dart';
@@ -62,6 +63,9 @@ Widget pageFor(String href) {
   // Feedback moved here from the old marketing page on 28 Dec 2026.
   if (path == '/admin/customers/feedback' || path == '/admin/marketing/testimonials') return const FeedbackPage();
   if (p.length == 3 && p[1] == 'customers') return CustomerPage(id: p[2]);
+  if (path == '/admin/mail') return MailPage(box: q['box'], view: q['view']);
+  if (path == '/admin/mail/new') return ComposePage(box: q['box'], to: q['to'] ?? '');
+  if (p.length == 4 && p[1] == 'mail') return MailThreadPage(box: p[2], id: p[3]);
   if (path == '/admin/money') return const MoneyPage();
   if (path == '/admin/money/cash') return const CashCountPage();
   if (path == '/admin/money/where') return const WhereMoneyIsPage();
