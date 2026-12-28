@@ -118,7 +118,7 @@ class DoneMark extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       child: Column(children: [
-        _Mark(bg: bg, fg: fg, icon: icon),
+        DoneTile(bg: bg, fg: fg, icon: icon),
         const SizedBox(height: 16),
         Text(title, textAlign: TextAlign.center, style: T.title.copyWith(fontSize: 28, height: 1.2, letterSpacing: -.84, color: c.fg, fontFeatures: T.tabular)),
         const SizedBox(height: 6),
@@ -129,8 +129,8 @@ class DoneMark extends StatelessWidget {
 }
 
 /// The tick of [DoneMark]: the tile pops in, a ring of its colour spreads from it once, and the tick follows.
-class _Mark extends StatelessWidget {
-  const _Mark({required this.bg, required this.fg, required this.icon});
+class DoneTile extends StatelessWidget {
+  const DoneTile({super.key, required this.bg, required this.fg, required this.icon});
   final Color bg, fg;
   final String icon;
   @override

@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../core/format.dart';
 import '../core/sound.dart';
@@ -10,6 +9,7 @@ import '../ui/rows.dart';
 import 'page.dart';
 import 'router.dart';
 import 'scan.dart' show scanTarget;
+import 'scan_box.dart';
 import 'take_payment.dart';
 
 /// Whether [text] can be a code we made (lib/core/counter.js readCode): a link behind a QR code, "ZG-PR-2026-0004 ·
@@ -37,7 +37,7 @@ class _HandOverPageState extends State<HandOverPage> {
   late String _tab = (widget.job ?? '').isNotEmpty ? 'none' : ((widget.code ?? '').isNotEmpty ? 'type' : 'scan');
   late final _code = TextEditingController(text: widget.code ?? '');
   final _phone = TextEditingController();
-  String _reason = '', _how = 'scan', _error = '', _last = '';
+  String _reason = '', _how = 'scan', _error = '';
   bool _busy = false, _started = false;
   Map? _job, _done;
 
@@ -54,34 +54,39 @@ class _HandOverPageState extends State<HandOverPage> {
     super.dispose();
   }
 
-  Future<void> _find(String text, String how) async {
+  /// Looks a code up. Gives what shows its job, or null (with the reason on the page) when it was refused.
+  Future<VoidCallback?> _lookUp(String text, String how) async {
     setState(() => (_busy = true, _error = ''));
+    VoidCallback? next;
     try {
       final r = await ApiScope.read(context).post('/api/admin/handover', {'code': text}, idempotent: false);
       Sound.play('scan');
-      if (mounted) setState(() => (_how = how, _job = Map.from(r['job'] as Map)));
+      next = () => setState(() => (_how = how, _job = Map.from(r['job'] as Map)));
     } catch (e) {
       Sound.play('error');
       if (mounted) setState(() => _error = '$e');
     }
     if (mounted) setState(() => _busy = false);
+    return next;
   }
 
-  void _seen(String text) {
-    // The same code stays in view for a while: it is looked up once.
-    if (_busy || _job != null || text == _last) return;
-    _last = text;
+  Future<void> _find(String text, String how) async {
+    final show = await _lookUp(text, how);
+    if (mounted) show?.call();
+  }
+
+  /// A scanned code (ScanBox.onCode).
+  Future<VoidCallback?> _seen(String text) async {
     final kind = readCode(text);
-    if (kind == 'o' || kind == 'r') {
-      _find(text, 'scan');
-      return;
-    }
+    if (kind == 'o' || kind == 'r') return _lookUp(text, 'scan');
     final page = scanTarget(text); // job labels and other codes on our own pages open their page
     if (page != null) {
-      openHref(context, page);
-    } else {
-      setState(() => _error = 'That code is not one of ours.');
+      setState(() => _error = '');
+      return () => openHref(context, page);
     }
+    Sound.play('error');
+    setState(() => _error = 'That code is not one of ours.');
+    return null;
   }
 
   Future<void> _close(Map<String, dynamic> body) async {
@@ -110,7 +115,7 @@ class _HandOverPageState extends State<HandOverPage> {
     setState(() {
       _tab = tab ?? _tab;
       _job = _done = null;
-      _error = _last = _reason = '';
+      _error = _reason = '';
       _code.clear();
       _phone.clear();
     });
@@ -151,7 +156,7 @@ class _HandOverPageState extends State<HandOverPage> {
               onChanged: _reset,
               options: const [(value: 'scan', label: 'Scan'), (value: 'type', label: 'Type code'), (value: 'none', label: 'No code')],
             ),
-            if (_tab == 'scan' && job == null) _ScanBox(onCode: _seen, busy: _busy, onType: () => _reset('type')),
+            if (_tab == 'scan' && job == null) ScanBox(onCode: _seen, onType: () => _reset('type')),
             if (_tab == 'type' && job == null) _typeCode(context),
             if (_tab == 'none') ..._noCode(context, ready, List.from(d['reasons'] ?? const []), d['canPay'] == true),
             if (_error.isNotEmpty) ErrorBox(_error),
@@ -321,76 +326,5 @@ class _HandOverPageState extends State<HandOverPage> {
       ),
       if (job != null && end.isNotEmpty) const Hint('Your name, the time and the reason are saved with this job.', icon: 'shield'),
     ];
-  }
-}
-
-/// The camera in a dark box with a white frame. It opens by itself, and says so in words when it cannot.
-class _ScanBox extends StatefulWidget {
-  const _ScanBox({required this.onCode, required this.busy, required this.onType});
-  final ValueChanged<String> onCode;
-  final bool busy;
-  final VoidCallback onType;
-  @override
-  State<_ScanBox> createState() => _ScanBoxState();
-}
-
-class _ScanBoxState extends State<_ScanBox> {
-  final _cam = MobileScannerController(formats: const [BarcodeFormat.qrCode]);
-  bool _denied = false;
-
-  @override
-  void dispose() {
-    _cam.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = C.of(context);
-    final line = T.base.copyWith(fontSize: 13.5, color: Colors.white.withValues(alpha: .85));
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: Container(
-        height: 262,
-        color: c.menu,
-        child: _denied
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text('The camera is blocked. Allow it in the phone settings, or type the code.', textAlign: TextAlign.center, style: line),
-                    const SizedBox(height: 16),
-                    ZButton('Type the code', onPressed: widget.onType),
-                  ]),
-                ),
-              )
-            : Stack(alignment: Alignment.center, children: [
-                Positioned.fill(
-                  child: MobileScanner(
-                    controller: _cam,
-                    onDetect: (cap) {
-                      final raw = cap.barcodes.firstOrNull?.rawValue;
-                      if (raw != null) widget.onCode(raw);
-                    },
-                    placeholderBuilder: (_) => const SizedBox.shrink(),
-                    errorBuilder: (context, e) {
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted) setState(() => _denied = true);
-                      });
-                      return const SizedBox.shrink();
-                    },
-                  ),
-                ),
-                IgnorePointer(
-                  child: Container(
-                    width: 168,
-                    height: 168,
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(26), border: Border.all(color: Colors.white, width: 3)),
-                  ),
-                ),
-                Positioned(bottom: 14, child: Text(widget.busy ? 'Checking the code' : 'Point at the code on the receipt', style: line)),
-              ]),
-      ),
-    );
   }
 }
