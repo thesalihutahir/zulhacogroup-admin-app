@@ -1075,8 +1075,9 @@ class SendSetupPage extends StatelessWidget {
         load: (ctx) => _get(ctx, '/api/app/money/send-setup'),
         builder: (context, d, _) {
           final c = C.of(context), live = d['mode'] == 'live';
+          final checks = [for (final x in (d['checks'] as List?) ?? const []) x as Map];
           Widget step(int n, String title, String text, [Widget? copy]) => Padding(
-                padding: EdgeInsets.only(top: n == 1 ? 0 : 20, bottom: n == 4 ? 0 : 20),
+                padding: EdgeInsets.only(top: n == 1 ? 0 : 20, bottom: n == 5 ? 0 : 20),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Container(
                     width: 36,
@@ -1099,24 +1100,50 @@ class SendSetupPage extends StatelessWidget {
           final steps = [
             step(
                 1,
-                'Let the website approve each transfer',
-                'On Paystack open Settings, then Preferences. Turn off “Confirm transfers before sending”, so Paystack does not ask for a code each time. If you see “Transfer approval”, turn it on and paste this address. Paystack then checks with us before any money leaves.',
-                CopyLine('${d['approvalUrl']}', 'Copy the address')),
-            step(2, 'Make a separate key for sending',
-                'On Paystack open Settings, then API keys. Make a restricted key named “Website transfers” that may write Transfers and read Balance. Keep it away from chats and emails.'),
+                'Let Paystack tell the website about payments',
+                'On Paystack open the page with your API keys and paste this address as the webhook URL. Test and live each have their own box, so do it once for each.',
+                CopyLine('${d['webhookUrl'] ?? 'https://zulhacogroup.com/api/paystack/webhook'}', 'Copy the address')),
             step(
-                3,
+                2,
+                'Let the website approve each transfer',
+                'On Paystack open Settings, then Preferences. Turn off “Confirm transfers before sending”, so Paystack does not ask for a code each time. If you see “Transfer approval”, turn it on and paste this address. Paystack then checks with us before any money leaves. This also has its own box for test and for live.',
+                CopyLine('${d['approvalUrl']}', 'Copy the address')),
+            step(3, 'Make a separate key for sending',
+                'On Paystack open Settings, then API keys. Make a restricted key named “Website transfers” that may write Transfers and Transfer recipients, and read Balance. Keep it away from chats and emails.'),
+            step(
+                4,
                 'Give the key to Cloudflare',
-                'On Cloudflare open Workers, then zulhacogroup, Settings, Variables and Secrets. Add a Secret with this name and paste the key as its value.',
+                'On Cloudflare open Workers, then zulhacogroup, Settings, Variables and Secrets. Add a Secret with this name and paste the key as its value. The payments key is the Secret PAYSTACK_SECRET_KEY: change both on the same day, because a test key and a live key never work together.',
                 const CopyLine('PAYSTACK_TRANSFER_KEY', 'Copy the name')),
-            step(4, 'Send a small amount first', 'Send ₦100 to your own account and watch it reach Received before you send anything larger.'),
+            step(5, 'Send a small amount first', 'Send ₦100 to your own account and watch it reach Received before you send anything larger.'),
           ];
           return [
-            const PageHeader(title: 'Set up sending money', sub: 'Done once, on Paystack and Cloudflare'),
+            const PageHeader(title: 'Paystack set-up', sub: 'What works now, and what to do once'),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              StatusPill(d['ready'] == true ? 'The sending key is added' : 'The sending key is missing', tone: d['ready'] == true ? 'success' : 'warning'),
+              StatusPill(d['ready'] == true ? 'Sending money is on' : 'Sending money is off', tone: d['ready'] == true ? 'success' : 'warning'),
               if (d['mode'] != null) StatusPill(live ? 'Real money' : 'Test mode: no real money moves', tone: live ? 'success' : 'warning'),
             ]),
+            if (checks.isNotEmpty)
+              ZCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (final (i, x) in checks.indexed) ...[
+                    if (i > 0) Divider(height: 1, thickness: 1, color: c.line),
+                    Padding(
+                      padding: EdgeInsets.only(top: i == 0 ? 0 : 16, bottom: i == checks.length - 1 ? 0 : 16),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('${x['label']}', style: T.base.copyWith(fontWeight: FontWeight.w600, color: c.fg)),
+                            Text('${x['note']}', style: T.base.copyWith(color: c.muted)),
+                          ]),
+                        ),
+                        const SizedBox(width: 16),
+                        StatusPill(x['ok'] == true ? 'Works' : 'Not yet', tone: x['ok'] == true ? 'success' : 'warning'),
+                      ]),
+                    ),
+                  ],
+                ]),
+              ),
             ZCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 for (final (i, s) in steps.indexed) ...[if (i > 0) Divider(height: 1, thickness: 1, color: c.line), s],
