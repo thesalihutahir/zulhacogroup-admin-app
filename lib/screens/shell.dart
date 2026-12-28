@@ -8,6 +8,8 @@ import '../core/push.dart';
 import '../core/sound.dart';
 import '../main.dart';
 import '../ui/kit.dart';
+import '../ui/motion.dart';
+import 'lock_screen.dart';
 import 'router.dart';
 import 'search.dart';
 
@@ -73,7 +75,11 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _count();
       final h = PhonePush.takePending(); // the app was opened by tapping a notification
-      if (h != null) shellNav.currentState?.push(routeFor(h));
+      if (h != null) {
+        shellNav.currentState?.push(routeFor(h));
+      } else {
+        offerLock(context);
+      }
     });
     _poll = Timer.periodic(const Duration(minutes: 1), (_) => _count());
     PhonePush.received.addListener(_received);
@@ -141,6 +147,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                   excluding: t == 0,
                   child: SideMenu(
                     api: api,
+                    out: _side,
                     current: sectionOf(menu, _path),
                     counts: _counts,
                     onPick: (href) {
@@ -175,7 +182,8 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
 
 /// The menu: who is signed in, the six sections this person may open (with what is waiting), and Sign out.
 class SideMenu extends StatelessWidget {
-  const SideMenu({super.key, required this.api, required this.current, required this.counts, required this.onPick, required this.onSignOut});
+  const SideMenu({super.key, this.out = kAlwaysCompleteAnimation, required this.api, required this.current, required this.counts, required this.onPick, required this.onSignOut});
+  final Animation<double> out; // how far the page has moved aside
   final Api api;
   final String current;
   final Map counts;
@@ -194,8 +202,12 @@ class SideMenu extends StatelessWidget {
         child: Semantics(
           selected: on,
           button: true,
-          child: Material(
-            color: on ? ink : Colors.transparent,
+          child: Press(
+            child: AnimatedContainer(
+            duration: Motion.of(context, 200),
+            decoration: BoxDecoration(color: on ? ink : ink.withValues(alpha: 0), borderRadius: BorderRadius.circular(16)),
+            child: Material(
+            type: MaterialType.transparency,
             borderRadius: BorderRadius.circular(16),
             child: InkWell(
               key: ValueKey(key),
@@ -231,6 +243,8 @@ class SideMenu extends StatelessWidget {
                 ),
               ),
             ),
+            ),
+            ),
           ),
         ),
       );
@@ -242,7 +256,7 @@ class SideMenu extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
+            _Follow(out, 0, Row(children: [
               ClipRRect(borderRadius: BorderRadius.circular(14), child: _Square(name: name, src: me['photo']?.toString())),
               const SizedBox(width: 12),
               Expanded(
@@ -255,12 +269,12 @@ class SideMenu extends StatelessWidget {
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: T.sm.copyWith(fontSize: 13, color: ink.withValues(alpha: .7))),
                 ]),
               ),
-            ]),
+            ])),
             const SizedBox(height: 34),
             Expanded(
               child: ListView(padding: EdgeInsets.zero, children: [
-                for (final s in List<Map>.from(me['sections'] ?? const []))
-                  Align(
+                for (final (i, s) in List<Map>.from(me['sections'] ?? const []).indexed)
+                  _Follow(out, i + 1, Align(
                     alignment: Alignment.centerLeft,
                     child: row(
                       key: 'side:${s['id']}',
@@ -270,14 +284,27 @@ class SideMenu extends StatelessWidget {
                       count: (counts[s['id']] as num?)?.toInt() ?? 0,
                       onTap: () => onPick('${s['href']}'),
                     ),
-                  ),
+                  )),
               ]),
             ),
-            row(key: 'side:out', icon: 'logout', label: 'Sign out', on: false, onTap: onSignOut),
+            _Follow(out, 7, row(key: 'side:out', icon: 'logout', label: 'Sign out', on: false, onTap: onSignOut)),
           ]),
         ),
       ),
     );
+  }
+}
+
+/// A row of the menu, sliding in after the page moves aside: the first rows arrive first. It follows the finger too.
+class _Follow extends AnimatedWidget {
+  const _Follow(Animation<double> out, this.i, this.child) : super(listenable: out);
+  final int i;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    if (Motion.calm(context)) return child;
+    final v = (listenable as Animation<double>).value, t = ((v - i * .05) / (1 - 7 * .05)).clamp(0.0, 1.0);
+    return Opacity(opacity: t, child: Transform.translate(offset: Offset(-34 * (1 - t), 0), child: child));
   }
 }
 

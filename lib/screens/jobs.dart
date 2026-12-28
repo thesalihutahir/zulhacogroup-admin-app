@@ -117,7 +117,7 @@ class _JobsPageState extends State<JobsPage> {
               action: all.isEmpty && d['canCreate'] == true && !paying ? ZButton('New job', icon: 'plus', onPressed: () => go('/admin/jobs/new')) : null,
             )
           else
-            Items(children: [
+            Items(key: ValueKey('$_step$_division'), children: [
               for (final r in rows) JobItem(r, owed: paying, onTap: () => go('/admin/jobs/${r['id']}${paying ? '?pay=1' : ''}')),
             ]),
         ];

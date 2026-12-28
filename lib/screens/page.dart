@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/kit.dart';
+import '../ui/motion.dart';
 
 /// Page title: the big header (PageHeader).
 class PageTitle extends StatelessWidget {
@@ -54,7 +55,7 @@ class DataPageState extends State<DataPage> {
         ? [
             const PageHeader(),
             if (_err == null)
-              const Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator()))
+              Waiting(fill: c.dark ? c.card : c.line.withValues(alpha: .6))
             else
               EmptyState(
                 icon: 'alert',
@@ -67,7 +68,11 @@ class DataPageState extends State<DataPage> {
     final list = RefreshIndicator(
       color: c.link,
       onRefresh: reload,
-      child: _Blocks(blocks, gap: widget.gap, physics: const AlwaysScrollableScrollPhysics()),
+      // The page plays in once, when its data first arrives; a refresh just changes the figures.
+      child: Entrance(
+        key: ValueKey(d != null),
+        child: _Blocks(blocks, gap: widget.gap, physics: const AlwaysScrollableScrollPhysics()),
+      ),
     );
     final foot = d == null ? null : widget.foot?.call(context, d, reload);
     return foot == null ? list : Column(children: [Expanded(child: list), foot]);
@@ -83,7 +88,7 @@ class PageList extends StatelessWidget {
   final Widget? foot;
   @override
   Widget build(BuildContext context) {
-    final list = _Blocks(children, gap: gap);
+    final list = Entrance(child: _Blocks(children, gap: gap));
     return foot == null ? list : Column(children: [Expanded(child: list), foot!]);
   }
 }
@@ -101,7 +106,7 @@ class _Blocks extends StatelessWidget {
         physics: physics,
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
-          for (var i = 0; i < blocks.length; i++) ...[if (i > 0 && !_own(blocks[i - 1])) SizedBox(height: gap), blocks[i]],
+          for (var i = 0; i < blocks.length; i++) ...[if (i > 0 && !_own(blocks[i - 1])) SizedBox(height: gap), _own(blocks[i]) ? blocks[i] : Rise(order: i, child: blocks[i])],
         ],
       );
 }

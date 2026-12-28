@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/icon_paths.dart';
 import '../core/theme.dart';
+import 'motion.dart';
 
 /// Status colours (bg, fg) for a tone in the current brightness.
 (Color, Color) toneColorsOf(BuildContext context, String? tone) => toneColors(tone, Theme.of(context).brightness);
@@ -124,13 +125,17 @@ class ZCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
-    return DecoratedBox(
+    return Press(
+      on: onTap != null,
+      to: .98,
+      child: DecoratedBox(
       decoration: BoxDecoration(color: color ?? c.card, borderRadius: BorderRadius.circular(radius), boxShadow: c.shadowSm),
       child: Material(
         type: MaterialType.transparency,
         borderRadius: BorderRadius.circular(radius),
         clipBehavior: Clip.antiAlias,
         child: onTap == null ? Padding(padding: padding, child: child) : InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+      ),
       ),
     );
   }
@@ -261,7 +266,9 @@ class ZButton extends StatelessWidget {
     ]);
     return Opacity(
       opacity: disabled && !loading ? .5 : 1,
-      child: Material(
+      child: Press(
+        on: !disabled,
+        child: Material(
         color: bg,
         shape: StadiumBorder(side: BorderSide(color: border, width: 2)),
         clipBehavior: Clip.antiAlias,
@@ -271,6 +278,7 @@ class ZButton extends StatelessWidget {
             constraints: BoxConstraints(minHeight: h, minWidth: block ? double.infinity : 0), // border-2 is painted inside, as with box-sizing
             child: Padding(padding: EdgeInsets.symmetric(horizontal: px), child: Center(widthFactor: 1, child: child)),
           ),
+        ),
         ),
       ),
     );
@@ -296,7 +304,10 @@ class RoundButton extends StatelessWidget {
         button: true,
         label: label,
         // The shadow goes behind the circle: inside it, it would darken the white.
-        child: DecoratedBox(
+        child: Press(
+          on: onTap != null,
+          to: .9,
+          child: DecoratedBox(
           decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: filled || primary ? c.shadowSm : null),
           child: Material(
           color: primary ? c.primary : (filled ? c.card : Colors.transparent),
@@ -309,10 +320,11 @@ class RoundButton extends StatelessWidget {
               height: size,
               child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
                 ZIcon(icon, size: 20, color: primary ? c.onPrimary : (onTap == null ? c.muted : c.fg)),
-                if (badge > 0) Positioned(top: 2, right: 0, child: CountBubble(badge)),
+                if (badge > 0) Positioned(top: 2, right: 0, child: Pop(key: ValueKey(badge), child: CountBubble(badge))),
               ]),
             ),
           ),
+        ),
         ),
         ),
       ),
@@ -419,10 +431,10 @@ class PageHeader extends StatelessWidget {
           ]),
         if (title.isNotEmpty) ...[
           const SizedBox(height: 16),
-          Semantics(header: true, child: Padding(padding: const EdgeInsets.only(left: 2), child: Text(title, style: T.title.copyWith(color: c.fg)))),
+          Rise(dy: 10, child: Semantics(header: true, child: Padding(padding: const EdgeInsets.only(left: 2), child: Text(title, style: T.title.copyWith(color: c.fg))))),
           if (sub != null && sub!.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Padding(padding: const EdgeInsets.only(left: 2), child: Text(sub!, style: subStyle ?? T.base.copyWith(color: c.muted))),
+            Rise(order: 1, dy: 10, child: Padding(padding: const EdgeInsets.only(left: 2), child: Text(sub!, style: subStyle ?? T.base.copyWith(color: c.muted)))),
           ],
           for (final w in beside) Padding(padding: const EdgeInsets.only(top: 12), child: w),
         ],
@@ -470,8 +482,14 @@ class Pill extends StatelessWidget {
     return Semantics(
       selected: on,
       button: true,
-      child: Material(
-        color: on ? c.chipOn : c.card,
+      child: Press(
+        to: .95,
+        child: AnimatedContainer(
+        duration: Motion.of(context, 220),
+        curve: Curves.easeOut,
+        decoration: BoxDecoration(color: on ? c.chipOn : c.card, borderRadius: BorderRadius.circular(999)),
+        child: Material(
+        type: MaterialType.transparency,
         shape: const StadiumBorder(),
         child: InkWell(
           customBorder: const StadiumBorder(),
@@ -495,6 +513,8 @@ class Pill extends StatelessWidget {
             ]),
           ),
         ),
+        ),
+        ),
       ),
     );
   }
@@ -511,13 +531,18 @@ class _KeepVisible extends StatefulWidget {
 }
 
 class _KeepVisibleState extends State<_KeepVisible> {
-  void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
+  void _show({bool moving = false}) => WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final pos = Scrollable.maybeOf(context, axis: Axis.horizontal)?.position;
         final ro = context.findRenderObject();
         if (pos == null || ro == null) return;
-        pos.ensureVisible(ro, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
-        pos.ensureVisible(ro, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+        final d = moving ? Motion.of(context, 260) : Duration.zero;
+        final from = pos.pixels;
+        // Only one of the two edges can be cut off, so only one of these moves it.
+        pos.ensureVisible(ro, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd, duration: d, curve: Motion.arrive);
+        if (pos.pixels == from && !pos.isScrollingNotifier.value) {
+          pos.ensureVisible(ro, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart, duration: d, curve: Motion.arrive);
+        }
       });
 
   @override
@@ -529,7 +554,7 @@ class _KeepVisibleState extends State<_KeepVisible> {
   @override
   void didUpdateWidget(_KeepVisible old) {
     super.didUpdateWidget(old);
-    if (widget.active && !old.active) _show();
+    if (widget.active && !old.active) _show(moving: true);
   }
 
   @override
