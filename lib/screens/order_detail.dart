@@ -591,7 +591,7 @@ class _OrderActionsState extends State<OrderActions> {
               child: ZInput(controller: _note),
             ),
             const SizedBox(height: 16),
-            ZSwitch(value: _notify, label: 'Email the customer about this change', onChanged: (v) => setState(() => _notify = v)),
+            ZSwitch(value: _notify, label: 'Tell the customer about this change', onChanged: (v) => setState(() => _notify = v)),
             const SizedBox(height: 16),
             Align(
               alignment: Alignment.centerLeft,

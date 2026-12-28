@@ -168,8 +168,8 @@ class _GovernancePageState extends State<GovernancePage> {
   List<Widget> _filings(BuildContext context, List<Map> filings, String today, Future<void> Function() reload) => [
     _introBar(
       context,
-      'Add each filing, remittance or renewal with its due date. You are reminded 30, 14, 7 and 1 days before, '
-      'and weekly once overdue. Check the actual due dates with your lawyer or accountant.',
+      'Add each filing, remittance or renewal with its due date. You are reminded by notification and email '
+      '30, 14, 7 and 1 days before, on the day, and weekly once overdue. Check the actual due dates with your lawyer or accountant.',
       ZButton('Add a deadline', icon: 'plus', size: 'sm', onPressed: () => _filing(context, null, reload)),
     ),
     DataCards<Map>(
@@ -441,7 +441,7 @@ class _GovernancePageState extends State<GovernancePage> {
     return [
       _introBar(
         context,
-        'Certificates, licences and agreements, with expiry reminders (60, 30, 14 and 7 days before). Files are '
+        'Certificates, licences and agreements, with expiry reminders by notification and email (60, 30, 14 and 7 days before). Files are '
         'private to staff who manage governance.',
         ZButton('Add a document', icon: 'plus', size: 'sm', onPressed: () => _doc(context, null, reload)),
       ),
