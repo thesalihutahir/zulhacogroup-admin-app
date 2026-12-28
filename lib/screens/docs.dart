@@ -1,111 +1,51 @@
-import 'package:barcode/barcode.dart';
-import '../core/theme.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../main.dart';
 import '../ui/doc.dart';
-import '../ui/doc_pdf.dart';
 import '../ui/kit.dart';
-import '../ui/print_buttons.dart';
+import '../ui/paper_buttons.dart';
 import 'page.dart';
 import 'router.dart' show openHref;
+import 'take_payment.dart' show MoneyLines;
 
 // ───────────────────────────── /admin/orders/{id}/label ─────────────────────────────
 
-/// A small label to stick on finished work; staff scan it to open the job. Data: GET /api/app/orders/{id}/label.
-/// Print makes a 100 × 150 mm page.
-class JobLabelPage extends StatelessWidget {
+/// The job's label, one for each package, for the 80 mm roll printer (LabelDesk.jsx). Data: GET /api/app/orders/{id}/label.
+class JobLabelPage extends StatefulWidget {
   const JobLabelPage({super.key, required this.id});
   final String id;
   @override
+  State<JobLabelPage> createState() => _JobLabelPageState();
+}
+
+class _JobLabelPageState extends State<JobLabelPage> {
+  int _n = 1;
+  @override
   Widget build(BuildContext context) => DataPage(
-    path: '/admin/orders/$id/label',
-    gap: 16,
-    load: (ctx) async => Map<String, dynamic>.from(await ApiScope.read(ctx).get('/api/app/orders/$id/label') as Map),
+    path: '/admin/orders/${widget.id}/label',
+    load: (ctx) async => Map<String, dynamic>.from(await ApiScope.read(ctx).get('/api/app/orders/${widget.id}/label') as Map),
     builder: (context, l, reload) {
       final c = C.of(context);
-      final k = DocColors.of('${l['world'] ?? 'group'}');
-      final base = TextStyle(fontFamily: 'Inter', fontSize: 14, height: 1.5, color: k.deep, fontFeatures: T.tabular);
       return [
-        Row(
-          children: [
-            Expanded(child: Text('Print on a 100 × 150 mm label, or on A4 and cut it out.', style: T.sm.copyWith(color: c.muted))),
-            const SizedBox(width: 12),
-            PrintButtons(
-              label: 'Print label',
-              download: false,
-              fileName: 'Job-label_${l['ref']}.pdf',
-              build: () => buildLabelPdf(l),
+        PageHeader(title: 'Job label', sub: '${l['ref'] ?? ''}, for the 80 mm roll printer'),
+        ZCard(child: MoneyLines([for (final x in List<List>.from(l['lines'] ?? const [])) ('${x[0]}', '${x[1]}', false)])),
+        ZCard(
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Packages', style: T.base.copyWith(fontWeight: FontWeight.w600, color: c.fg)),
+                Text('One label for each', style: T.sm.copyWith(fontSize: 13, color: c.muted)),
+              ]),
             ),
-          ],
+            RoundButton('minus', label: 'One package less', onTap: _n < 2 ? null : () => setState(() => _n--)),
+            SizedBox(
+              width: 40,
+              child: Text('$_n', textAlign: TextAlign.center, style: T.section.copyWith(color: c.fg, fontFeatures: T.tabular)),
+            ),
+            RoundButton('plus', label: 'One package more', onTap: _n > 49 ? null : () => setState(() => _n++)),
+          ]),
         ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 380),
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border.all(color: k.deep, width: 2),
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(color: Z.fg.withValues(alpha: .08), offset: const Offset(0, 1), blurRadius: 2),
-                BoxShadow(color: Z.fg.withValues(alpha: .08), offset: const Offset(0, 8), blurRadius: 24),
-              ],
-            ),
-            child: DefaultTextStyle(
-              style: base,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      SvgPicture.asset('assets/brand/symbol.svg', height: 28, colorFilter: ColorFilter.mode(DocColors.of('${l['world'] ?? 'group'}').deep, BlendMode.srcIn)),
-                      const SizedBox(width: 8),
-                      Text('${l['name'] ?? ''}', style: base.copyWith(fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    '${l['ref'] ?? ''}',
-                    style: base.copyWith(fontSize: 30, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: -0.6),
-                  ),
-                  const SizedBox(height: 14),
-                  // `dl` grid: auto-width terms, 4px rows, 14px between the columns.
-                  Table(
-                    columnWidths: const {0: IntrinsicColumnWidth(), 1: FlexColumnWidth()},
-                    children: [
-                      for (final (i, x) in List<List>.from(l['lines'] ?? const []).indexed)
-                        TableRow(
-                          children: [
-                            Padding(
-                              padding: EdgeInsets.only(right: 14, top: i > 0 ? 4 : 0),
-                              child: Text('${x[0]}', style: TextStyle(color: k.muted)),
-                            ),
-                            Padding(
-                              padding: EdgeInsets.only(top: i > 0 ? 4 : 0),
-                              child: Text('${x[1]}', style: const TextStyle(fontWeight: FontWeight.w500)),
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  Center(
-                    child: SvgPicture.string(
-                      Barcode.qrCode().toSvg('${l['url']}', width: 150, height: 150, drawText: false, color: 0x1C1C1C),
-                      width: 150,
-                      height: 150,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text('Scan to open this job', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: k.muted)),
-                ],
-              ),
-            ),
-          ),
-        ),
+        PaperButtons(href: '/api/papers/label/${widget.id}?n=$_n', printLabel: _n > 1 ? 'Print $_n labels' : 'Print label'),
       ];
     },
   );
@@ -113,7 +53,7 @@ class JobLabelPage extends StatelessWidget {
 
 // ───────────────────────────── /admin/pay/{id} ─────────────────────────────
 
-/// One payslip as a document, with Print and Download PDF. Data: GET /api/app/pay/{id} (loadPayslip).
+/// One payslip as a document, with Download, Print and Share. Data: GET /api/app/pay/{id} (loadPayslip).
 class PayslipPage extends StatelessWidget {
   const PayslipPage({super.key, required this.id});
   final String id;
@@ -123,7 +63,6 @@ class PayslipPage extends StatelessWidget {
     load: (ctx) async => Map<String, dynamic>.from(await ApiScope.read(ctx).get('/api/app/pay/$id') as Map),
     builder: (context, d, reload) {
       final doc = Map.from(d['doc'] ?? const {});
-      final sheet = Map.from(doc['sheet'] ?? const {});
       final deductions = [
         for (final r in List<List>.from(d['deductions'] ?? const [])) [for (final x in r) '$x'],
       ];
@@ -139,14 +78,7 @@ class PayslipPage extends StatelessWidget {
                 label: 'Back',
                 filled: true,
                 onTap: () => Navigator.of(context).canPop() ? Navigator.of(context).pop() : openHref(context, '${d['back']}')),
-            PrintButtons(
-              fileName: '${sheet['fileName'] ?? 'Payslip.pdf'}',
-              build: () => buildDocPdf(sheet, [
-                ...documentParts(doc),
-                DPTable(const ['Deductions', 'Amount'], deductions),
-                DPTotals([net]),
-              ]),
-            ),
+            PaperButtons(href: '/api/papers/payslip/${Uri.encodeComponent(id)}'),
           ],
         ),
         DocumentView(

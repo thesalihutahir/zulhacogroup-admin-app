@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/format.dart';
 import '../core/widgets.dart';
 import '../main.dart';
+import '../ui/paper_buttons.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
 import 'page.dart';
@@ -66,7 +67,9 @@ class _InventoryPageState extends State<InventoryPage> {
       );
       bool low(Map s) => ((s['reorderLevel'] as num?) ?? 0) > 0 && ((s['quantity'] as num?) ?? 0) <= (s['reorderLevel'] as num);
       return [
-        const PageTitle('Stock and suppliers', sub: 'Track materials, reorder before you run out, and approve purchases.'),
+        PageTitle('Stock and suppliers',
+            sub: 'Track materials, reorder before you run out, and approve purchases.',
+            action: paperRound(context, title: 'Stock list', href: '/api/papers/list/stock')),
         Segmented(
           items: const [('stock', 'Stock'), ('suppliers', 'Suppliers'), ('purchases', 'Purchases')],
           badges: {'stock': stock.where(low).length, 'purchases': purchases.where((p) => p['status'] == 'pending_approval').length},

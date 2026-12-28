@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/api.dart';
 import '../core/widgets.dart';
 import '../main.dart';
+import '../ui/paper_buttons.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
 import 'books.dart' show saveDownload;
@@ -233,7 +234,14 @@ class _RecordsPageState extends State<RecordsPage> {
             go: (q) => go({'tab': tab, ...q}),
           );
           return [
-            const PageTitle('Company records',
+            PageTitle('Company records',
+                // Money in cash is on the cash book of the month.
+                action: const ['assets', 'loans', 'bills', 'owners'].contains(tab)
+                    ? paperRound(
+                        context,
+                        title: '${List<Map>.from(d['tabs'] ?? const []).where((t) => t['id'] == tab).firstOrNull?['label'] ?? 'Company records'}',
+                        href: '/api/papers/list/$tab')
+                    : null,
                 sub: 'What the company owns and owes, and every naira between the bank, cash and the owners. Each entry here also '
                     'goes into the ledger.'),
             Align(

@@ -4,8 +4,7 @@ import '../core/format.dart';
 import '../main.dart';
 import '../ui/doc.dart';
 import '../ui/forms.dart';
-import '../ui/doc_pdf.dart';
-import '../ui/print_buttons.dart';
+import '../ui/paper_buttons.dart';
 import '../ui/rows.dart';
 import '../ui/kit.dart';
 import 'page.dart';
@@ -43,7 +42,7 @@ class _FinancePageState extends State<FinancePage> {
         load: (ctx) async => Map<String, dynamic>.from(await ApiScope.read(ctx).get('/api/app/finance', _q) as Map),
         builder: (context, d, reload) {
           if (d['statement'] != null) {
-            final s = Map.from(d['statement'] as Map);
+            final s = {...d['statement'] as Map, 'view': d['view']};
             return [PageHeader(title: '${(s['sheet'] as Map?)?['title'] ?? 'Statement'}'), _Statement(s: s, go: _go)];
           }
           return _income(context, d, reload);
@@ -179,9 +178,8 @@ class _Statement extends StatelessWidget {
       const SizedBox(height: 12),
       Align(
         alignment: Alignment.centerLeft,
-        child: PrintButtons(
-          fileName: '${Map.from(s['sheet'] ?? const {})['fileName'] ?? 'Statement.pdf'}',
-          build: () => buildDocPdf(Map.from(s['sheet'] ?? const {}), statementParts(blocks)),
+        child: PaperButtons(
+          href: '/api/papers/statement/${s['view']}?${Uri(queryParameters: {'from': '${s['from']}', 'to': '${s['to']}', 'division': '${s['division'] ?? ''}'}).query}',
         ),
       ),
       const SizedBox(height: 20),

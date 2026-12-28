@@ -6,6 +6,7 @@ import '../core/sound.dart';
 import '../core/spend.dart';
 import '../core/widgets.dart';
 import '../main.dart';
+import '../ui/paper_buttons.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
 import '../ui/rows.dart';
@@ -248,7 +249,7 @@ class OwedPage extends StatelessWidget {
         builder: (context, d, reload) {
           final rows = List<Map>.from(d['rows'] ?? const []), n = rows.length;
           return [
-            const PageHeader(title: 'Owed to us'),
+            PageHeader(title: 'Owed to us', actions: [if (n > 0) paperRound(context, title: 'Owed to us', href: '/api/papers/list/owed')]),
             HeroCard(label: n == 1 ? '1 customer owes' : '$n customers owe', amount: d['total'] as num?),
             if (rows.isEmpty)
               const EmptyState(icon: 'success', title: 'Nobody owes us', body: 'Everyone has paid for what they ordered.')

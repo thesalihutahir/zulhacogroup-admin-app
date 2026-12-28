@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/format.dart';
 import '../core/widgets.dart';
 import '../main.dart';
+import '../ui/paper_buttons.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
 import '../ui/rows.dart';
@@ -731,6 +732,15 @@ class _PayRunPageState extends State<PayRunPage> {
           }),
         if (status != 'paid' && status != 'cancelled')
           const Hint('Each person is paid once. If one payment is slow, it is checked with Paystack before anyone can try again.', icon: 'shield'),
+        if (status != 'cancelled' && List.from(d['rows'] ?? const []).isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ZButton('Save or print the pay run',
+                size: 'sm',
+                icon: 'download',
+                variant: BtnVariant.outline,
+                onPressed: () => paperSheet(context, title: '${run['label'] ?? d['title']}', href: '/api/papers/list/payrun?id=${widget.id}')),
+          ),
         if (released && (d['canDisburse'] == true || d['canApprove'] == true))
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Head('Another way', top: 10),

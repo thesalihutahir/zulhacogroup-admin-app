@@ -13,6 +13,7 @@ import '../core/sound.dart';
 import '../core/spend.dart';
 import '../core/widgets.dart';
 import '../main.dart';
+import '../ui/paper_buttons.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
 import '../ui/rows.dart';
@@ -1017,6 +1018,7 @@ class _TransferPageState extends State<TransferPage> {
               _ => 'If it fails, the money stays in Paystack. If the bank sends it back later, our books show both entries.',
             }),
             linesCard(MoneyLines(lines)),
+            if (t['slip'] is String) PaperButtons(href: '${t['slip']}', printLabel: 'Print payment slip'),
           ];
         },
       );

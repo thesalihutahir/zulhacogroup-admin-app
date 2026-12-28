@@ -98,7 +98,7 @@ packages:
     source: hosted
     version: "4.4.1"
   barcode:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: barcode
       sha256: "7b6729c37e3b7f34233e2318d866e8c48ddb46c1f7ad01ff7bb2a8de1da2b9f4"
@@ -806,7 +806,7 @@ packages:
     source: hosted
     version: "2.3.1"
   pdf:
-    dependency: "direct main"
+    dependency: "direct dev"
     description:
       name: pdf
       sha256: dbd5790e1fd15aec61fa92583db8957511f16f761c3f57c1908a7b9b43ef0f2d
