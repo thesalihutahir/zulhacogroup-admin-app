@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
+import '../core/config.dart';
 import '../core/format.dart';
 import '../core/sound.dart';
 import '../core/spend.dart';
@@ -1102,7 +1103,7 @@ class SendSetupPage extends StatelessWidget {
                 1,
                 'Let Paystack tell the website about payments',
                 'On Paystack open the page with your API keys and paste this address as the webhook URL. Test and live each have their own box, so do it once for each.',
-                CopyLine('${d['webhookUrl'] ?? 'https://zulhacogroup.com/api/paystack/webhook'}', 'Copy the address')),
+                CopyLine('${d['webhookUrl'] ?? '$siteUrl/api/paystack/webhook'}', 'Copy the address')),
             step(
                 2,
                 'Let the website approve each transfer',
