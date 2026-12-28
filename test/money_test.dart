@@ -339,6 +339,59 @@ void main() {
     await t.pump(const Duration(seconds: 6));
   });
 
+  testWidgets('The CEO or CFO refunds alone, with the password', (t) async {
+    const said = {'message': 'Sent to Paystack.'};
+    await _open(t, '/admin/money/refund?payment=ps-ZG8K21', over: {
+      '/api/app/money/refund': {...moneyData['refundOne']! as Map, 'alone': true, 'email': 'a@x.com', 'approvers': <String>[]},
+      '/api/app/config': {'firebaseApiKey': 'k'},
+      _signIn: {'idToken': 'fresh'},
+      'POST /api/admin/payments': said,
+    });
+    await _type(t, 0, '20000');
+    await _pick(t, 'Choose a reason', 'Paid twice');
+    expect(find.text('Ask for approval'), findsNothing);
+    await tapOn(t, find.text('Refund'));
+    expect(find.text('Refund ₦20,000?'), findsOneWidget);
+    expect(buttonOf(t, 'Refund now').onPressed, isNull);
+    await t.enterText(find.byType(TextField).last, 'secret');
+    await t.pumpAndSettle();
+    await tapOn(t, find.text('Refund now'));
+    expect(posts.last.$2, {'action': 'refund.send', 'paymentId': 'ps-ZG8K21', 'amount': 20000, 'reason': 'Paid twice', 'idToken': 'fresh'});
+    await t.pump(const Duration(seconds: 6));
+
+    // One they asked for before: finished from the Paystack page.
+    final page = Map<String, dynamic>.from(moneyData['/api/app/finance/payments']! as Map);
+    await _open(t, '/admin/finance/payments', over: {
+      '/api/app/finance/payments': {
+        ...page,
+        'email': 'a@x.com',
+        'needs': [
+          {
+            'id': 'zgr-1', 'icon': 'refresh', 'title': 'Waiting refund', 'sub': 'Refund', 'lines': <List>[], 'note': '',
+            'actions': [
+              {
+                'label': 'Refund now', 'main': true,
+                'body': {'action': 'refund.approve', 'id': 'zgr-1'},
+                'prove': {'title': 'Refund ₦1,000?', 'text': 'It goes back to the customer.'},
+              },
+            ],
+          },
+        ],
+      },
+      '/api/app/config': {'firebaseApiKey': 'k'},
+      _signIn: {'idToken': 'fresh'},
+      'POST /api/admin/payments': said,
+    });
+    await tapOn(t, find.text('Waiting refund'));
+    await tapOn(t, find.text('Refund now'));
+    expect(posts, isEmpty);
+    await t.enterText(find.byType(TextField).last, 'secret');
+    await t.pumpAndSettle();
+    await tapOn(t, find.text('Refund now'));
+    expect(posts.last.$2, {'action': 'refund.approve', 'id': 'zgr-1', 'idToken': 'fresh'});
+    await t.pump(const Duration(seconds: 6));
+  });
+
   testWidgets('Add an expense: the type comes from the words; approving one', (t) async {
     await _open(t, '/admin/finance/expenses/new', over: {'POST /api/admin/expenses': {'message': 'Saved.'}});
     await _type(t, 0, '7200');
