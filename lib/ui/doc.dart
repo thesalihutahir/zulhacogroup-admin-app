@@ -85,7 +85,7 @@ class DocSheet extends StatelessWidget {
       // The horizontal logo already carries the division's name, so only the company line sits under it.
       Align(
         alignment: Alignment.centerLeft,
-        child: SvgPicture.asset('assets/brand/logo-$world.svg', height: 42, semanticsLabel: '${sheet['name'] ?? ''}'),
+        child: SvgPicture.asset('assets/brand/logo-$world.svg', height: 48, semanticsLabel: '${sheet['name'] ?? ''}'),
       ),
       const SizedBox(height: 6),
       Text('${sheet['company'] ?? ''}', style: base.copyWith(fontSize: 11.5, color: k.muted)),
