@@ -82,6 +82,9 @@ void main() {
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
               theme: buildTheme(b),
+              // The scanner keeps moving while it looks, and a picture waits for everything to settle.
+              builder: (c, child) => MediaQuery(
+                  data: MediaQuery.of(c).copyWith(disableAnimations: path.startsWith('/admin/scan')), child: child!),
               home: switch (path) {
                 '/admin/login' => const LoginScreen(),
                 '/admin/2fa' => const CodeScreen(),

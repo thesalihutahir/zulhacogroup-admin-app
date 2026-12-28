@@ -37,7 +37,9 @@ Future<void> openApp(WidgetTester t, String href, {double scale = 1, Brightness 
   await t.pumpWidget(const SizedBox());
   final app = MaterialApp(
         theme: buildTheme(b),
-        builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(scale)), child: child!),
+        // The scanner keeps moving while it looks, so tests that wait for everything to settle open it with animations off.
+        builder: (c, child) => MediaQuery(
+            data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(scale), disableAnimations: href.startsWith('/admin/scan')), child: child!),
         home: const Shell(),
       );
   final l = lock?.call(api);
