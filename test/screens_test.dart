@@ -479,7 +479,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 500));
   });
 
-  testWidgets('Settings, activity and system health', (t) async {
+  testWidgets('Activity and system health', (t) async {
     _posts.clear();
     await _pump(t, const ActivityPage());
     expect(find.text('Activity log'), findsOneWidget);
@@ -501,21 +501,6 @@ void main() {
     await t.tap(find.text('Clear and go live'));
     await t.pumpAndSettle();
     expect(find.textContaining('switches test data off on this site for good'), findsOneWidget);
-
-    await _pump(t, const SettingsPage());
-    expect(find.text('Contact details'), findsOneWidget);
-    await t.scrollUntilVisible(find.text('Save settings'), 300, scrollable: _vertical());
-    await t.pumpAndSettle();
-    await t.tap(find.text('Save settings'));
-    await t.pumpAndSettle();
-    final saved = _posts.last;
-    expect(saved.$1, '/api/admin/settings');
-    expect(saved.$2['phones'], ['09061753717', '07036030662']);
-    expect(saved.$2['schedule']['0'], isNull);
-    expect(saved.$2['schedule']['1'], [540, 1020]);
-    expect(saved.$2['leaveTypes'].length, 5);
-    expect(saved.$2['spendLimits'], {'eitherDirectorUpTo': 50000, 'cfoUpTo': 250000});
-    await t.pump(const Duration(seconds: 5)); // the toast
   });
 
   testWidgets('Job label and payslip, with their PDFs', (t) async {

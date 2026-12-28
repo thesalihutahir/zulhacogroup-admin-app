@@ -9,6 +9,7 @@ import '../ui/kit.dart';
 import '../ui/rows.dart';
 import 'page.dart';
 import 'router.dart';
+import 'settings.dart' show settingsGroup, settingsRow;
 import 'take_payment.dart' show ErrorBox;
 
 // Staff and positions, and one person (approved 27 Dec 2026). Data: GET /api/app/users; saves POST /api/admin/users.
@@ -47,6 +48,7 @@ class StaffPage extends StatelessWidget {
                 ),
               if (staff.isEmpty) const Item(icon: 'users', title: 'Nobody yet', sub: 'Add the first person'),
             ]),
+            for (final i in settingsGroup(context, 'Staff')) Items(children: [settingsRow(context, i)]),
           ];
         },
       );

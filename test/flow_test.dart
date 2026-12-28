@@ -155,7 +155,9 @@ void main() {
     await openApp(t, '/admin/money');
     expect(find.text('Income and expenses'), findsOneWidget);
     await openApp(t, '/admin/settings');
-    expect(find.text('Staff and positions'), findsOneWidget);
+    expect([for (final i in t.widgetList<Item>(find.byType(Item))) i.title], [
+      'Staff and positions', 'Company details', 'Payments and invoices', 'Rules and limits', 'Website', 'Records', 'Action sounds', 'Dark screen', //
+    ]);
     await t.scrollUntilVisible(find.text('Action sounds'), 200, scrollable: find.byType(Scrollable).last);
     expect(find.text('Dark screen'), findsOneWidget);
   });
@@ -174,7 +176,7 @@ void main() {
     for (final href in [
       '/admin', '/admin/jobs', '/admin/jobs/new', '/admin/jobs/requestJob', '/admin/jobs/quoteJob', '/admin/jobs/designJob',
       '/admin/jobs/readyJob', '/admin/scan', '/admin/customers', '/admin/customers/new', '/admin/customers/phone:08030000177',
-      '/admin/pricing', '/admin/money', '/admin/money/where', '/admin/settings', //
+      '/admin/pricing', '/admin/money', '/admin/money/where', '/admin/settings', '/admin/settings/website', '/admin/settings/records', //
     ]) {
       await openApp(t, href, scale: 1.4, b: Brightness.dark);
       expect(t.takeException(), isNull, reason: href);

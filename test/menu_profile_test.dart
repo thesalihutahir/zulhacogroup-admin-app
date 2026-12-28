@@ -110,4 +110,11 @@ void main() {
     expect(find.text('0803 000 0111'), findsOneWidget);
     expect(find.text('My pay'), findsNothing);
   });
+
+  testWidgets('My Profile still shows when pay does not load', (t) async {
+    await openApp(t, '/admin/me', over: {..._over, '/api/app/me/pay': (500, {'error': 'Something went wrong'})});
+    expect(find.text('0803 000 0111'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Your pay did not load. Pull down to try again.'), 200, scrollable: find.byType(Scrollable).first);
+    await t.scrollUntilVisible(find.text('Change password'), 200, scrollable: find.byType(Scrollable).first);
+  });
 }
