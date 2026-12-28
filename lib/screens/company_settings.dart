@@ -527,6 +527,12 @@ class RuleSettingsPage extends StatelessWidget {
                   label: 'Reply within (minutes)', hint: 'Counted during opening hours only.', keyboard: TextInputType.number),
             ],
           ),
+          // Not there while the website is older than this app.
+          if (s.containsKey('mailCopies'))
+            _Switches('Company email', locked: biz ? '' : _biz, reload: reload, rows: [
+              _sw('Send copies to Gmail', 'For contact@, info@, accounts@ and the divisions. Staff emails never go to Gmail.',
+                  s['mailCopies'] == true, (on) => {'mailCopies': on}),
+            ]),
           // The technical account's own; nobody else could change them.
           if (tech) ...[
           _Part(

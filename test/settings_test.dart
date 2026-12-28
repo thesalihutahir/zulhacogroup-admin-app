@@ -153,6 +153,13 @@ void main() {
     expect(posts.single.$2, {'modules': {'payroll': false}});
   });
 
+  testWidgets('Gmail copies of company emails are switched on', (t) async {
+    await openApp(t, '/admin/settings/rules', over: _data(settings: {'mailCopies': false}));
+    await t.scrollUntilVisible(_sw('Send copies to Gmail'), 200, scrollable: find.byType(Scrollable).last);
+    await tapOn(t, _sw('Send copies to Gmail'));
+    expect(posts.single.$2, {'mailCopies': true});
+  });
+
   testWidgets('the short lists lead on, and Staff leads to Staff details', (t) async {
     await openApp(t, '/admin/settings');
     await tapOn(t, find.text('Records'));
