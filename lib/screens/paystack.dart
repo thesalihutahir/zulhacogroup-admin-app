@@ -1,5 +1,6 @@
 // Paystack: its live balance, what came in, what was sent out and what it paid to the bank; refunds; and sending money
-// (components/admin/money on the website, approved 27 Dec 2026). No money moves until a second person approves.
+// (components/admin/money on the website, approved 27 Dec 2026). No money moves until a second person
+// approves, or the CEO or CFO proves it is them (send_check.dart).
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -17,6 +18,7 @@ import '../ui/rows.dart';
 import 'money_parts.dart';
 import 'page.dart';
 import 'router.dart';
+import 'send_check.dart';
 import 'take_payment.dart' show Choice, ErrorBox, MoneyLines, moneyOf, moneyText;
 
 Future<Map<String, dynamic>> _get(BuildContext c, String path, [Map<String, String>? q]) async =>
@@ -359,6 +361,9 @@ class _SendMoneyPageState extends State<SendMoneyPage> {
   _Name _name = _Name.none;
   bool _kindOpen = false, _adding = false, _busy = false, _started = false;
   Map<String, String>? _bill;
+  List<Map> _likely = const []; // banks this number may belong to: {code, name, holder?}
+  bool _chosen = false; // the person, or a saved account, has said which bank
+  String _numbered = ''; // the number the likely banks were asked for
 
   @override
   void dispose() {
@@ -379,6 +384,7 @@ class _SendMoneyPageState extends State<SendMoneyPage> {
       _who = payees.isEmpty ? _new : '';
       return;
     }
+    _chosen = true;
     _bank = '${again['bankCode'] ?? ''}';
     _acct.text = AccountNumberFormatter.spaced('${again['accountNumber'] ?? ''}');
     _amount.text = moneyText(again['amount'] as num? ?? '');
@@ -407,9 +413,44 @@ class _SendMoneyPageState extends State<SendMoneyPage> {
     }
   }
 
+  /// The number alone narrows down the bank. One sure answer is chosen; otherwise the likely ones are offered.
+  Future<void> _askBanks() async {
+    final acct = _digits;
+    if (acct == _numbered) return;
+    _numbered = acct;
+    if (_likely.isNotEmpty) setState(() => _likely = const []);
+    if (acct.length != 10 || _chosen) return;
+    try {
+      final r = await ApiScope.read(context).post('/api/admin/transfers', {'action': 'banks', 'accountNumber': acct}, idempotent: false);
+      if (!mounted || _chosen || _digits != acct) return;
+      final found = List<Map>.from(r['banks'] ?? const []);
+      setState(() {
+        _likely = found;
+        if (found.length == 1 && found.single['holder'] != null) _bank = '${found.single['code']}';
+      });
+      await _askName();
+    } catch (_) {/* only a suggestion: the list still works */}
+  }
+
+  void _typed() {
+    setState(() {
+      // A bank we suggested, or a saved one, belonged to the number before it was changed.
+      if (_digits != _numbered && (_who != _new || _likely.any((b) => b['code'] == _bank))) {
+        _chosen = false;
+        _bank = '';
+      }
+      _who = _new;
+    });
+    _askName();
+    _askBanks();
+  }
+
   void _choose(String id, List<Map> payees) {
     final p = payees.where((x) => x['id'] == id).firstOrNull;
     setState(() {
+      _chosen = id != _new;
+      _likely = const [];
+      _numbered = '';
       _who = id;
       _bank = '${p?['bankCode'] ?? ''}';
       _acct.text = AccountNumberFormatter.spaced('${p?['accountNumber'] ?? ''}');
@@ -446,7 +487,7 @@ class _SendMoneyPageState extends State<SendMoneyPage> {
     setState(() => _busy = false);
     if (review == null) return;
     final nav = Navigator.of(context);
-    final said = await nav.push<String>(pageRoute('/admin/money/send/check', CheckTransferPage(review: review, details: details, bill: _bill)));
+    final said = await nav.push<String>(pageRoute('/admin/money/send/check', CheckTransferPage(review: review, details: details, bill: _bill, email: '${d['email'] ?? ''}')));
     if (!mounted || said == null) return;
     if (said == 'kind') return setState(() => _kindOpen = true);
     nav.pushReplacement(routeFor('/admin/money/transfer/$said'));
@@ -503,7 +544,7 @@ class _SendMoneyPageState extends State<SendMoneyPage> {
                           search: true,
                           options: _banks(d),
                           onChanged: (v) {
-                            setState(() => (_bank = v, _who = _new));
+                            setState(() => (_bank = v, _who = _new, _chosen = true));
                             _askName();
                           },
                         ),
@@ -518,16 +559,14 @@ class _SendMoneyPageState extends State<SendMoneyPage> {
                           controller: _acct,
                           keyboardType: TextInputType.number,
                           inputFormatters: [AccountNumberFormatter()],
-                          onChanged: (_) {
-                            setState(() => _who = _new);
-                            _askName();
-                          },
+                          onChanged: (_) => _typed(),
                           style: T.base.copyWith(fontSize: 15, fontWeight: FontWeight.w500, color: c.fg, fontFeatures: T.tabular),
                           decoration: zInputDecoration(context),
                         )),
                       ),
                     ),
                   ]),
+                  if (_likely.isNotEmpty && !(_name == _Name.ok && _likely.length == 1)) ...[gap, _likelyBanks(context)],
                   if (d['banksFailed'] == true) ...[
                     gap,
                     Text('Paystack did not send the list of banks. Open this page again in a minute.',
@@ -571,6 +610,47 @@ class _SendMoneyPageState extends State<SendMoneyPage> {
         },
       );
 
+  Widget _likelyBanks(BuildContext context) {
+    final c = C.of(context);
+    return Semantics(
+      liveRegion: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(_likely.length > 1 ? 'It may be one of these' : 'It may be this bank', style: T.sm.copyWith(fontSize: 13, color: c.muted)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [for (final b in _likely) _bankButton(context, b)]),
+      ]),
+    );
+  }
+
+  Widget _bankButton(BuildContext context, Map b) {
+    final c = C.of(context), on = _bank == b['code'], fg = on ? c.onPrimary : c.fg;
+    return Semantics(
+      button: true,
+      selected: on,
+      child: Material(
+        color: on ? c.primary : c.tint,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () {
+            setState(() => (_bank = '${b['code']}', _who = _new));
+            _askName();
+          },
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${b['name']}'.replaceFirst(RegExp(r' Digital Services Limited.*'), ''), style: T.sm.copyWith(fontWeight: FontWeight.w600, color: fg)),
+                if (b['holder'] != null) Text('${b['holder']}', style: T.sm.copyWith(fontSize: 13, color: fg)),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _nameLine(BuildContext context) {
     final c = C.of(context);
     if (_name == _Name.bad) return Text(_nameText, style: T.sm.copyWith(color: toneColorsOf(context, 'danger').$2));
@@ -595,6 +675,9 @@ class _SendMoneyPageState extends State<SendMoneyPage> {
   }
 }
 
+/// What the CEO or CFO confirms with (send_check.dart).
+const _ownCheck = 'You will confirm with your password or fingerprint. The other director is told.';
+
 /// The dark card that says how much is about to leave, and to whom.
 class _Sending extends StatelessWidget {
   const _Sending({required this.lead, required this.amount, required this.to});
@@ -604,11 +687,12 @@ class _Sending extends StatelessWidget {
   Widget build(BuildContext context) => HeroCard(label: lead, amount: amount, note: 'to $to');
 }
 
-/// "Check and confirm": what will be sent, before a second person is asked. Pops with the new transfer's id, or "kind"
+/// "Check and confirm": what will be sent, before a second person is asked or the CEO or CFO sends it alone. Pops with the new transfer's id, or "kind"
 /// to change what it is recorded as.
 class CheckTransferPage extends StatefulWidget {
-  const CheckTransferPage({super.key, required this.review, required this.details, this.bill});
+  const CheckTransferPage({super.key, required this.review, required this.details, this.bill, this.email = ''});
   final Map review;
+  final String email;
   final Map<String, dynamic> details;
   final Map<String, String>? bill;
   @override
@@ -632,15 +716,31 @@ class _CheckTransferPageState extends State<CheckTransferPage> {
     }
   }
 
+  Future<void> _send() async {
+    final r = widget.review;
+    String? id;
+    final sent = await proveAndSend(context,
+        title: 'Send ${naira(r['amount'] as num?)}?',
+        text: 'To ${(r['to'] as Map)['accountName']}. It cannot be called back.',
+        email: widget.email,
+        run: (proof) async => id = '${(await ApiScope.read(context).post(
+                '/api/admin/transfers', {'action': 'send', ...widget.details, 'bill': widget.bill, 'again': _sure, ...proof}))['id']}');
+    if (sent && mounted) Navigator.of(context).pop(id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = widget.review, c = C.of(context);
+    final alone = r['alone'] == true, ready = r['ready'] == true, needsStep = r['needsSecondStep'] == true;
     final left = r['left'] as num?, repeat = r['repeat'] as Map?, approvers = List<String>.from(r['approvers'] ?? const []);
     final (bg, fg) = toneColorsOf(context, 'warning');
     return PageList(
       path: '/admin/money/send/check',
       foot: FootBar([
-        ZButton('Ask for approval', block: true, loading: _busy, onPressed: approvers.isEmpty || (repeat != null && !_sure) ? null : _ask),
+        if (alone)
+          ZButton('Send', block: true, onPressed: !ready || needsStep || (repeat != null && !_sure) ? null : _send)
+        else
+          ZButton('Ask for approval', block: true, loading: _busy, onPressed: approvers.isEmpty || (repeat != null && !_sure) ? null : _ask),
       ]),
       children: [
         const PageHeader(title: 'Check and confirm'),
@@ -671,7 +771,9 @@ class _CheckTransferPageState extends State<CheckTransferPage> {
           if (left != null) ('Left in Paystack after', naira(left), false),
         ])),
         if (left != null && left < 0)
-          WarnCard('Paystack holds ${naira(r['balance'] as num?)} now. You can still ask, but it can only be sent when there is enough.'),
+          WarnCard(alone
+              ? 'Paystack holds ${naira(r['balance'] as num?)} now, so this can only be sent when there is enough.'
+              : 'Paystack holds ${naira(r['balance'] as num?)} now. You can still ask, but it can only be sent when there is enough.'),
         if (repeat != null)
           Container(
             padding: const EdgeInsets.all(16),
@@ -684,7 +786,19 @@ class _CheckTransferPageState extends State<CheckTransferPage> {
           )
         else
           Hint('This account has not been paid ${naira(r['amount'] as num?)} in the last 7 days, so this is not a repeat.', icon: 'shield'),
-        ApproverCard(names: approvers, note: 'No money leaves before that', nobody: 'Nobody else can approve a transfer yet.'),
+        if (!alone)
+          ApproverCard(names: approvers, note: 'No money leaves before that', nobody: 'Nobody else can approve a transfer yet.')
+        else if (!ready)
+          const WarnCard('Paystack is not set up to send money yet, so this cannot be sent now.')
+        else if (needsStep)
+          // Coming back, the review is asked for again, so that it sees the new second step.
+          WarnCard('Before you can send money, turn on your second sign-in step.', link: 'Turn it on', onLink: () async {
+            final nav = Navigator.of(context);
+            await openHref(context, '/admin/security');
+            if (mounted) nav.pop();
+          })
+        else
+          const Hint(_ownCheck, icon: 'lock'),
         if (_error.isNotEmpty) ErrorBox(_error),
       ],
     );
@@ -754,6 +868,20 @@ class _TransferPageState extends State<TransferPage> {
     }
   }
 
+  /// Their own transfer: the CEO or CFO proves it is them.
+  Future<void> _sendOwn(Map t) async {
+    String said = '';
+    await proveAndSend(context,
+        title: 'Send ${naira(t['amount'] as num?)}?',
+        text: 'To ${(t['to'] as Map)['accountName']}. It cannot be called back.',
+        email: '${t['email'] ?? ''}',
+        run: (proof) async => said = '${(await _post('approve', proof))['message'] ?? ''}');
+    if (!mounted) return;
+    if (said.isNotEmpty) toast(context, said);
+    _n = 0;
+    await _reload();
+  }
+
   Future<void> _code({required String title, required String text, required String label, required String action, required String what, required String field}) async {
     String said = '';
     await askCode(context, title: title, text: text, label: label, action: action, run: (code) async {
@@ -780,6 +908,12 @@ class _TransferPageState extends State<TransferPage> {
           final completes = t['completes'] == true, name = (t['to'] as Map)['accountName'];
           final blocked = _busy.isNotEmpty || t['needsSecondStep'] == true || (t['ready'] != true && completes);
           final word = completes ? 'Approve and send' : 'Approve';
+          if (t['alone'] == true) {
+            return FootBar([
+              ZButton('Withdraw', block: true, variant: BtnVariant.outline, loading: _busy == 'decline', onPressed: _busy.isEmpty ? _withdraw : null),
+              ZButton('Send', block: true, onPressed: blocked ? null : () => _sendOwn(t)),
+            ]);
+          }
           return FootBar([
             ZButton('Refuse', block: true, variant: BtnVariant.outline, loading: _busy == 'decline', onPressed: _busy.isEmpty ? () => _refuse(t) : null),
             ZButton(word,
@@ -812,7 +946,7 @@ class _TransferPageState extends State<TransferPage> {
             final repeat = t['repeat'] as Map?, completes = t['completes'] == true;
             return [
               header,
-              _Sending(lead: '${t['preparedBy']} wants to send', amount: t['amount'] as num?, to: '${(t['to'] as Map)['accountName']}'),
+              _Sending(lead: t['alone'] == true ? 'You are sending' : '${t['preparedBy']} wants to send', amount: t['amount'] as num?, to: '${(t['to'] as Map)['accountName']}'),
               linesCard(MoneyLines([
                 ...deciding.take(1),
                 ('Name check', const StatusPill('Confirmed by the bank', tone: 'success'), false),
@@ -830,7 +964,9 @@ class _TransferPageState extends State<TransferPage> {
                 })
               else
                 Hint(
-                    completes
+                    t['alone'] == true
+                        ? _ownCheck
+                        : completes
                         ? 'You will confirm with your second sign-in step. The same transfer cannot be sent twice.'
                         : 'This is above the limit for one person, so the other director must approve it too.',
                     icon: 'lock'),
