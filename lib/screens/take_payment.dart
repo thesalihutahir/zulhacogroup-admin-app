@@ -7,6 +7,7 @@ import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
+import '../ui/motion.dart';
 import '../ui/rows.dart';
 import 'router.dart';
 
@@ -117,18 +118,46 @@ class DoneMark extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       child: Column(children: [
-        Container(
-          width: 64,
-          height: 64,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(22)),
-          child: ZIcon(icon, size: 30, color: fg),
-        ),
+        _Mark(bg: bg, fg: fg, icon: icon),
         const SizedBox(height: 16),
         Text(title, textAlign: TextAlign.center, style: T.title.copyWith(fontSize: 28, height: 1.2, letterSpacing: -.84, color: c.fg, fontFeatures: T.tabular)),
         const SizedBox(height: 6),
         Text(text, textAlign: TextAlign.center, style: T.base.copyWith(color: c.muted)),
       ]),
+    );
+  }
+}
+
+/// The tick of [DoneMark]: the tile pops in, a ring of its colour spreads from it once, and the tick follows.
+class _Mark extends StatelessWidget {
+  const _Mark({required this.bg, required this.fg, required this.icon});
+  final Color bg, fg;
+  final String icon;
+  @override
+  Widget build(BuildContext context) {
+    BoxDecoration tile(Color c) => BoxDecoration(color: c, borderRadius: BorderRadius.circular(22));
+    double part(double t, double from, double to) => ((t - from) / (to - from)).clamp(0, 1);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Motion.of(context, 900),
+      builder: (_, t, _) {
+        final box = Curves.easeOutBack.transform(part(t, .1, .5)), tick = Curves.easeOutBack.transform(part(t, .3, .7));
+        final ring = Motion.arrive.transform(part(t, .35, 1));
+        return Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+          if (ring > 0 && ring < 1)
+            Opacity(opacity: .3 * (1 - ring), child: Transform.scale(scale: 1 + .9 * ring, child: Container(width: 64, height: 64, decoration: tile(fg)))),
+          Transform.scale(
+            scale: box,
+            child: Container(
+              width: 64,
+              height: 64,
+              alignment: Alignment.center,
+              decoration: tile(bg),
+              child: Transform.scale(scale: tick, child: ZIcon(icon, size: 30, color: fg)),
+            ),
+          ),
+        ]);
+      },
     );
   }
 }
@@ -171,7 +200,7 @@ Future<bool> takePayment(BuildContext context, Map job) async {
             ),
           ));
   if (receipt != null && context.mounted) {
-    await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => ReceiptScreen(receipt!)));
+    await Navigator.of(context, rootNavigator: true).push(riseRoute(ReceiptScreen(receipt!)));
   }
   return saved;
 }

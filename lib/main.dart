@@ -3,19 +3,23 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/api.dart';
 import 'core/config.dart';
+import 'core/lock.dart';
 import 'core/push.dart';
 import 'core/sound.dart';
 import 'core/theme.dart';
+import 'screens/lock_screen.dart';
 import 'screens/shell.dart';
 import 'screens/sign_in.dart';
+import 'ui/motion.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final api = Api();
   PhonePush(api);
-  api.start();
+  final lock = AppLock(api);
+  lock.start().whenComplete(api.start); // the lock is known before any page can show
   Sound.start();
-  runApp(ApiScope(api: api, child: const ZulhacoAdmin()));
+  runApp(ApiScope(api: api, child: LockScope(lock: lock, child: const ZulhacoAdmin())));
 }
 
 /// Gives every screen the one signed-in connection to the website.
@@ -37,6 +41,7 @@ class ZulhacoAdmin extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
+      builder: (_, child) => LockCover(child: child ?? const SizedBox.shrink()),
       home: const _Gate(),
     );
   }
@@ -49,13 +54,24 @@ class _Gate extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = ApiScope.of(context);
     if (api.minBuild > 0 && appBuild > 0 && appBuild < api.minBuild) return const _UpdateNeeded();
-    return switch (api.state) {
+    final screen = switch (api.state) {
       AuthState.loading => const Scaffold(body: Center(child: CircularProgressIndicator())),
       AuthState.signedOut => const LoginScreen(),
       AuthState.needsCode => const CodeScreen(),
       AuthState.needsEnroll => const EnrollScreen(),
       AuthState.signedIn => const Shell(),
     };
+    // Each step of signing in comes forward softly. The step before goes at once, so nothing of it stays about.
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: AnimatedSwitcher(
+        duration: Motion.of(context, 420),
+        switchInCurve: Motion.arrive,
+        layoutBuilder: (now, _) => now ?? const SizedBox.shrink(),
+        transitionBuilder: (child, a) => FadeTransition(opacity: a, child: ScaleTransition(scale: Tween(begin: .965, end: 1.0).animate(a), child: child)),
+        child: KeyedSubtree(key: ValueKey(api.state), child: screen),
+      ),
+    );
   }
 }
 

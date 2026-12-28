@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/format.dart';
 import '../core/sound.dart';
 import 'kit.dart';
+import 'motion.dart';
 
 /// White card of rows. Children: [Item].
 class Items extends StatelessWidget {
@@ -17,7 +18,7 @@ class Items extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (var i = 0; i < children.length; i++) ...[
           if (i > 0) Divider(height: 1, thickness: 1, color: c.line.withValues(alpha: .6)),
-          children[i],
+          Rise(order: i, step: 35, dy: 8, child: children[i]),
         ],
       ]),
     );
@@ -168,7 +169,8 @@ class Head extends StatelessWidget {
 
 /// ₦2,275,850.00 with the kobo quieter.
 class Money extends StatelessWidget {
-  const Money(this.value, {super.key, this.size = 40, this.color});
+  const Money(this.value, {super.key, this.size = 40, this.color, this.reads});
+  final num? reads; // the figure read aloud while this one is still counting up
   final num? value;
   final double size;
   final Color? color;
@@ -180,7 +182,7 @@ class Money extends StatelessWidget {
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
-      child: Text.rich(TextSpan(style: style, children: [
+      child: Text.rich(semanticsLabel: reads == null ? null : naira(reads), TextSpan(style: style, children: [
         TextSpan(text: '${v < 0 ? '−' : ''}${naira(kobo ~/ 100)}'),
         TextSpan(
             text: '.${'${kobo % 100}'.padLeft(2, '0')}',
@@ -210,7 +212,7 @@ class HeroCard extends StatelessWidget {
         if (label != null) ...[
           Text(label!, style: small),
           const SizedBox(height: 6),
-          Money(amount, color: c.onHero),
+          CountTo((amount ?? 0).toDouble(), builder: (_, v) => Money(v, color: c.onHero, reads: amount ?? 0)),
         ],
         if (note != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(note!, style: small)),
         if (buttons.isNotEmpty) ...[
@@ -235,7 +237,8 @@ class HeroButton extends StatelessWidget {
     final c = C.of(context);
     final bg = main ? (c.dark ? c.primary : c.onHero) : c.onHero.withValues(alpha: .12);
     final fg = main ? (c.dark ? c.onPrimary : c.hero) : c.onHero;
-    return Material(
+    return Press(
+      child: Material(
       color: bg,
       shape: const StadiumBorder(),
       clipBehavior: Clip.antiAlias,
@@ -249,6 +252,7 @@ class HeroButton extends StatelessWidget {
             Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: T.base.copyWith(fontWeight: FontWeight.w600, color: fg))),
           ]),
         ),
+      ),
       ),
     );
   }

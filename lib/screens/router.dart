@@ -5,6 +5,7 @@ import 'docs.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/kit.dart';
+import '../ui/motion.dart';
 import 'content.dart';
 import 'home.dart';
 import 'books.dart';
@@ -92,19 +93,43 @@ Widget pageFor(String href) {
   return PageNotFound(path: path);
 }
 
-/// Pages fade in with a short move from the right, quickly (200 ms).
-Route<void> routeFor(String href) => PageRouteBuilder(
+/// Going deeper, the new page slides in from the right while the one before it moves a little to the left; going back
+/// plays the same the other way. A section of the menu ([tab]) comes forward instead, since it is not deeper.
+Route<void> routeFor(String href, {bool tab = false}) => PageRouteBuilder(
       settings: RouteSettings(name: href),
-      transitionDuration: const Duration(milliseconds: 200),
-      reverseTransitionDuration: const Duration(milliseconds: 160),
+      transitionDuration: Motion.page,
+      reverseTransitionDuration: Motion.pageBack,
       pageBuilder: (_, _, _) => _Framed(pageFor(href)),
-      transitionsBuilder: (_, a, _, child) {
-        final t = CurvedAnimation(parent: a, curve: const Cubic(.2, .8, .2, 1));
+      transitionsBuilder: (context, a, over, child) {
+        if (Motion.calm(context)) return FadeTransition(opacity: a, child: child);
         return AnimatedBuilder(
-          animation: t,
+          animation: Listenable.merge([a, over]),
           child: child,
-          builder: (_, child) => Opacity(opacity: t.value.clamp(0, 1), child: Transform.translate(offset: Offset(18 * (1 - t.value), 0), child: child)),
+          builder: (_, child) {
+            final t = Motion.arrive.transform(a.value), o = Motion.arrive.transform(over.value);
+            return Opacity(
+              opacity: (t * 1.6).clamp(0, 1),
+              child: Transform.translate(
+                offset: Offset((tab ? 0 : 72 * (1 - t)) - 36 * o, 0),
+                child: Transform.scale(scale: tab ? .95 + .05 * t : 1, child: child),
+              ),
+            );
+          },
         );
+      },
+    );
+
+/// A finished step that takes the whole screen (a receipt) rises from the bottom.
+Route<R> riseRoute<R>(Widget page) => PageRouteBuilder<R>(
+      fullscreenDialog: true,
+      transitionDuration: const Duration(milliseconds: 380),
+      reverseTransitionDuration: Motion.pageBack,
+      pageBuilder: (_, _, _) => page,
+      transitionsBuilder: (context, a, _, child) {
+        final t = CurvedAnimation(parent: a, curve: Motion.arrive, reverseCurve: Curves.easeIn);
+        return Motion.calm(context)
+            ? FadeTransition(opacity: a, child: child)
+            : SlideTransition(position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(t), child: child);
       },
     );
 
@@ -123,7 +148,7 @@ Future<void> openHref(BuildContext context, String href, {bool tab = false}) asy
   if (tab && href == '/admin') {
     nav.popUntil((r) => r.isFirst);
   } else if (tab) {
-    nav.pushAndRemoveUntil(routeFor(href), (r) => r.isFirst);
+    nav.pushAndRemoveUntil(routeFor(href, tab: true), (r) => r.isFirst);
   } else {
     await nav.push(routeFor(href));
   }
