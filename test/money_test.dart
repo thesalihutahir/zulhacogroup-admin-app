@@ -46,9 +46,13 @@ class _Finger extends Biometrics {
 class _Chip extends SendKeyStore {
   _Chip([this.key]);
   String? key, refuse; // refuse: what the phone answers instead
-  bool strong = true;
+  bool strong = true, slow = false;
   @override
-  Future<bool> ready() async => strong;
+  Future<bool> ready() async {
+    if (slow) await Future<void>.delayed(const Duration(milliseconds: 300));
+    return strong;
+  }
+
   @override
   Future<void> save(String k) async => key = k;
   @override
@@ -340,17 +344,25 @@ void main() {
   });
 
   testWidgets('The CEO or CFO refunds alone, with the password', (t) async {
+    await const FlutterSecureStorage().write(key: 'lockAsked', value: _uid);
     const said = {'message': 'Sent to Paystack.'};
+    final chip = _Chip();
     await _open(t, '/admin/money/refund?payment=ps-ZG8K21', over: {
       '/api/app/money/refund': {...moneyData['refundOne']! as Map, 'alone': true, 'email': 'a@x.com', 'approvers': <String>[]},
       '/api/app/config': {'firebaseApiKey': 'k'},
       _signIn: {'idToken': 'fresh'},
       'POST /api/admin/payments': said,
-    });
+    }, chip: chip);
     await _type(t, 0, '20000');
     await _pick(t, 'Choose a reason', 'Paid twice');
     expect(find.text('Ask for approval'), findsNothing);
-    await tapOn(t, find.text('Refund'));
+    // Two quick taps, before the phone has said whether it has a fingerprint, ask once.
+    chip.slow = true;
+    await t.tap(find.text('Refund'));
+    await t.tap(find.text('Refund'));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+    chip.slow = false;
     expect(find.text('Refund ₦20,000?'), findsOneWidget);
     expect(buttonOf(t, 'Refund now').onPressed, isNull);
     await t.enterText(find.byType(TextField).last, 'secret');
