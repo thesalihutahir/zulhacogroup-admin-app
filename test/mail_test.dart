@@ -184,6 +184,7 @@ void main() {
     expect(find.text('See the whole email'), findsNothing);
     expect(await web.asks('https://bank.example/verify'), 'prevent');
     expect(await web.asks('javascript:alert(1)'), 'prevent');
+    expect(await web.asks('data:text/html,<script>x()</script>'), 'prevent');
     expect(await web.asks('about:blank'), 'navigate');
     web.says(9000);
     await t.pumpAndSettle();

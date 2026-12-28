@@ -64,7 +64,8 @@ class _MailDesignState extends State<MailDesign> {
         onProgress: (p) => p >= 60 ? _run() : null,
         onPageFinished: (_) => _run(),
         onNavigationRequest: (r) {
-          if (r.url.startsWith('about:') || r.url.startsWith('data:')) return NavigationDecision.navigate;
+          // A link to a place in the same email. Nothing else opens in here: another page could run scripts.
+          if (r.url == 'about:blank' || r.url.startsWith('about:blank#')) return NavigationDecision.navigate;
           if (r.isMainFrame && RegExp('^(https?|mailto|tel|sms|whatsapp):', caseSensitive: false).hasMatch(r.url)) {
             openExternal(r.url).ignore();
           }
