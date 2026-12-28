@@ -119,6 +119,23 @@ void main() {
     await _settle(t);
   });
 
+  testWidgets('A new email that was left comes back whole, from the same address', (t) async {
+    await openApp(t, '/admin/mail', over: _mail());
+    openHref(t.element(find.byType(MailPage)), '/admin/mail/new?box=prints');
+    await t.pumpAndSettle();
+    await tapOn(t, find.text('Add copies'));
+    await t.enterText(_field('Hidden copy to'), 'boss@b.com');
+    await t.enterText(_field('Subject'), 'Later');
+    await t.pumpAndSettle();
+    shellNav.currentState!.pop();
+    await t.pumpAndSettle();
+    openHref(t.element(find.byType(MailPage)), '/admin/mail/new?box=info');
+    await t.pumpAndSettle();
+    expect(find.text('prints@zulhacogroup.com'), findsOneWidget);
+    expect(find.text('boss@b.com'), findsOneWidget);
+    expect(find.text('Later'), findsOneWidget);
+  });
+
   testWidgets('Done leaves the conversation', (t) async {
     await openApp(t, '/admin/mail', over: _mail(unread: false));
     await tapOn(t, find.text('500 flyers'));

@@ -187,10 +187,12 @@ class _MailThreadPageState extends State<MailThreadPage> {
     final api = ApiScope.read(ctx);
     final t = Map<String, dynamic>.from(await api.get('/api/app/mail/thread', {'box': widget.box, 'id': widget.id}) as Map);
     final newest = '${(t['messages'] as List?)?.lastOrNull?['id']}';
-    // Opening it is reading it. Tried once for each new message.
+    // Opening it is reading it. Told once for each new message.
     if (t['unread'] == true && _read != newest) {
       _read = newest;
-      unawaited(api.post('/api/admin/mail', {'action': 'read', 'box': widget.box, 'id': widget.id}).then<void>((_) {}, onError: (_) {}));
+      unawaited(api
+          .post('/api/admin/mail', {'action': 'read', 'box': widget.box, 'id': widget.id})
+          .then<void>((_) {}, onError: (_) => _read = null)); // tried again when the page next loads
     }
     return t;
   }
@@ -476,8 +478,9 @@ class MailFile {
   String? receipt;
 }
 
-/// What was being written, kept while the app is open: by person and conversation ("new" for a new email).
-final _drafts = <String, ({String to, String subject, String body})>{};
+/// What was being written, kept while the app is open: by person and conversation ("new" for a new email). A new email
+/// comes back whole, with the address it is from; an answer gets its people from the button that opened it.
+final _drafts = <String, ({String box, String to, String cc, String bcc, String subject, String body})>{};
 
 /// Writing an email (Composer.jsx): a new one, or an answer when there is a [thread]. Gives back the conversation's id.
 class ComposePage extends StatefulWidget {
@@ -496,11 +499,12 @@ class _ComposePageState extends State<ComposePage> {
   late final String _slot = '${_api.me?['email']}|${widget.thread ?? 'new'}';
   late final _draft = _drafts[_slot];
   late final _to = TextEditingController(text: widget.to.isNotEmpty ? widget.to : _draft?.to ?? '');
-  late final _cc = TextEditingController(text: widget.cc), _bcc = TextEditingController();
+  late final _cc = TextEditingController(text: widget.cc.isNotEmpty || !_new ? widget.cc : _draft?.cc ?? '');
+  late final _bcc = TextEditingController(text: _new ? _draft?.bcc ?? '' : '');
   late final _subject = TextEditingController(text: _draft?.subject ?? '');
   late final _body = TextEditingController(text: _draft?.body ?? '');
-  late bool _copies = widget.cc.isNotEmpty;
-  late String _box = widget.box ?? '';
+  late bool _copies = _cc.text.isNotEmpty || _bcc.text.isNotEmpty;
+  late String _box = (_new ? _draft?.box : null) ?? widget.box ?? '';
   final _files = <MailFile>[];
   bool _busy = false;
 
@@ -516,7 +520,7 @@ class _ComposePageState extends State<ComposePage> {
 
   void _keep([String? _]) => _body.text.trim().isEmpty && _subject.text.trim().isEmpty
       ? _drafts.remove(_slot)
-      : _drafts[_slot] = (to: _to.text, subject: _subject.text, body: _body.text);
+      : _drafts[_slot] = (box: _box, to: _to.text, cc: _cc.text, bcc: _bcc.text, subject: _subject.text, body: _body.text);
 
   static Future<List<MailFile>> _choose() async => [
         for (final f in await FilePicker.pickFiles(type: FileType.any)) MailFile(f.name, await f.xFile.length(), f.xFile.readAsBytes),
@@ -621,7 +625,10 @@ class _ComposePageState extends State<ComposePage> {
                 title: 'From',
                 value: _box,
                 options: [for (final b in boxes) (value: '${b['id']}', label: '${b['address']}')],
-                onChanged: (v) => setState(() => _box = v),
+                onChanged: (v) {
+                  setState(() => _box = v);
+                  _keep();
+                },
               ),
             ),
             const SizedBox(height: 16),
