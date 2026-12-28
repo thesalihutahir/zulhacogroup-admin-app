@@ -30,6 +30,7 @@ String sectionOf(List<Map> menu, String path) {
   if (on('/admin/jobs') || on('/admin/orders') || on('/admin/requests') || on('/admin/scan') || path.startsWith('/v/')) return 'jobs';
   if (on('/admin/money') || on('/admin/inventory') || on('/admin/donations') || on('/admin/aid') || on('/admin/finance')) return 'money';
   if (on('/admin/customers')) return 'customers';
+  if (on('/admin/mail')) return 'mail';
   if (on('/admin/pricing')) return 'prices';
   if (on('/admin/me') || on('/admin/security') || on('/admin/pay')) return 'me';
   return 'settings';
@@ -308,7 +309,7 @@ class SideMenu extends StatelessWidget {
                   )),
               ]),
             ),
-            _Follow(out, 7, row(key: 'side:out', icon: 'logout', label: 'Sign out', on: false, onTap: onSignOut)),
+            _Follow(out, 8, row(key: 'side:out', icon: 'logout', label: 'Sign out', on: false, onTap: onSignOut)),
           ]),
         ),
       ),
@@ -324,7 +325,7 @@ class _Follow extends AnimatedWidget {
   @override
   Widget build(BuildContext context) {
     if (Motion.calm(context)) return child;
-    final v = (listenable as Animation<double>).value, t = ((v - i * .05) / (1 - 7 * .05)).clamp(0.0, 1.0);
+    final v = (listenable as Animation<double>).value, t = ((v - i * .05) / (1 - 8 * .05)).clamp(0.0, 1.0);
     return Opacity(opacity: t, child: Transform.translate(offset: Offset(-34 * (1 - t), 0), child: child));
   }
 }
