@@ -28,6 +28,7 @@ import 'hand_over.dart';
 import 'payroll.dart';
 import 'paystack.dart';
 import 'aid.dart';
+import 'feedback.dart';
 import 'governance.dart';
 import 'people.dart';
 import 'order_detail.dart';
@@ -58,6 +59,8 @@ Widget pageFor(String href) {
   if (path == '/admin/approvals') return const ApprovalsPage();
   if (path == '/admin/customers') return const CustomersPage();
   if (path == '/admin/customers/new') return const NewCustomerPage();
+  // Feedback moved here from the old marketing page on 28 Dec 2026.
+  if (path == '/admin/customers/feedback' || path == '/admin/marketing/testimonials') return const FeedbackPage();
   if (p.length == 3 && p[1] == 'customers') return CustomerPage(id: p[2]);
   if (path == '/admin/money') return const MoneyPage();
   if (path == '/admin/money/cash') return const CashCountPage();
