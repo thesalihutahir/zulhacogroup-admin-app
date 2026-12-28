@@ -40,7 +40,7 @@ class PaystackPage extends StatefulWidget {
 }
 
 class _PaystackPageState extends State<PaystackPage> {
-  String _tab = '';
+  String _tab = '', _email = '';
   bool _again = false;
 
   Future<void> _refresh(Future<void> Function() reload) async {
@@ -68,12 +68,33 @@ class _PaystackPageState extends State<PaystackPage> {
           ZButton('${a['label']}',
               block: true,
               variant: a['main'] == true ? BtnVariant.primary : BtnVariant.outline,
-              onPressed: w.busy ? null : () => a['href'] != null ? Navigator.of(ctx).pop('${a['href']}') : _act(ctx, w, a)),
+              onPressed: w.busy
+                  ? null
+                  : () => a['href'] != null
+                      ? Navigator.of(ctx).pop('${a['href']}')
+                      : a['prove'] != null
+                          ? Navigator.of(ctx).pop(a)
+                          : _act(ctx, w, a)),
       ],
     );
     if (!mounted) return;
     if (done is String) await openHref(context, done);
+    if (done is Map) await _prove(done);
     if (done != null) await reload();
+  }
+
+  /// The CEO's or CFO's own refund, asked for earlier: they prove it is them.
+  Future<void> _prove(Map a) async {
+    final ask = a['prove'] as Map;
+    String said = '';
+    await proveAndSend(context,
+        title: '${ask['title']}',
+        text: '${ask['text']}',
+        email: _email,
+        action: '${a['label']}',
+        run: (proof) async =>
+            said = '${(await ApiScope.read(context).post('/api/admin/payments', {...a['body'] as Map, ...proof}))['message'] ?? ''}');
+    if (mounted && said.isNotEmpty) toast(context, said);
   }
 
   Future<void> _act(BuildContext ctx, Work w, Map a) async {
@@ -102,6 +123,7 @@ class _PaystackPageState extends State<PaystackPage> {
         load: (ctx) => _get(ctx, '/api/app/finance/payments'),
         builder: (context, d, reload) {
           final c = C.of(context);
+          _email = '${d['email'] ?? ''}';
           final balance = d['balance'] as Map?, problem = '${balance?['error'] ?? ''}';
           final tabs = List<Map>.from(d['tabs'] ?? const []), needs = List<Map>.from(d['needs'] ?? const []);
           final now = tabs.where((t) => t['id'] == _tab).firstOrNull ?? tabs.first;
@@ -189,7 +211,7 @@ class _PaystackPageState extends State<PaystackPage> {
       );
 }
 
-/// /admin/money/refund: which payment, then how much and why. Another person approves it.
+/// /admin/money/refund: which payment, then how much and why. Another person approves it, or the CEO or CFO proves it is them.
 class RefundPage extends StatefulWidget {
   const RefundPage({super.key, this.payment = ''});
   final String payment;
@@ -216,13 +238,31 @@ class _RefundPageState extends State<RefundPage> {
           .post('/api/admin/payments', {'action': 'refund', 'paymentId': p['id'], 'amount': moneyOf(_amount.text), 'reason': reason});
       Sound.play('success');
       if (!mounted) return;
-      toast(context, '${r['message']}');
-      // Back to Paystack, past the list of payments when it is under this page.
-      Navigator.of(context).popUntil((r) => r.isFirst || !'${r.settings.name}'.startsWith('/admin/money/refund'));
+      _done('${r['message']}');
     } catch (e) {
       Sound.play('error');
       if (mounted) setState(() => (_error = '$e', _busy = false));
     }
+  }
+
+  /// The CEO or CFO refunds alone.
+  Future<void> _refund(Map p, String reason, String email) async {
+    final amount = moneyOf(_amount.text);
+    String said = '';
+    final sent = await proveAndSend(context,
+        title: 'Refund ${naira(amount)}?',
+        text: 'To ${p['name']}. It cannot be called back.',
+        email: email,
+        action: 'Refund now',
+        run: (proof) async => said = '${(await ApiScope.read(context).post('/api/admin/payments',
+                {'action': 'refund.send', 'paymentId': p['id'], 'amount': amount, 'reason': reason, ...proof}))['message'] ?? ''}');
+    if (sent && mounted) _done(said);
+  }
+
+  void _done(String said) {
+    toast(context, said);
+    // Back to Paystack, past the list of payments when it is under this page.
+    Navigator.of(context).popUntil((r) => r.isFirst || !'${r.settings.name}'.startsWith('/admin/money/refund'));
   }
 
   @override
@@ -234,8 +274,12 @@ class _RefundPageState extends State<RefundPage> {
           if (p == null || max <= 0) return null;
           final reasons = List<String>.from(d['reasons'] ?? const []), amount = moneyOf(_amount.text);
           final reason = _why == reasons.last ? _other.text.trim() : _why;
-          final ready = amount > 0 && amount <= max && reason.length >= 3 && (d['approvers'] as List? ?? const []).isNotEmpty;
-          return FootBar([ZButton('Ask for approval', block: true, loading: _busy, onPressed: ready ? () => _ask(p, reason) : null)]);
+          final ready = amount > 0 && amount <= max && reason.length >= 3;
+          if (d['alone'] == true) {
+            return FootBar([ZButton('Refund', block: true, onPressed: ready ? () => _refund(p, reason, '${d['email'] ?? ''}') : null)]);
+          }
+          final asks = ready && (d['approvers'] as List? ?? const []).isNotEmpty;
+          return FootBar([ZButton('Ask for approval', block: true, loading: _busy, onPressed: asks ? () => _ask(p, reason) : null)]);
         },
         builder: (context, d, _) {
           final p = d['payment'] as Map?;
@@ -305,11 +349,16 @@ class _RefundPageState extends State<RefundPage> {
                   ]),
                 ),
               ),
-              ApproverCard(
-                names: List<String>.from(d['approvers'] ?? const []),
-                note: 'Refunds always need a second person',
-                nobody: 'Nobody else can approve a refund yet.',
-              ),
+              if (d['alone'] == true)
+                const Padding(
+                    padding: EdgeInsets.only(top: 4),
+                    child: Hint('You will confirm with your fingerprint or password. The other director is told.', icon: 'lock'))
+              else
+                ApproverCard(
+                  names: List<String>.from(d['approvers'] ?? const []),
+                  note: 'Another person approves every refund',
+                  nobody: 'Nobody else can approve a refund yet.',
+                ),
               const Padding(
                   padding: EdgeInsets.only(top: 4), child: Hint('The first payment stays in the records. The refund is added beside it.')),
               if (_error.isNotEmpty) ErrorBox(_error),

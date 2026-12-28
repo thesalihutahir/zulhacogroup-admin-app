@@ -1,4 +1,4 @@
-// "Is it really you?" before the CEO or CFO sends money alone: the password typed again, or this phone's fingerprint
+// "Is it really you?" before the CEO or CFO sends or refunds money alone: the password typed again, or this phone's fingerprint
 // once the password set it up (ProveBox.jsx on the website). The user chose this on 28 Dec 2026; a live face check may come later.
 import 'package:material_ui/material_ui.dart';
 
@@ -15,18 +15,18 @@ import 'take_payment.dart' show ErrorBox;
 /// Asks, then [run] sends the money with the proof ({idToken or phoneKey}); what it throws is shown here.
 /// Returns true when it went through.
 Future<bool> proveAndSend(BuildContext context,
-    {required String title, required String text, required String email, required Future<void> Function(Map<String, dynamic> proof) run}) async {
+    {required String title, required String text, required String email, String action = 'Send now', required Future<void> Function(Map<String, dynamic> proof) run}) async {
   final lock = LockScope.of(context);
   final canFinger = lock != null && await lock.canSend();
   if (!context.mounted) return false;
   return await showZSheet<bool>(context,
-          title: title, close: false, body: (_) => _Prove(title: title, text: text, email: email, run: run, lock: canFinger ? lock : null)) ==
+          title: title, close: false, body: (_) => _Prove(title: title, text: text, email: email, action: action, run: run, lock: canFinger ? lock : null)) ==
       true;
 }
 
 class _Prove extends StatefulWidget {
-  const _Prove({required this.title, required this.text, required this.email, required this.run, this.lock});
-  final String title, text, email;
+  const _Prove({required this.title, required this.text, required this.email, required this.action, required this.run, this.lock});
+  final String title, text, email, action;
   final Future<void> Function(Map<String, dynamic> proof) run;
   final AppLock? lock; // null: this phone has no fingerprint to use
   @override
@@ -158,7 +158,7 @@ class _ProveState extends State<_Prove> {
             const SizedBox(width: 10),
             Expanded(
                 flex: 5,
-                child: ZButton('Send now', icon: _finger ? 'fingerprint' : null, block: true, loading: _busy, onPressed: _ready || _busy ? _go : null)),
+                child: ZButton(widget.action, icon: _finger ? 'fingerprint' : null, block: true, loading: _busy, onPressed: _ready || _busy ? _go : null)),
           ]),
         ]),
       ),

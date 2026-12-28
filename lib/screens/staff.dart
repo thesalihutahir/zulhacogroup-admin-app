@@ -262,7 +262,7 @@ class _PersonPageState extends State<PersonPage> {
             for (final x in List<Map>.from(d['switches'] ?? const [])) _switch(x, change),
           ]),
           const SizedBox(height: 12),
-          const Hint('Whatever is on: nobody deletes a finished money record, and nobody approves their own transfer or refund.'),
+          const Hint('Whatever is on: nobody deletes a finished money record, and only the CEO and the CFO can send a transfer or refund alone.'),
           if (!_new) ...[
             const Head('Sign-in'),
             Items(children: [
