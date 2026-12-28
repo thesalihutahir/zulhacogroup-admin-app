@@ -675,8 +675,8 @@ class _SendMoneyPageState extends State<SendMoneyPage> {
   }
 }
 
-/// What the CEO or CFO confirms with (the authenticator code is always asked; send_check.dart).
-const _ownCheck = 'You will confirm with your password or fingerprint, and your authenticator code. The other director is told.';
+/// What the CEO or CFO confirms with (send_check.dart).
+const _ownCheck = 'You will confirm with your password or fingerprint. The other director is told.';
 
 /// The dark card that says how much is about to leave, and to whom.
 class _Sending extends StatelessWidget {

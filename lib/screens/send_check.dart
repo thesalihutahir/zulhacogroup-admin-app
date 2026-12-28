@@ -1,6 +1,5 @@
 // "Is it really you?" before the CEO or CFO sends money alone: the password typed again, or this phone's fingerprint
-// once the password set it up; then the code from the authenticator app (ProveBox.jsx on the website).
-import 'package:flutter/services.dart';
+// once the password set it up (ProveBox.jsx on the website). The user chose this on 28 Dec 2026; a live face check may come later.
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
@@ -13,7 +12,7 @@ import '../ui/kit.dart';
 import 'lock_screen.dart';
 import 'take_payment.dart' show ErrorBox;
 
-/// Asks, then [run] sends the money with the proof ({idToken or phoneKey, code}); what it throws is shown here.
+/// Asks, then [run] sends the money with the proof ({idToken or phoneKey}); what it throws is shown here.
 /// Returns true when it went through.
 Future<bool> proveAndSend(BuildContext context,
     {required String title, required String text, required String email, required Future<void> Function(Map<String, dynamic> proof) run}) async {
@@ -35,30 +34,29 @@ class _Prove extends StatefulWidget {
 }
 
 class _ProveState extends State<_Prove> {
-  final _pw = TextEditingController(), _code = TextEditingController();
+  final _pw = TextEditingController();
   late bool _finger = widget.lock?.sends ?? false;
   bool _setUp = false, _busy = false, _unsure = false;
-  String _pwError = '', _codeError = '', _error = '';
+  String _pwError = '', _error = '';
 
   @override
   void dispose() {
     _pw.dispose();
-    _code.dispose();
     super.dispose();
   }
 
-  bool get _ready => !_busy && !_unsure && _code.text.length == 6 && (_finger || _pw.text.isNotEmpty);
+  bool get _ready => !_busy && !_unsure && (_finger || _pw.text.isNotEmpty);
 
   Future<void> _go() async {
     if (!_ready) return;
     FocusScope.of(context).unfocus();
     final api = ApiScope.read(context), lock = widget.lock;
-    setState(() => (_busy = true, _pwError = '', _codeError = '', _error = ''));
+    setState(() => (_busy = true, _pwError = '', _error = ''));
     var sending = false; // the money request itself has left the phone
     try {
       final proof = _finger ? {'phoneKey': await lock!.sendKey()} : {'idToken': await api.provePassword(widget.email, _pw.text)};
       sending = true;
-      await widget.run({...proof, 'code': _code.text});
+      await widget.run(proof);
       Sound.play('success');
       if (_setUp && !_finger && lock != null) {
         final no = await lock.setUpSending(proof['idToken']!);
@@ -80,7 +78,7 @@ class _ProveState extends State<_Prove> {
         _unsure = true;
         _error = 'No answer came back, so the money may already be on its way. Look in Money, Paystack before you try again.';
       } else {
-        _codeError = e.message;
+        _error = e.message;
       }
     } catch (_) {
       _error = 'Something went wrong. Look in Money, Paystack before you try again.';
@@ -114,31 +112,12 @@ class _ProveState extends State<_Prove> {
                     autofocus: true,
                     enabled: !_busy,
                     autofill: const [AutofillHints.password],
-                    action: TextInputAction.next,
+                    action: TextInputAction.done,
+                    onSubmitted: (_) => _go(),
                     onChanged: (_) => setState(() {})),
               ),
             ),
           ],
-          gap,
-          Field(
-            label: 'Code from your authenticator app',
-            error: _codeError.isEmpty ? null : _codeError,
-            child: Semantics(
-              label: 'Code from your authenticator app',
-              child: Builder(builder: (context) => TextField( // inside SoftFields, so it gets their look
-                controller: _code,
-                autofocus: _finger,
-                enabled: !_busy,
-                keyboardType: TextInputType.number,
-                autofillHints: const [AutofillHints.oneTimeCode],
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => _go(),
-                style: T.title.copyWith(fontSize: 24, letterSpacing: 7, color: c.fg, fontFeatures: T.tabular),
-                decoration: zInputDecoration(context),
-              )),
-            ),
-          ),
           if (_finger)
             Align(
               alignment: Alignment.centerLeft,

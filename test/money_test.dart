@@ -77,11 +77,6 @@ Future<void> _toProof(WidgetTester t, {Map<String, Object> over = const {}, _Chi
   expect(find.text('Send ₦45,000?'), findsOneWidget);
 }
 
-Future<void> _last(WidgetTester t, String text) async {
-  await t.enterText(find.byType(TextField).last, text);
-  await t.pumpAndSettle();
-}
-
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
@@ -191,11 +186,9 @@ void main() {
     expect(find.text('It may be this bank'), findsNothing);
   });
 
-  testWidgets('The CEO or CFO sends alone: password and code, never without both', (t) async {
+  testWidgets('The CEO or CFO sends alone: never without the password', (t) async {
     await _toProof(t);
     expect(find.text('Use my fingerprint next time'), findsNothing); // no reader on this phone
-    expect(buttonOf(t, 'Send now').onPressed, isNull);
-    await _last(t, '123456');
     expect(buttonOf(t, 'Send now').onPressed, isNull);
     await t.enterText(find.byType(TextField).first, 'secret');
     await t.pumpAndSettle();
@@ -211,7 +204,6 @@ void main() {
       'bill': null,
       'again': false,
       'idToken': 'fresh',
-      'code': '123456',
     });
     expect(find.text('₦45,000 is waiting for approval'), findsOneWidget); // the transfer's own page
   });
@@ -219,7 +211,7 @@ void main() {
   testWidgets('A wrong password sends nothing', (t) async {
     await _toProof(t, over: {_signIn: (400, <String, Object>{'error': {'message': 'INVALID_LOGIN_CREDENTIALS'}})});
     await t.enterText(find.byType(TextField).first, 'wrong');
-    await _last(t, '123456');
+    await t.pumpAndSettle();
     await tapOn(t, find.text('Send now'));
     expect(find.text('That password is not right.'), findsOneWidget);
     expect(posts.any((p) => p.$2['action'] == 'send'), false);
@@ -229,7 +221,7 @@ void main() {
     final chip = _Chip();
     await _toProof(t, chip: chip, over: {'POST /api/admin/trusted-phone': {'phoneKey': 'a.b'}});
     await t.enterText(find.byType(TextField).first, 'secret');
-    await _last(t, '123456');
+    await t.pumpAndSettle();
     await tapOn(t, find.text('Use my fingerprint next time'));
     await tapOn(t, find.text('Send now'));
     expect(posts.last.$1, '/api/admin/trusted-phone');
@@ -239,10 +231,9 @@ void main() {
 
     await _toProof(t, chip: chip);
     expect(find.text('Your password'), findsNothing);
-    await _last(t, '654321');
     await tapOn(t, find.text('Send now'));
     expect(posts.last.$2['phoneKey'], 'a.b');
-    expect(posts.last.$2['code'], '654321');
+    expect(posts.last.$2.containsKey('code'), false);
     expect(posts.last.$2.containsKey('idToken'), false);
   });
 
@@ -250,7 +241,6 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({'sendUid': _uid});
     final chip = _Chip('a.b')..refuse = 'cancelled';
     await _toProof(t, chip: chip);
-    await _last(t, '123456');
     await tapOn(t, find.text('Send now'));
     expect(find.text('Not confirmed. Nothing was sent.'), findsOneWidget);
     expect(posts.any((p) => p.$2['action'] == 'send'), false);
@@ -278,9 +268,9 @@ void main() {
     expect(find.text('Refuse'), findsNothing);
     await tapOn(t, find.text('Send'));
     await t.enterText(find.byType(TextField).first, 'secret');
-    await _last(t, '123456');
+    await t.pumpAndSettle();
     await tapOn(t, find.text('Send now'));
-    expect(posts.last.$2, {'action': 'approve', 'id': 'x', 'idToken': 'fresh', 'code': '123456'});
+    expect(posts.last.$2, {'action': 'approve', 'id': 'x', 'idToken': 'fresh'});
     // No answer of the website's own: never invite a second try.
     expect(find.textContaining('may already be on its way'), findsOneWidget);
     expect(buttonOf(t, 'Send now').onPressed, isNull);
