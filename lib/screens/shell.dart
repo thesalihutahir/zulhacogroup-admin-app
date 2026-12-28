@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
+import '../core/live.dart';
 import '../core/push.dart';
 import '../core/sound.dart';
 import '../main.dart';
@@ -46,7 +47,8 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   String _path = '/admin';
   int _unread = 0;
   Map _counts = const {};
-  Timer? _poll;
+  Timer? _poll, _soon;
+  LiveLine? _live;
   late final _observer = _PathObserver((p) {
     if (mounted && p != _path) setState(() => _path = p);
   });
@@ -74,6 +76,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _count();
+      _live = LiveLine(ApiScope.read(context), const {'side': 'staff'}, onEvent: _changed, onCheck: () => _tell({'inbox', 'all'}, true));
       final h = PhonePush.takePending(); // the app was opened by tapping a notification
       if (h != null) {
         shellNav.currentState?.push(routeFor(h));
@@ -88,9 +91,24 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   @override
   void dispose() {
     PhonePush.received.removeListener(_received);
+    _live?.close();
+    _soon?.cancel();
     _poll?.cancel();
     _side.dispose();
     super.dispose();
+  }
+
+  /// The website says something changed: open pages load again (DataPage), and the bell and menu numbers follow.
+  void _changed(Map e) {
+    if (e['t'] != 'change') return;
+    final what = {for (final w in e['what'] as List? ?? const []) '$w'}, uids = e['uids'] as List? ?? const [];
+    _tell(what, uids.isEmpty || uids.contains(_live?.uid));
+  }
+
+  void _tell(Set<String> what, bool mine) {
+    if (!mounted) return;
+    liveChanges.add((what: what, mine: mine));
+    if (_soon?.isActive != true) _soon = Timer(Duration(milliseconds: mine && what.contains('inbox') ? 300 : 4000), _count);
   }
 
   void _received() {

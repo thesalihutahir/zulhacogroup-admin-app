@@ -10,6 +10,7 @@ import '../ui/kit.dart';
 import '../ui/motion.dart';
 import '../ui/rows.dart';
 import 'books.dart' show saveDownload;
+import 'chat.dart';
 import 'order_detail.dart' show InvoicePanel, OrderActions;
 import 'page.dart';
 import 'request_detail.dart' show QuoteEditor, RequestActions, StaffUpload;
@@ -221,7 +222,13 @@ class _JobPageState extends State<JobPage> {
           icon: 'mail',
           title: 'Messages',
           sub: said.isEmpty ? 'None yet' : '“${said.length > 80 ? said.substring(0, 80) : said}”',
-          onTap: () => open('Messages', _chat, canvas: false)),
+          onTap: () async {
+            await showZDrawer<void>(context,
+                title: 'Messages',
+                fill: true,
+                body: (_) => ChatView(requestId: widget.id, initial: List<Map>.from(d['chat'] ?? const []), canSend: can['chat'] == true));
+            await _reload();
+          }),
       Item(
           icon: 'file',
           title: 'Files',
@@ -243,31 +250,6 @@ class _JobPageState extends State<JobPage> {
       if (change)
         Item(icon: 'cog', title: 'Change or stop this job', sub: 'Due date, delivery, hold or cancel', onTap: () => open('Change or stop this job', _change)),
     ];
-  }
-
-  Widget _chat(BuildContext context, Map<String, dynamic> d) {
-    final c = C.of(context);
-    final messages = List<Map>.from(d['messages'] ?? const []);
-    final (wbg, wfg) = toneColorsOf(context, 'warning');
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (messages.isEmpty) Text('No messages yet.', style: T.base.copyWith(color: c.muted)),
-      for (final m in messages)
-        Container(
-          margin: const EdgeInsets.only(bottom: 16),
-          padding: m['internal'] == true ? const EdgeInsets.all(12) : EdgeInsets.zero,
-          decoration: m['internal'] == true ? BoxDecoration(color: wbg, borderRadius: BorderRadius.circular(16)) : null,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${m['by']}, ${fmtWhen((m['at'] as num?)?.toInt())}${m['internal'] == true ? ', team note' : ''}',
-                style: T.sm.copyWith(fontSize: 13, color: m['internal'] == true ? wfg : c.muted)),
-            const SizedBox(height: 2),
-            Text('${m['text']}', style: T.base.copyWith(height: 1.5, color: m['internal'] == true ? wfg : c.fg)),
-          ]),
-        ),
-      if (((d['job'] as Map)['can'] as Map?)?['chat'] == true) ...[
-        const SizedBox(height: 8),
-        SoftFields(child: ChatBox(requestId: widget.id, onDone: _reload)),
-      ],
-    ]);
   }
 
   Widget _files(BuildContext context, Map<String, dynamic> d) {
@@ -711,47 +693,6 @@ class _ProofPictureState extends State<ProofPicture> {
         ),
       ),
     );
-  }
-}
-
-/// ChatBox: write to the client (email and phone notification), or leave a note only staff see.
-class ChatBox extends StatefulWidget {
-  const ChatBox({super.key, required this.requestId, required this.onDone});
-  final String requestId;
-  final Future<void> Function() onDone;
-  @override
-  State<ChatBox> createState() => _ChatBoxState();
-}
-
-class _ChatBoxState extends State<ChatBox> {
-  final _body = TextEditingController();
-  bool _busy = false;
-
-  Future<void> _call(String action, String done) async {
-    setState(() => _busy = true);
-    final api = ApiScope.read(context);
-    final ok = await act(context, () => api.post('/api/admin/requests/${widget.requestId}', {'action': action, 'body': _body.text}), done: done);
-    if (mounted) setState(() => _busy = false);
-    if (ok) {
-      _body.clear();
-      await widget.onDone();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final empty = _body.text.trim().isEmpty;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Semantics(
-        label: 'Message',
-        child: ZInput(
-            controller: _body, lines: 3, hint: 'Write to the client, or leave a note for the team…', onChanged: (_) => setState(() {})),
-      ),
-      const SizedBox(height: 8),
-      ZButton('Send to client', icon: 'mail', size: 'sm', block: true, onPressed: _busy || empty ? null : () => _call('message', 'Sent to the client.')),
-      const SizedBox(height: 8),
-      ZButton('Team note only', size: 'sm', block: true, variant: BtnVariant.outline, onPressed: _busy || empty ? null : () => _call('note', 'Note saved.')),
-    ]);
   }
 }
 
