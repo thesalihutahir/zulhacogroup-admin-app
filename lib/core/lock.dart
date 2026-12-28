@@ -45,7 +45,8 @@ class SendKeyStore {
   /// The phone has a strong enough reader. A simple face unlock is not: it cannot open the secure chip.
   Future<bool> ready() async => await _ch.invokeMethod<bool>('ready') ?? false;
   Future<void> save(String key) => _ch.invokeMethod('save', key);
-  Future<String?> read() => _ch.invokeMethod<String>('read');
+  /// The phone's prompt says [title] and [text]; its other button is "Use my password".
+  Future<String?> read(String title, String text) => _ch.invokeMethod<String>('read', {'title': title, 'text': text});
   Future<void> clear() => _ch.invokeMethod('clear');
 }
 
@@ -172,14 +173,14 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// One fingerprint, and the key that proves it to the website. Throws [SendKeyError].
-  Future<String> sendKey() async {
+  Future<String> sendKey(String title, String text) async {
     const gone = 'This phone’s fingerprint is no longer set up for sending money. Use your password.';
     try {
-      final k = await _guard(_keys.read);
+      final k = await _guard(() => _keys.read(title, text));
       if (k != null) return k;
     } on PlatformException catch (e) {
-      if (e.code == 'cancelled') throw SendKeyError('Not confirmed. Nothing was sent.');
-      if (e.code == 'locked') throw SendKeyError('Too many tries. Nothing was sent. Use your password, or wait a little.');
+      if (e.code == 'cancelled') throw SendKeyError(''); // they would rather type the password
+      if (e.code == 'locked') throw SendKeyError('Too many tries. Nothing was sent. Use your password.');
     } on MissingPluginException {/* treated as gone */}
     await forgetSending();
     throw SendKeyError(gone, gone: true);

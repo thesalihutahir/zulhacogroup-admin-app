@@ -34,7 +34,7 @@ class SendKey(private val activity: FragmentActivity) : MethodChannel.MethodCall
                     BiometricManager.from(activity).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
                 )
                 "save" -> save(call.arguments as String, result)
-                "read" -> read(result)
+                "read" -> read(call.argument<String>("title")!!, call.argument<String>("text")!!, result)
                 "clear" -> {
                     clear()
                     result.success(null)
@@ -62,14 +62,14 @@ class SendKey(private val activity: FragmentActivity) : MethodChannel.MethodCall
             generateKey()
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }
-        ask("Use your fingerprint to send money", cipher, result) {
+        ask("Use your fingerprint to send money", "Touch the reader to set it up.", "Not now", cipher, result) {
             val data = it.doFinal(value.toByteArray())
             store.edit().putString("iv", text(it.iv)).putString("data", text(data)).apply()
             null
         }
     }
 
-    private fun read(result: MethodChannel.Result) {
+    private fun read(title: String, about: String, result: MethodChannel.Result) {
         val iv = store.getString("iv", null)
         val data = store.getString("data", null)
         val key = keys.getKey(alias, null) as SecretKey?
@@ -80,7 +80,7 @@ class SendKey(private val activity: FragmentActivity) : MethodChannel.MethodCall
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
             init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes(iv)))
         }
-        ask("Confirm it is you", cipher, result) { String(it.doFinal(bytes(data))) }
+        ask(title, about, "Use my password", cipher, result) { String(it.doFinal(bytes(data))) }
     }
 
     private fun clear() {
@@ -91,7 +91,14 @@ class SendKey(private val activity: FragmentActivity) : MethodChannel.MethodCall
         }
     }
 
-    private fun ask(title: String, cipher: Cipher, result: MethodChannel.Result, then: (Cipher) -> String?) {
+    private fun ask(
+        title: String,
+        about: String,
+        no: String,
+        cipher: Cipher,
+        result: MethodChannel.Result,
+        then: (Cipher) -> String?,
+    ) {
         val answer = object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) {
                 try {
@@ -111,7 +118,8 @@ class SendKey(private val activity: FragmentActivity) : MethodChannel.MethodCall
         BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), answer).authenticate(
             BiometricPrompt.PromptInfo.Builder()
                 .setTitle(title)
-                .setNegativeButtonText("Cancel")
+                .setDescription(about)
+                .setNegativeButtonText(no)
                 .setAllowedAuthenticators(BIOMETRIC_STRONG)
                 .build(),
             BiometricPrompt.CryptoObject(cipher),

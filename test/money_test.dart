@@ -52,7 +52,7 @@ class _Chip extends SendKeyStore {
   @override
   Future<void> save(String k) async => key = k;
   @override
-  Future<String?> read() async => refuse != null ? throw PlatformException(code: refuse!) : key;
+  Future<String?> read(String title, String text) async => refuse != null ? throw PlatformException(code: refuse!) : key;
   @override
   Future<void> clear() async => key = null;
 }
@@ -62,7 +62,7 @@ const _signIn = 'POST /v1/accounts:signInWithPassword';
 String get _uid => '${(flowData['/api/app/me'] as Map)['uid']}';
 
 /// The CEO's or CFO's own transfer, up to the check that it is them.
-Future<void> _toProof(WidgetTester t, {Map<String, Object> over = const {}, _Chip? chip}) async {
+Future<void> _toProof(WidgetTester t, {Map<String, Object> over = const {}, _Chip? chip, bool asks = true}) async {
   await const FlutterSecureStorage().write(key: 'lockAsked', value: _uid); // the offer to unlock with a fingerprint was answered
   await _open(t, '/admin/money/send', chip: chip, over: {
     'POST /api/admin/transfers': _alone,
@@ -77,7 +77,7 @@ Future<void> _toProof(WidgetTester t, {Map<String, Object> over = const {}, _Chi
   await tapOn(t, find.text('Review'));
   expect(find.text('Ask for approval'), findsNothing);
   await tapOn(t, find.text('Send'));
-  expect(find.text('Send ₦45,000?'), findsOneWidget);
+  expect(find.text('Send ₦45,000?'), asks ? findsOneWidget : findsNothing);
 }
 
 void main() {
@@ -232,25 +232,30 @@ void main() {
     expect(chip.key, 'a.b');
     expect(await const FlutterSecureStorage().read(key: 'sendUid'), _uid);
 
-    await _toProof(t, chip: chip);
-    expect(find.text('Your password'), findsNothing);
-    await tapOn(t, find.text('Send now'));
+    // The next time nothing is typed: pressing Send asks for the fingerprint, and the money goes.
+    await _toProof(t, chip: chip, asks: false);
+    expect(posts.last.$2['action'], 'send');
     expect(posts.last.$2['phoneKey'], 'a.b');
-    expect(posts.last.$2.containsKey('code'), false);
     expect(posts.last.$2.containsKey('idToken'), false);
+    expect(posts.last.$2.containsKey('code'), false);
+    expect(find.text('₦45,000 is waiting for approval'), findsOneWidget); // the transfer's own page
   });
 
-  testWidgets('The fingerprint: cancelled sends nothing; gone or refused goes back to the password', (t) async {
+  testWidgets('The fingerprint: cancelled goes to the password with nothing sent, and back; gone stays with the password', (t) async {
+    bool sent() => posts.any((p) => p.$2['action'] == 'send');
     FlutterSecureStorage.setMockInitialValues({'sendUid': _uid});
     final chip = _Chip('a.b')..refuse = 'cancelled';
     await _toProof(t, chip: chip);
-    await tapOn(t, find.text('Send now'));
-    expect(find.text('Not confirmed. Nothing was sent.'), findsOneWidget);
-    expect(posts.any((p) => p.$2['action'] == 'send'), false);
-    chip.refuse = 'gone';
-    await tapOn(t, find.text('Send now'));
     expect(find.text('Your password'), findsOneWidget);
-    expect(posts.any((p) => p.$2['action'] == 'send'), false);
+    expect(sent(), false);
+    chip.refuse = null;
+    await tapOn(t, find.text('Use my fingerprint instead'));
+    expect(posts.last.$2['phoneKey'], 'a.b');
+
+    await _toProof(t, chip: chip..refuse = 'gone');
+    expect(find.text('Your password'), findsOneWidget);
+    expect(find.textContaining('no longer set up'), findsOneWidget);
+    expect(sent(), false);
 
     // A phone with only a simple face unlock is not offered it.
     await _toProof(t, chip: _Chip()..strong = false);
