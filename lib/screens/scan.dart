@@ -11,9 +11,10 @@ String? scanTarget(String text) {
   final u = Uri.tryParse(text.trim());
   if (u == null) return null;
   final abs = u.hasScheme ? u : site.resolveUri(u);
-  // The website's own address, and the address it had before (codes printed then must keep working).
+  // The website's own address, each division's (prints.zulhacogroup.com), and the address it had before (codes printed then must keep working).
   const ours = {'zulhacogroup.com', 'www.zulhacogroup.com', 'zulhacogroup.vercel.app'};
-  if (!(abs.host == site.host || ours.contains(abs.host)) || !(abs.scheme == 'https' || abs.scheme == 'http')) return null;
+  final division = RegExp(r'^(prints|multimedia|apparel|aid)\.zulhacogroup\.com$').hasMatch(abs.host);
+  if (!(abs.host == site.host || ours.contains(abs.host) || division) || !(abs.scheme == 'https' || abs.scheme == 'http')) return null;
   if (!RegExp(r'^/(v|admin|invoice|quote|account)/').hasMatch(abs.path)) return null;
   return abs.hasQuery ? '${abs.path}?${abs.query}' : abs.path;
 }
