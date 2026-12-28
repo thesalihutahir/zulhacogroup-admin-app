@@ -5,8 +5,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zulhaco_admin/core/api.dart';
+import 'package:zulhaco_admin/core/lock.dart';
 import 'package:zulhaco_admin/core/theme.dart';
 import 'package:zulhaco_admin/main.dart';
+import 'package:zulhaco_admin/screens/lock_screen.dart';
 import 'package:zulhaco_admin/screens/router.dart';
 import 'package:zulhaco_admin/screens/shell.dart';
 import 'package:zulhaco_admin/ui/kit.dart';
@@ -17,7 +19,7 @@ import 'flow_fixtures.dart';
 final posts = <(String, Map)>[];
 
 /// Opens the whole app at [href]. [over]: other answers, by path ("POST /…" for a post).
-Future<void> openApp(WidgetTester t, String href, {double scale = 1, Brightness b = Brightness.light, Map<String, Object> over = const {}}) async {
+Future<void> openApp(WidgetTester t, String href, {double scale = 1, Brightness b = Brightness.light, Map<String, Object> over = const {}, AppLock Function(Api)? lock}) async {
   t.view.physicalSize = const Size(360 * 3, 740 * 3);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
@@ -33,13 +35,17 @@ Future<void> openApp(WidgetTester t, String href, {double scale = 1, Brightness 
     ..state = AuthState.signedIn
     ..me = Map<String, dynamic>.from(data['/api/app/me'] as Map);
   await t.pumpWidget(const SizedBox());
-  await t.pumpWidget(ApiScope(
-      api: api,
-      child: MaterialApp(
+  final app = MaterialApp(
         theme: buildTheme(b),
         builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(scale)), child: child!),
         home: const Shell(),
-      )));
+      );
+  final l = lock?.call(api);
+  if (l != null) {
+    addTearDown(l.dispose);
+    await l.start();
+  }
+  await t.pumpWidget(ApiScope(api: api, child: l == null ? app : LockScope(lock: l, child: app)));
   await t.pumpAndSettle();
   if (href != '/admin') {
     openHref(t.element(find.byType(Shell)), href);

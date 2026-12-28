@@ -23,6 +23,7 @@ class MainActivity : FlutterFragmentActivity() {
                 result.notImplemented()
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zulhaco/send").setMethodCallHandler(SendKey(this))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

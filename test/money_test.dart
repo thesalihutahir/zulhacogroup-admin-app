@@ -1,16 +1,20 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:zulhaco_admin/core/lock.dart';
 import 'package:zulhaco_admin/screens/match.dart';
 import 'package:zulhaco_admin/screens/paystack.dart';
 import 'package:zulhaco_admin/ui/forms.dart';
 
+import 'flow_fixtures.dart';
 import 'money_fixtures.dart';
 import 'open_app.dart';
 
 /// The Money section: sending with a second person's yes, refunds, spending, the bank, pay and the division switches.
-Future<void> _open(WidgetTester t, String href, {Map<String, Object> over = const {}, double scale = 1, Brightness b = Brightness.light}) =>
-    openApp(t, href, over: {...moneyData, ...over}, scale: scale, b: b);
+Future<void> _open(WidgetTester t, String href, {Map<String, Object> over = const {}, double scale = 1, Brightness b = Brightness.light, _Chip? chip}) =>
+    openApp(t, href,
+        over: {...moneyData, ...over}, scale: scale, b: b, lock: chip == null ? null : (api) => AppLock(api, biometrics: _Finger(), keys: chip));
 
 Map _with(String key, Map<String, Object?> change) => {...moneyData[key] as Map, ...change};
 
@@ -29,6 +33,53 @@ Future<void> _see(WidgetTester t, Finder f) async {
   await t.scrollUntilVisible(f, 150, scrollable: find.byType(Scrollable).first);
   await t.pumpAndSettle();
   expect(f, findsOneWidget);
+}
+
+/// A phone with a reader, and the place its secure chip keeps the key.
+class _Finger extends Biometrics {
+  @override
+  Future<bool> ready() async => true;
+  @override
+  Future<void> hideInRecents(bool hide) async {}
+}
+
+class _Chip extends SendKeyStore {
+  _Chip([this.key]);
+  String? key, refuse; // refuse: what the phone answers instead
+  @override
+  Future<void> save(String k) async => key = k;
+  @override
+  Future<String?> read() async => refuse != null ? throw PlatformException(code: refuse!) : key;
+  @override
+  Future<void> clear() async => key = null;
+}
+
+final _alone = _with('review', {'alone': true, 'ready': true, 'needsSecondStep': false, 'name': 'AREWA PAPER SUPPLIES LTD', 'id': 'zgt-1', 'approvers': []});
+const _signIn = 'POST /v1/accounts:signInWithPassword';
+String get _uid => '${(flowData['/api/app/me'] as Map)['uid']}';
+
+/// The CEO's or CFO's own transfer, up to the check that it is them.
+Future<void> _toProof(WidgetTester t, {Map<String, Object> over = const {}, _Chip? chip}) async {
+  await const FlutterSecureStorage().write(key: 'lockAsked', value: _uid); // the offer to unlock with a fingerprint was answered
+  await _open(t, '/admin/money/send', chip: chip, over: {
+    'POST /api/admin/transfers': _alone,
+    '/api/app/money/transfer': moneyData['mine']!,
+    '/api/app/config': {'firebaseApiKey': 'k'},
+    _signIn: {'idToken': 'fresh'},
+    ...over,
+  });
+  await _pick(t, 'Choose who', 'AREWA PAPER SUPPLIES LTD');
+  await _type(t, 1, '45000');
+  await _type(t, 2, 'Vinyl and ink');
+  await tapOn(t, find.text('Review'));
+  expect(find.text('Ask for approval'), findsNothing);
+  await tapOn(t, find.text('Send'));
+  expect(find.text('Send ₦45,000?'), findsOneWidget);
+}
+
+Future<void> _last(WidgetTester t, String text) async {
+  await t.enterText(find.byType(TextField).last, text);
+  await t.pumpAndSettle();
 }
 
 void main() {
@@ -104,6 +155,135 @@ void main() {
     await _type(t, 2, 'Vinyl and ink');
     expect(find.text('The bank does not know this account.'), findsOneWidget);
     expect(buttonOf(t, 'Review').onPressed, isNull);
+  });
+
+  testWidgets('Send money: the number suggests its banks, and the list still works', (t) async {
+    await _open(t, '/admin/money/send', over: {
+      'POST /api/admin/transfers': {
+        'name': 'MUSA BELLO',
+        'banks': [{'code': '301', 'name': 'Jaiz Bank'}, {'code': '999992', 'name': 'OPay Digital Services Limited (OPay)'}],
+      },
+    });
+    await _type(t, 0, '8012345678');
+    expect(posts.single.$2, {'action': 'banks', 'accountNumber': '8012345678'});
+    expect(find.text('It may be one of these'), findsOneWidget);
+    await tapOn(t, find.text('OPay'));
+    expect(posts.last.$2, {'action': 'name', 'accountNumber': '8012345678', 'bankCode': '999992'});
+    expect(find.text('MUSA BELLO'), findsOneWidget);
+    // Another number: the suggested bank no longer counts.
+    await _type(t, 0, '801234567');
+    expect(find.text('It may be one of these'), findsNothing);
+    expect(find.text('MUSA BELLO'), findsNothing);
+    // A bank the person picks from the list is kept, and nothing is suggested over it.
+    await _pick(t, 'Choose', 'GTBank');
+    await _type(t, 0, '8012345679');
+    expect(posts.last.$2, {'action': 'name', 'accountNumber': '8012345679', 'bankCode': '058'});
+    expect(find.text('It may be one of these'), findsNothing);
+  });
+
+  testWidgets('Send money: one bank that knows the number is chosen by itself', (t) async {
+    await _open(t, '/admin/money/send', over: {
+      'POST /api/admin/transfers': {'name': 'MUSA BELLO', 'banks': [{'code': '301', 'name': 'Jaiz Bank', 'holder': 'MUSA BELLO'}]},
+    });
+    await _type(t, 0, '0012345678');
+    expect(posts.last.$2, {'action': 'name', 'accountNumber': '0012345678', 'bankCode': '301'});
+    expect(find.text('Name confirmed by the bank'), findsOneWidget);
+    expect(find.text('It may be this bank'), findsNothing);
+  });
+
+  testWidgets('The CEO or CFO sends alone: password and code, never without both', (t) async {
+    await _toProof(t);
+    expect(find.text('Use my fingerprint next time'), findsNothing); // no reader on this phone
+    expect(buttonOf(t, 'Send now').onPressed, isNull);
+    await _last(t, '123456');
+    expect(buttonOf(t, 'Send now').onPressed, isNull);
+    await t.enterText(find.byType(TextField).first, 'secret');
+    await t.pumpAndSettle();
+    await tapOn(t, find.text('Send now'));
+    expect(posts.last.$2, {
+      'action': 'send',
+      'accountNumber': '0123456789',
+      'bankCode': '058',
+      'bankName': 'GTBank',
+      'amount': 45000,
+      'purpose': 'Vinyl and ink',
+      'category': 'Materials and supplies',
+      'bill': null,
+      'again': false,
+      'idToken': 'fresh',
+      'code': '123456',
+    });
+    expect(find.text('₦45,000 is waiting for approval'), findsOneWidget); // the transfer's own page
+  });
+
+  testWidgets('A wrong password sends nothing', (t) async {
+    await _toProof(t, over: {_signIn: (400, <String, Object>{'error': {'message': 'INVALID_LOGIN_CREDENTIALS'}})});
+    await t.enterText(find.byType(TextField).first, 'wrong');
+    await _last(t, '123456');
+    await tapOn(t, find.text('Send now'));
+    expect(find.text('That password is not right.'), findsOneWidget);
+    expect(posts.any((p) => p.$2['action'] == 'send'), false);
+  });
+
+  testWidgets('The fingerprint: set up after a password, then used instead of it', (t) async {
+    final chip = _Chip();
+    await _toProof(t, chip: chip, over: {'POST /api/admin/trusted-phone': {'phoneKey': 'a.b'}});
+    await t.enterText(find.byType(TextField).first, 'secret');
+    await _last(t, '123456');
+    await tapOn(t, find.text('Use my fingerprint next time'));
+    await tapOn(t, find.text('Send now'));
+    expect(posts.last.$1, '/api/admin/trusted-phone');
+    expect(posts.last.$2, {'idToken': 'fresh'});
+    expect(chip.key, 'a.b');
+    expect(await const FlutterSecureStorage().read(key: 'sendUid'), _uid);
+
+    await _toProof(t, chip: chip);
+    expect(find.text('Your password'), findsNothing);
+    await _last(t, '654321');
+    await tapOn(t, find.text('Send now'));
+    expect(posts.last.$2['phoneKey'], 'a.b');
+    expect(posts.last.$2['code'], '654321');
+    expect(posts.last.$2.containsKey('idToken'), false);
+  });
+
+  testWidgets('The fingerprint: cancelled sends nothing; gone or refused goes back to the password', (t) async {
+    FlutterSecureStorage.setMockInitialValues({'sendUid': _uid});
+    final chip = _Chip('a.b')..refuse = 'cancelled';
+    await _toProof(t, chip: chip);
+    await _last(t, '123456');
+    await tapOn(t, find.text('Send now'));
+    expect(find.text('Not confirmed. Nothing was sent.'), findsOneWidget);
+    expect(posts.any((p) => p.$2['action'] == 'send'), false);
+    chip.refuse = 'gone';
+    await tapOn(t, find.text('Send now'));
+    expect(find.text('Your password'), findsOneWidget);
+    expect(posts.any((p) => p.$2['action'] == 'send'), false);
+
+    // Someone else's phone key is never used.
+    FlutterSecureStorage.setMockInitialValues({'sendUid': 'another'});
+    await _toProof(t, chip: _Chip('a.b'));
+    expect(find.text('Your password'), findsOneWidget);
+  });
+
+  testWidgets('Their own waiting transfer: withdraw or send, with the same check', (t) async {
+    await _open(t, '/admin/money/transfer/x', over: {
+      '/api/app/money/transfer':
+          _with('approve', {'alone': true, 'needsSecondStep': false, 'canApprove': true, 'completes': true, 'ready': true, 'email': 'a@x.com'}),
+      '/api/app/config': {'firebaseApiKey': 'k'},
+      _signIn: {'idToken': 'fresh'},
+      'POST /api/admin/transfers': (502, <String, Object>{}),
+    });
+    expect(find.text('You are sending'), findsOneWidget);
+    expect(find.text('Withdraw'), findsOneWidget);
+    expect(find.text('Refuse'), findsNothing);
+    await tapOn(t, find.text('Send'));
+    await t.enterText(find.byType(TextField).first, 'secret');
+    await _last(t, '123456');
+    await tapOn(t, find.text('Send now'));
+    expect(posts.last.$2, {'action': 'approve', 'id': 'x', 'idToken': 'fresh', 'code': '123456'});
+    // No answer of the website's own: never invite a second try.
+    expect(find.textContaining('may already be on its way'), findsOneWidget);
+    expect(buttonOf(t, 'Send now').onPressed, isNull);
   });
 
   testWidgets('Approving: nothing without the second step, then the code goes with the yes', (t) async {

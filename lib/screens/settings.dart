@@ -6,6 +6,7 @@ import '../ui/forms.dart';
 import '../ui/kit.dart';
 import '../ui/rows.dart';
 import 'lock_screen.dart';
+import '../core/widgets.dart';
 import 'page.dart';
 import 'router.dart';
 
@@ -81,6 +82,22 @@ class SettingsHome extends StatelessWidget {
             title: 'Fingerprint unlock',
             sub: 'Asked when the app opens, or after a minute away',
             trail: ZSwitch(value: lock.on, onChanged: lock.busy ? null : (v) => switchLock(context, v)),
+          ),
+        // Only while it is set up; it is turned on from the transfer itself, after the password.
+        if (lock != null && lock.sends)
+          Item(
+            icon: 'send',
+            title: 'Send money by fingerprint',
+            sub: 'Instead of typing your password',
+            trail: ZSwitch(
+              value: true,
+              onChanged: lock.busy
+                  ? null
+                  : (_) async {
+                      await lock.stopSending();
+                      if (context.mounted) toast(context, 'Off. You will type your password to send money.');
+                    },
+            ),
           ),
         Item(icon: 'moon', title: 'Dark screen', trail: ZSwitch(value: dark, onChanged: (v) => api.setTheme(v ? 'dark' : 'light'))),
       ]),

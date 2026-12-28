@@ -29,24 +29,43 @@ class Biometrics {
   Future<void> hideInRecents(bool hide) => const MethodChannel('zulhaco/screen').invokeMethod('hideInRecents', hide);
 }
 
+/// The phone did not give the key for sending money. [gone]: there is no key any more, so the password is needed.
+class SendKeyError implements Exception {
+  SendKeyError(this.message, {this.gone = false});
+  final String message;
+  final bool gone;
+}
+
+/// The key for sending money, kept by the phone's secure chip (SendKey.kt; replaced in tests). Saving and reading it
+/// each take one fingerprint, and adding a fingerprint to the phone destroys it.
+class SendKeyStore {
+  const SendKeyStore();
+  static const _ch = MethodChannel('zulhaco/send');
+  Future<void> save(String key) => _ch.invokeMethod('save', key);
+  Future<String?> read() => _ch.invokeMethod<String>('read');
+  Future<void> clear() => _ch.invokeMethod('clear');
+}
+
 /// Fingerprint unlock. When a person turns it on, this phone asks for their fingerprint each time the app opens and
 /// when it comes back after a minute away. Their sign-in stays as it was underneath, so it works without internet; the
 /// password is always the other way in. The choice is kept on this phone, for that person only.
 class AppLock extends ChangeNotifier with WidgetsBindingObserver {
-  AppLock(this._api, {Biometrics? biometrics, FlutterSecureStorage? storage, DateTime Function()? clock})
+  AppLock(this._api, {Biometrics? biometrics, FlutterSecureStorage? storage, this._keys = const SendKeyStore(), DateTime Function()? clock})
       : _bio = biometrics ?? Biometrics(),
         _store = storage ?? const FlutterSecureStorage(),
         _now = clock ?? DateTime.now {
     WidgetsBinding.instance.addObserver(this);
     _api.addListener(_signIn);
   }
-  static const _kUid = 'lock', _kAsked = 'lockAsked';
+  static const _kUid = 'lock', _kAsked = 'lockAsked', _kSends = 'sendUid';
   static const away = Duration(minutes: 1);
 
   final Api _api;
   final Biometrics _bio;
   final FlutterSecureStorage _store;
+  final SendKeyStore _keys;
   final DateTime Function() _now;
+  String? _sends; // who confirms transfers with this phone's fingerprint
   String? _uid; // who turned it on
   DateTime? _left;
 
@@ -58,6 +77,7 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   /// Reads the choice before anything shows, so a locked app never flashes its pages.
   Future<void> start() async {
     try {
+      _sends = await _store.read(key: _kSends);
       _uid = await _store.read(key: _kUid);
       if (_uid == null) return;
       unawaited(_quiet(() => _bio.hideInRecents(true)));
@@ -119,6 +139,65 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
     if (await _store.read(key: _kAsked) == uid) return false;
     await _store.write(key: _kAsked, value: uid);
     return true;
+  }
+
+  /// This person confirms their transfers with this phone's fingerprint.
+  bool get sends => _sends != null && _sends == '${_api.me?['uid'] ?? ''}';
+
+  /// After the password was typed ([idToken] is its proof): the website trusts this phone, and the phone keeps the key
+  /// behind the fingerprint. Returns null, or why not.
+  Future<String?> setUpSending(String idToken) async {
+    try {
+      final r = await _api.post('/api/admin/trusted-phone', {'idToken': idToken}, idempotent: false);
+      await _guard(() => _keys.save('${r['phoneKey']}'));
+      _sends = '${_api.me?['uid'] ?? ''}';
+      await _store.write(key: _kSends, value: _sends);
+      notifyListeners();
+      return null;
+    } catch (_) {
+      await stopSending();
+      return 'Your fingerprint was not set up for sending money. You can try again next time.';
+    }
+  }
+
+  /// One fingerprint, and the key that proves it to the website. Throws [SendKeyError].
+  Future<String> sendKey() async {
+    const gone = 'This phone’s fingerprint is no longer set up for sending money. Use your password.';
+    try {
+      final k = await _guard(_keys.read);
+      if (k != null) return k;
+    } on PlatformException catch (e) {
+      if (e.code == 'cancelled') throw SendKeyError('Not confirmed. Nothing was sent.');
+      if (e.code == 'locked') throw SendKeyError('Too many tries. Nothing was sent. Use your password, or wait a little.');
+    } on MissingPluginException {/* treated as gone */}
+    await forgetSending();
+    throw SendKeyError(gone, gone: true);
+  }
+
+  /// The key leaves this phone.
+  Future<void> forgetSending() async {
+    _sends = null;
+    await _quiet(_keys.clear);
+    await _quiet(() => _store.delete(key: _kSends));
+    notifyListeners();
+  }
+
+  /// The key leaves this phone and the website stops trusting it.
+  Future<void> stopSending() async {
+    await forgetSending();
+    await _quiet(() => _api.post('/api/admin/trusted-phone', {'off': true}, idempotent: false));
+  }
+
+  /// While the phone asks, coming back to the app does not lock it.
+  Future<R> _guard<R>(Future<R> Function() f) async {
+    busy = true;
+    notifyListeners();
+    try {
+      return await f();
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
   }
 
   Future<String?> _ask(String why) async {

@@ -13,6 +13,8 @@ class ApiError implements Exception {
   ApiError(this.message, [this.status = 0, this.code]);
   final String message;
   final int status;
+  /// No answer of the website's own: what was asked may still have been done.
+  bool get noAnswer => status == 0 || message.startsWith('Something went wrong');
   final String? code; // what kind of refusal, when the app acts on it ("reference_used", "part_saved")
   @override
   String toString() => message;
@@ -95,6 +97,33 @@ class Api extends ChangeNotifier {
 
   /// Step 1: email and password with Firebase (the same accounts as the website), then a website session.
   Future<void> signIn(String email, String password) async {
+    final s = await _send('POST', '/api/session',
+        body: {'idToken': await _password(email, password), 'kind': 'staff', 'client': 'app'}, auth: false);
+    final mfa = s['mfa'] as String? ?? 'ok';
+    await _save(s, mfa == 'pending' ? 'pending' : 'ok');
+    if (mfa == 'pending') {
+      state = AuthState.needsCode;
+    } else {
+      me = await get('/api/app/me');
+      state = mfa == 'enroll' || me?['mustEnroll'] == true ? AuthState.needsEnroll : AuthState.signedIn;
+    }
+    notifyListeners();
+  }
+
+  /// The password typed again before money is sent. The sign-in on this phone stays as it is; what it returns counts for
+  /// three minutes.
+  Future<String> provePassword(String email, String password) async {
+    try {
+      return await _password(email, password);
+    } on ApiError catch (e) {
+      throw ApiError(e.message == 'Email or password is incorrect.' ? 'That password is not right.' : e.message, e.status, 'bad_password');
+    } catch (_) {
+      throw ApiError('No connection. Nothing was sent.', 0, 'bad_password');
+    }
+  }
+
+  /// Checks a password with Firebase and returns its short-lived proof.
+  Future<String> _password(String email, String password) async {
     if (_firebaseKey == null) await _loadConfig();
     final key = _firebaseKey;
     if (key == null) throw ApiError('Could not reach the website. Check your connection.');
@@ -112,17 +141,7 @@ class Api extends ChangeNotifier {
       if (code.startsWith('USER_DISABLED')) throw ApiError('This account is disabled.');
       throw ApiError('Email or password is incorrect.');
     }
-    final s = await _send('POST', '/api/session',
-        body: {'idToken': body['idToken'], 'kind': 'staff', 'client': 'app'}, auth: false);
-    final mfa = s['mfa'] as String? ?? 'ok';
-    await _save(s, mfa == 'pending' ? 'pending' : 'ok');
-    if (mfa == 'pending') {
-      state = AuthState.needsCode;
-    } else {
-      me = await get('/api/app/me');
-      state = mfa == 'enroll' || me?['mustEnroll'] == true ? AuthState.needsEnroll : AuthState.signedIn;
-    }
-    notifyListeners();
+    return '${body['idToken']}';
   }
 
   /// Step 2: the code from the authenticator app, or a recovery code.
