@@ -155,7 +155,14 @@ class Api extends ChangeNotifier {
     return r;
   }
 
+  /// The website emails a link to its own page. Firebase sends its own email only when the website cannot.
   Future<void> sendPasswordReset(String email) async {
+    try {
+      await _send('POST', '/api/account/email-link', body: {'kind': 'reset', 'email': email.trim().toLowerCase(), 'staff': true}, auth: false);
+      return;
+    } on ApiError catch (e) {
+      if (e.status != 404 && e.status < 500) rethrow;
+    }
     if (_firebaseKey == null) await _loadConfig();
     final key = _firebaseKey;
     if (key == null) throw ApiError('Could not reach the website. Check your connection.');

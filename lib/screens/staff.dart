@@ -135,7 +135,7 @@ class _PersonPageState extends State<PersonPage> {
         toast(context, 'Saved.');
       } else {
         setState(() => _busy = false);
-        await _share(link);
+        await _share(link, emailed: r['emailed'] == true);
       }
       if (mounted) nav.pop();
     } catch (e) {
@@ -144,11 +144,14 @@ class _PersonPageState extends State<PersonPage> {
     }
   }
 
-  Future<void> _share(String link) => showZSheet<void>(
+  Future<void> _share(String link, {bool emailed = false}) => showZSheet<void>(
         context,
-        title: 'Send them this link',
+        title: emailed ? 'We emailed them' : 'Send them this link',
         body: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('They open it once to choose a password. Send it to ${_name.text.trim()} only, because anyone with the link can use it.',
+          Text(
+              emailed
+                  ? '${_name.text.trim()} has an email with a link to choose a password. If it does not arrive, send this one to them only.'
+                  : 'They open it once to choose a password. Send it to ${_name.text.trim()} only, because anyone with the link can use it.',
               style: T.base.copyWith(color: C.of(ctx).muted)),
           const SizedBox(height: 12),
           Container(
