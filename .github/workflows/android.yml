@@ -69,11 +69,14 @@ jobs:
 
       - name: Build APK
         run: |
-          flutter build apk --release \
+          # One APK per kind of phone: a single one for every kind is three times the download.
+          flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm \
             --build-number=${{ github.run_number }} \
             --dart-define=SITE_URL=${{ env.SITE_URL }} \
             --dart-define=APP_BUILD=${{ github.run_number }}
-          mv build/app/outputs/flutter-apk/app-release.apk "zulhaco-admin-build-${{ github.run_number }}.apk"
+          mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "zulhaco-admin-build-${{ github.run_number }}.apk"
+          mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "zulhaco-admin-build-${{ github.run_number }}-old-phones.apk"
+          ls -l zulhaco-admin-build-*.apk
 
       - name: Remove signing files
         if: always()
@@ -82,7 +85,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: zulhaco-admin-build-${{ github.run_number }}
-          path: zulhaco-admin-build-${{ github.run_number }}.apk
+          path: zulhaco-admin-build-${{ github.run_number }}*.apk
           retention-days: 30
 
       - name: Publish release
@@ -92,8 +95,8 @@ jobs:
           SIGNED: ${{ steps.key.outputs.signed }}
         run: |
           N=${{ github.run_number }}
-          NOTE="Zulhaco Admin build $N from ${GITHUB_SHA::7}."
+          NOTE="Zulhaco Admin build $N from ${GITHUB_SHA::7}. Download zulhaco-admin-build-$N.apk. Only if the phone says it is not compatible, take the old-phones one."
           if [ "$SIGNED" != "true" ]; then NOTE="$NOTE TEST BUILD: signed with a debug key (add the signing secrets)."; fi
-          gh release create "build-$N" "zulhaco-admin-build-$N.apk" \
+          gh release create "build-$N" "zulhaco-admin-build-$N.apk" "zulhaco-admin-build-$N-old-phones.apk" \
             --title "Build $N" --notes "$NOTE" --target "$GITHUB_SHA" \
             $([ "$SIGNED" != "true" ] || [ "$GITHUB_REF_NAME" != "main" ] && echo --prerelease)

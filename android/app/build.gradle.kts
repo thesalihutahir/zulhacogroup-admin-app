@@ -47,6 +47,13 @@ android {
         }
     }
 
+    // Packs the native code inside the APK, which more than halves the download. The phone unpacks it when installing.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
