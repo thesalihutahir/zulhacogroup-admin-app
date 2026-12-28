@@ -1142,10 +1142,10 @@ class ZTimePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = C.of(context);
     return Material(
-      color: c.card,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: c.line)),
+      color: _boxFill(context),
+      shape: _boxShape(context),
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(SoftFields.of(context) ? 16 : 8),
         onTap: () {
           var cur = value;
           showZSheet<void>(context, title: placeholder, body: (ctx) => StatefulBuilder(builder: (ctx, set) {
@@ -1187,9 +1187,9 @@ class ZTimePicker extends StatelessWidget {
               }));
         },
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: BoxConstraints(minHeight: _boxHeight(context)),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: EdgeInsets.symmetric(horizontal: _boxPad(context)),
             child: Row(children: [
               Expanded(
                 child: Text(value.isEmpty ? placeholder : value,
