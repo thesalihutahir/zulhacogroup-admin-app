@@ -60,10 +60,10 @@ class MyProfilePage extends StatelessWidget {
       path: '/admin/me',
       gap: 0,
       load: (_) async {
-        // No payslips part while payroll is switched off, or for the technical account.
+        // No payslips part while payroll is switched off, or for the technical account. If pay does not load, the rest still shows.
         final pay = api.me?['employee'] == false
             ? Future<dynamic>.value()
-            : api.get('/api/app/me/pay').then<dynamic>((v) => v, onError: (Object e) => e is ApiError && e.status == 403 ? null : throw e);
+            : api.get('/api/app/me/pay').then<dynamic>((v) => v, onError: (Object e) => e is ApiError && e.status == 403 ? null : 'failed');
         final [profile, slips, security] = await Future.wait<dynamic>([api.get('/api/app/me/profile'), pay, api.get('/api/app/security')]);
         return {...profile as Map, 'pay': slips, 'security': security};
       },
@@ -71,6 +71,10 @@ class MyProfilePage extends StatelessWidget {
         const PageHeader(title: 'My Profile'),
         _MyInfo(d: d, onChanged: reload),
         if (d['pay'] is Map) PayPart(d['pay'] as Map),
+        if (d['pay'] == 'failed') ...[
+          const Head('My pay'),
+          ZCard(child: Text('Your pay did not load. Pull down to try again.', style: T.sm)),
+        ],
         const Head('Password and second step'),
         SecurityPart(d: d['security'] as Map? ?? const {}, onChanged: reload, email: '${(d['me'] as Map?)?['email'] ?? ''}'),
       ],

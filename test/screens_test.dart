@@ -25,6 +25,7 @@ import 'package:zulhaco_admin/screens/scan.dart';
 import 'package:zulhaco_admin/screens/content.dart';
 import 'package:zulhaco_admin/screens/sign_in.dart';
 import 'package:zulhaco_admin/screens/work.dart';
+import 'package:zulhaco_admin/ui/forms.dart';
 
 import 'finance_fixtures.dart';
 
@@ -504,6 +505,35 @@ void main() {
 
     await _pump(t, const SettingsPage());
     expect(find.text('Contact details'), findsOneWidget);
+    final own = find.byWidgetPredicate((w) => w is ZSwitch && '${w.label}'.startsWith('Own account number for each customer'));
+    final divided = find.byWidgetPredicate((w) => w is ZSwitch && '${w.label}'.startsWith('Send each division'));
+    await t.scrollUntilVisible(divided, 300, scrollable: _vertical());
+    await t.pumpAndSettle();
+    expect(t.widget<ZSwitch>(own).value, false);
+    await t.ensureVisible(own);
+    await t.pumpAndSettle();
+    await t.tap(own);
+    await t.pumpAndSettle();
+    expect(t.widget<ZSwitch>(own).value, true);
+    await t.ensureVisible(divided);
+    await t.pumpAndSettle();
+    await t.tap(divided); // each division with its own bank account: one number per customer cannot work
+    await t.pumpAndSettle();
+    expect(t.widget<ZSwitch>(own).onChanged, isNull);
+    await t.tap(divided);
+    await t.pumpAndSettle();
+    Finder sw(String x) => find.byWidgetPredicate((w) => w is ZSwitch && '${w.label}'.startsWith(x));
+    await t.ensureVisible(sw('OPay'));
+    await t.pumpAndSettle();
+    await t.tap(sw('OPay'));
+    await t.ensureVisible(sw('Debit card'));
+    await t.pumpAndSettle();
+    expect(t.widget<ZSwitch>(sw('Google Pay')).onChanged, isNotNull);
+    await t.tap(sw('Debit card')); // Google Pay needs cards
+    await t.pumpAndSettle();
+    expect(t.widget<ZSwitch>(sw('Google Pay')).onChanged, isNull);
+    await t.tap(sw('Debit card'));
+    await t.pumpAndSettle();
     await t.scrollUntilVisible(find.text('Save settings'), 300, scrollable: _vertical());
     await t.pumpAndSettle();
     await t.tap(find.text('Save settings'));
@@ -514,7 +544,9 @@ void main() {
     expect(saved.$2['schedule']['0'], isNull);
     expect(saved.$2['schedule']['1'], [540, 1020]);
     expect(saved.$2['leaveTypes'].length, 5);
-    expect(saved.$2['spendLimits'], {'eitherDirectorUpTo': 50000, 'cfoUpTo': 250000});
+    expect(saved.$2['spendLimits'], {'eitherDirectorUpTo': 50000, 'cfoUpTo': 250000, 'staffUpTo': 20000});
+    expect(saved.$2['quoteTier1Limit'], 50000000);
+    expect(saved.$2['payments']['methods'], {'transfer': true, 'ussd': true, 'card': true, 'account': true, 'bank': true, 'googlePay': false});
     await t.pump(const Duration(seconds: 5)); // the toast
   });
 

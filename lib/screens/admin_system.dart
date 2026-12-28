@@ -608,14 +608,9 @@ const _biz = 'Business setting: changed by the CEO or CFO.';
 const _tech =
     'Technical setting: changed by the Super Admin or Technical Lead.';
 const _moduleNames = [
-  ('tasks', 'Tasks and checklists'),
-  ('targets', 'Targets and KPIs'),
-  ('reports', 'Monthly division reports'),
-  ('marketing', 'Marketing hub'),
-  ('expenses', 'Expenses and budgets'),
+  ('expenses', 'Expenses'),
   ('inventory', 'Stock and suppliers'),
-  ('people', 'Staff directory and leave'),
-  ('recruitment', 'Recruitment and careers page'),
+  ('people', 'Staff details'),
   ('finance', 'Invoices, ledger and reports'),
   ('payroll', 'Payroll and payslips'),
 ];
@@ -660,6 +655,7 @@ class _SettingsFormState extends State<_SettingsForm> {
     'transfer': true,
     'ussd': true,
     'card': true,
+    'account': false,
     ...?((s['payments'] as Map?)?['methods'] as Map?),
   };
   late bool useSub = (s['payments'] as Map?)?['useSubaccounts'] == true;
@@ -686,17 +682,6 @@ class _SettingsFormState extends State<_SettingsForm> {
         number: TextEditingController(text: _s(b['accountNumber'])),
       ),
   ];
-  late List<
-    ({String id, TextEditingController label, TextEditingController days})
-  >
-  leave = [
-    for (final t in List<Map>.from(s['leaveTypes'] ?? const []))
-      (
-        id: '${t['id']}',
-        label: TextEditingController(text: _s(t['label'])),
-        days: TextEditingController(text: _s(t['daysPerYear'])),
-      ),
-  ];
   bool _busy = false;
 
   /// One text box per setting key, filled from the settings the first time it is asked for.
@@ -712,10 +697,6 @@ class _SettingsFormState extends State<_SettingsForm> {
       b.bank.dispose();
       b.name.dispose();
       b.number.dispose();
-    }
-    for (final l in leave) {
-      l.label.dispose();
-      l.days.dispose();
     }
     super.dispose();
   }
@@ -735,7 +716,7 @@ class _SettingsFormState extends State<_SettingsForm> {
         // No email goes to staff any more (28 Dec 2026): what is saved is sent back as it is.
         'notifyEmails': s['notifyEmails'] ?? const [],
         'divisionEmails': s['divisionEmails'] ?? const {},
-        'quoteTier1Limit': _numOrNull(t('quoteTier1Limit').text) ?? 0,
+        'quoteTier1Limit': s['quoteTier1Limit'] ?? 0,
         'spendLimits': {
           'eitherDirectorUpTo':
               _numOrNull(
@@ -743,6 +724,7 @@ class _SettingsFormState extends State<_SettingsForm> {
               ) ??
               0,
           'cfoUpTo': _numOrNull(t('cfo', spend['cfoUpTo'] ?? 250000).text) ?? 0,
+          'staffUpTo': _numOrNull(t('staff', spend['staffUpTo'] ?? 0).text) ?? 0,
         },
         'allowSelfApproval': selfApproval,
         'donationsEnabled': donations,
@@ -774,14 +756,7 @@ class _SettingsFormState extends State<_SettingsForm> {
                 'accountNumber': b.number.text.trim(),
               },
         ],
-        'leaveTypes': [
-          for (final l in leave)
-            {
-              'id': l.id,
-              'label': l.label.text.trim(),
-              'daysPerYear': _numOrNull(l.days.text),
-            },
-        ],
+        'leaveTypes': s['leaveTypes'] ?? const [],
       });
     }, done: 'Settings saved.');
     if (mounted) setState(() => _busy = false);
@@ -912,12 +887,16 @@ class _SettingsFormState extends State<_SettingsForm> {
         ),
       ]),
       _section('Approvals and switches', locked: !biz, note: _biz, [
+        Text(
+          'Quotes: anyone in Sales sends a quote of any amount. Only a price below the list waits for a director.',
+          style: T.sm.copyWith(color: c.muted),
+        ),
         _input(
-          'One-approval limit for quotes (₦)',
-          'quoteTier1Limit',
-          s['quoteTier1Limit'],
+          'Spending staff may record without asking, up to (₦)',
+          'staff',
+          (s['spendLimits'] as Map?)?['staffUpTo'] ?? 0,
           number: true,
-          hint: 'Quotes above this need two executive approvals.',
+          hint: '0 means everything they spend waits for a director.',
         ),
         _input(
           'Spending either director may approve, up to (₦)',
@@ -1020,10 +999,16 @@ class _SettingsFormState extends State<_SettingsForm> {
           'should not see.',
           style: T.sm.copyWith(color: c.muted),
         ),
+        // One number per customer cannot say which division it pays, so it is off while divisions have their own accounts.
+        ZSwitch(
+          value: methods['account'] == true && !useSub,
+          onChanged: useSub ? null : (v) => setState(() => methods['account'] = v),
+          label: 'Own account number for each customer (shown first; Paystack takes 1%, at most ₦300)',
+        ),
         for (final (k, l) in const [
           (
             'transfer',
-            'Bank transfer (one-time account number; ask Paystack support to enable Pay with Transfer)',
+            'Bank transfer in Paystack\'s window (one-time account number; not shown on invoices while customers get their own number)',
           ),
           ('ussd', 'USSD (GTBank *737#)'),
           ('card', 'Debit card (Paystack\'s secure window)'),
@@ -1032,6 +1017,19 @@ class _SettingsFormState extends State<_SettingsForm> {
             value: methods[k] == true,
             onChanged: (v) => setState(() => methods[k] = v),
             label: l,
+          ),
+        // Only when the website knows them: an older one would drop them when saving. Google Pay charges a card.
+        if (methods.containsKey('googlePay'))
+          ZSwitch(
+            value: methods['googlePay'] == true && methods['card'] == true,
+            onChanged: methods['card'] != true ? null : (v) => setState(() => methods['googlePay'] = v),
+            label: 'Google Pay (needs cards on; switch it on in Paystack first)',
+          ),
+        if (methods.containsKey('bank'))
+          ZSwitch(
+            value: methods['bank'] == true,
+            onChanged: (v) => setState(() => methods['bank'] = v),
+            label: 'OPay (and other banks in Paystack\'s window; switch it on in Paystack first)',
           ),
         ZSwitch(
           value: useSub,
@@ -1058,45 +1056,6 @@ class _SettingsFormState extends State<_SettingsForm> {
             ),
           ),
         ],
-      ]),
-      _section('Leave types', locked: !biz, note: _biz, [
-        Text(
-          'Days per year is optional. Leave it empty to record leave without a balance.',
-          style: T.sm.copyWith(color: c.muted),
-        ),
-        for (final (i, l) in leave.indexed)
-          gapCol([
-            ZInput(controller: l.label, hint: 'Leave type'),
-            ZInput(
-              controller: l.days,
-              hint: 'Days per year',
-              keyboard: TextInputType.number,
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ghostRemove(
-                () => setState(() {
-                  final x = leave.removeAt(i);
-                  disposeLater([x.label, x.days]);
-                }),
-              ),
-            ),
-          ], 12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ZButton(
-            'Add a leave type',
-            size: 'sm',
-            variant: BtnVariant.soft,
-            onPressed: () => setState(
-              () => leave.add((
-                id: 'type-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}',
-                label: TextEditingController(),
-                days: TextEditingController(),
-              )),
-            ),
-          ),
-        ),
       ]),
       _section('Modules', locked: !tech, note: _tech, [
         Text(
