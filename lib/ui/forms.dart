@@ -4,6 +4,7 @@ import '../core/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'kit.dart';
+import 'motion.dart';
 
 /// `.soft-fields` (globals.css, 27 Dec 2026): inside it, fields are filled with the tint, have no border and 16px
 /// corners, and their labels are dark. Used by the work screens (New job, Take payment, Hand over, the price).
@@ -88,7 +89,7 @@ class Field extends StatelessWidget {
   }
 }
 
-class ZInput extends StatelessWidget {
+class ZInput extends StatefulWidget {
   const ZInput(
       {super.key,
       this.controller,
@@ -107,29 +108,66 @@ class ZInput extends StatelessWidget {
   final String? hint;
   final ValueChanged<String>? onChanged, onSubmitted;
   final bool caps; // autoCapitalize="characters"
-  final bool obscure; // type="password"
+  final bool obscure; // type="password": hidden, with an eye button to look at what was typed
   final Iterable<String>? autofill; // autoComplete
   final TextInputAction? action;
   final TextInputType? keyboard;
   final int lines;
   final bool autofocus, enabled;
   @override
-  Widget build(BuildContext context) => TextField(
-        controller: controller,
-        onChanged: onChanged,
-        onSubmitted: onSubmitted,
-        textCapitalization: caps ? TextCapitalization.characters : TextCapitalization.none,
-        obscureText: obscure,
-        autofillHints: autofill,
-        textInputAction: action,
-        keyboardType: lines > 1 ? TextInputType.multiline : keyboard,
-        minLines: lines,
-        maxLines: lines == 1 ? 1 : lines + 4,
-        autofocus: autofocus,
-        enabled: enabled,
-        style: T.base.copyWith(fontSize: 16, color: C.of(context).fg),
-        decoration: zInputDecoration(context, hint: hint),
-      );
+  State<ZInput> createState() => _ZInputState();
+}
+
+class _ZInputState extends State<ZInput> {
+  bool _shown = false; // the password is on show
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget, c = C.of(context);
+    final look = zInputDecoration(context, hint: w.hint);
+    return TextField(
+      controller: w.controller,
+      onChanged: w.onChanged,
+      onSubmitted: w.onSubmitted,
+      textCapitalization: w.caps ? TextCapitalization.characters : TextCapitalization.none,
+      obscureText: w.obscure && !_shown,
+      autocorrect: !w.obscure,
+      enableSuggestions: !w.obscure, // the keyboard never learns a password, even while it is on show
+      autofillHints: w.autofill,
+      textInputAction: w.action,
+      keyboardType: w.lines > 1 ? TextInputType.multiline : (w.obscure && _shown ? TextInputType.visiblePassword : w.keyboard),
+      minLines: w.lines,
+      maxLines: w.lines == 1 ? 1 : w.lines + 4,
+      autofocus: w.autofocus,
+      enabled: w.enabled,
+      style: T.base.copyWith(fontSize: 16, color: c.fg),
+      decoration: !w.obscure
+          ? look
+          : look.copyWith(
+              suffixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              suffixIcon: Semantics(
+                button: true,
+                label: _shown ? 'Hide password' : 'Show password',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _shown = !_shown),
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Center(
+                      child: AnimatedSwitcher(
+                        duration: Motion.of(context, 160),
+                        transitionBuilder: (child, a) => FadeTransition(
+                            opacity: a, child: ScaleTransition(scale: Tween(begin: .7, end: 1.0).animate(a), child: child)),
+                        child: ZIcon(_shown ? 'eye-off' : 'eye', key: ValueKey(_shown), size: 20, color: _shown ? c.fg : c.muted),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
 }
 
 /// SearchInput: the input with a muted search icon inside on the left.

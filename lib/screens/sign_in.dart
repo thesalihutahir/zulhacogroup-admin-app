@@ -5,6 +5,7 @@ import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
+import '../ui/motion.dart';
 import 'me.dart';
 
 /// The website's sign-in frame (/admin/login, /admin/2fa): theme switch top right, logo, then a card.
@@ -89,6 +90,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController(), _pw = TextEditingController();
   bool _busy = false;
+  int _no = 0; // refusals so far
 
   @override
   void dispose() {
@@ -100,8 +102,8 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _go() async {
     if (_email.text.trim().isEmpty || _pw.text.isEmpty) return toast(context, 'Email or password is incorrect.', error: true);
     setState(() => _busy = true);
-    await act(context, () => ApiScope.read(context).signIn(_email.text, _pw.text));
-    if (mounted) setState(() => _busy = false);
+    final ok = await act(context, () => ApiScope.read(context).signIn(_email.text, _pw.text));
+    if (mounted) setState(() => (_busy = false, ok ? null : _no++));
   }
 
   Future<void> _reset() async {
@@ -127,7 +129,10 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 20),
           Field(
             label: 'Password',
-            child: ZInput(controller: _pw, obscure: true, autofill: const [AutofillHints.password], onSubmitted: (_) => _go()),
+            child: Shake(
+              times: _no,
+              child: ZInput(controller: _pw, obscure: true, autofill: const [AutofillHints.password], onSubmitted: (_) => _go()),
+            ),
           ),
           const SizedBox(height: 20),
           ZButton('Sign in', block: true, loading: _busy, onPressed: _go),

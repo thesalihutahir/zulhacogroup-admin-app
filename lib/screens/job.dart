@@ -7,6 +7,7 @@ import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
+import '../ui/motion.dart';
 import '../ui/rows.dart';
 import 'books.dart' show saveDownload;
 import 'order_detail.dart' show InvoicePanel, OrderActions;
@@ -367,7 +368,8 @@ class StepTracker extends StatelessWidget {
           for (final w in steps[i].split(' '))
             (TextPainter(text: TextSpan(text: w, style: style(i)), textDirection: TextDirection.ltr)..layout()).width.ceil() + 6
         ].reduce((a, b) => a > b ? a : b);
-    Widget line(bool on) => Expanded(child: Container(height: 2, color: on ? c.primary : c.line));
+    final slow = Motion.of(context, 420);
+    Widget line(bool on) => Expanded(child: AnimatedContainer(duration: slow, height: 2, color: on ? c.primary : c.line));
     return Semantics(
       label: 'Progress',
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -380,7 +382,9 @@ class StepTracker extends StatelessWidget {
                 child: Row(children: [
                   // The line into this dot (from the one before) and out to the next, each half the step wide
                   i > 0 ? line(i <= current) : const Spacer(),
-                  Container(
+                  AnimatedContainer(
+                    duration: slow,
+                    curve: Curves.easeOut,
                     width: 16,
                     height: 16,
                     decoration: BoxDecoration(
