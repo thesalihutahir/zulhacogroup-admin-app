@@ -54,6 +54,15 @@ class StaffPage extends StatelessWidget {
       );
 }
 
+const _mailDomain = '@zulhacogroup.com';
+
+/// "Halima Yusuf" -> "halima", or "halima.yusuf" when that is taken. The website checks the name when it is saved.
+String suggestMailName(String full, List<String> taken) {
+  final words = full.toLowerCase().replaceAll(RegExp(r'[^a-z\s]'), '').trim().split(RegExp(r'\s+'));
+  final names = [words.first, if (words.length > 1) '${words.first}.${words.last}'];
+  return names.where((n) => n.length > 1 && n.length <= 30 && !taken.contains(n)).firstOrNull ?? '';
+}
+
 /// Position first, then what the person can do. Choosing a position sets every switch; one can be changed after.
 /// [uid] "new": add someone.
 class PersonPage extends StatefulWidget {
@@ -64,10 +73,10 @@ class PersonPage extends StatefulWidget {
 }
 
 class _PersonPageState extends State<PersonPage> {
-  final _name = TextEditingController(), _email = TextEditingController();
+  final _name = TextEditingController(), _email = TextEditingController(), _mail = TextEditingController();
   Map? _u; // the person, as saved
   List<String> _positions = [], _on = [];
-  bool _active = true, _director = false, _filled = false, _busy = false;
+  bool _active = true, _director = false, _filled = false, _busy = false, _mailTyped = false;
   String _error = '';
 
   bool get _new => widget.uid == 'new';
@@ -76,6 +85,7 @@ class _PersonPageState extends State<PersonPage> {
   void dispose() {
     _name.dispose();
     _email.dispose();
+    _mail.dispose();
     super.dispose();
   }
 
@@ -88,6 +98,7 @@ class _PersonPageState extends State<PersonPage> {
       _u = u;
       _name.text = '${u['name'] ?? ''}';
       _email.text = '${u['email'] ?? ''}';
+      _mail.text = '${u['mailName'] ?? ''}';
       _positions = [for (final a in List<Map>.from(u['assignments'] ?? const [])) '${a['roleId']}'];
       _on = _ids(u['on']);
       _active = u['active'] != false;
@@ -109,6 +120,8 @@ class _PersonPageState extends State<PersonPage> {
         'title': '${_u?['title'] ?? ''}',
         'active': _active,
         if (d['canSetDirector'] == true) 'director': _director,
+        // A website that does not have company emails for staff yet sends no list of names.
+        if (d['mailTaken'] is List && _mailFixed.isEmpty) 'mailName': _mail.text.trim().toLowerCase(),
         'assignments': [
           for (final id in _positions)
             {'roleId': id, 'divisions': scope[id] == 'division' ? before[id] ?? const ['*'] : const <String>[]},
@@ -152,6 +165,9 @@ class _PersonPageState extends State<PersonPage> {
           ZButton('Done', size: 'sm', onPressed: () => Navigator.of(ctx).pop()),
         ],
       );
+
+  /// An address they have already, which is not changed here (the directors').
+  String get _mailFixed => '${_u?['mailFixed'] ?? ''}';
 
   bool get _owner => _u?['protected'] == true;
   bool get _locked => !_new && (_owner || _u?['canEdit'] != true);
@@ -201,7 +217,12 @@ class _PersonPageState extends State<PersonPage> {
             child: ZCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (_new) ...[
-                  Field(label: 'Full name', child: ZInput(controller: _name, onChanged: (_) => change())),
+                  Field(label: 'Full name', child: ZInput(
+                          controller: _name,
+                          onChanged: (_) => change(() {
+                                // The suggested address follows the name until someone types another.
+                                if (!_mailTyped) _mail.text = suggestMailName(_name.text, _ids(d['mailTaken']));
+                              }))),
                   const SizedBox(height: 16),
                   Field(
                       label: 'Email',
@@ -232,6 +253,7 @@ class _PersonPageState extends State<PersonPage> {
               ]),
             ),
           ),
+          if (d['mailTaken'] is List) ..._companyEmail(d, change),
           const Head('Can do'),
           Items(children: [
             for (final x in List<Map>.from(d['switches'] ?? const [])) _switch(x, change),
@@ -256,6 +278,43 @@ class _PersonPageState extends State<PersonPage> {
         ];
       },
     );
+  }
+
+  /// Their own address at the company, read on the Email page.
+  List<Widget> _companyEmail(Map d, void Function([VoidCallback?]) change) {
+    if (_mailFixed.isNotEmpty) {
+      return [
+        const Head('Company email'),
+        Items(children: [Item(title: _mailFixed, sub: 'Only this person reads it')]),
+      ];
+    }
+    final name = _mail.text.trim().toLowerCase(), suggested = suggestMailName(_name.text, _ids(d['mailTaken']));
+    if (_locked && name.isEmpty) return const [];
+    return [
+      const Head('Company email'),
+      SoftFields(
+        child: ZCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Field(
+              label: 'Name before $_mailDomain',
+              hint: name.isEmpty
+                  ? 'Leave it empty if they do not need one.'
+                  : '$name$_mailDomain. Only this person reads it. If they leave, it goes to the CEO.',
+              child: ZInput(
+                  controller: _mail,
+                  enabled: !_locked,
+                  keyboard: TextInputType.emailAddress,
+                  onChanged: (_) => change(() => _mailTyped = true)),
+            ),
+            if (name.isEmpty && !_locked && suggested.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ZButton('Use $suggested$_mailDomain',
+                  size: 'sm', variant: BtnVariant.soft, onPressed: () => change(() => _mail.text = suggested)),
+            ],
+          ]),
+        ),
+      ),
+    ];
   }
 
   Widget _switch(Map x, void Function([VoidCallback?]) change) {

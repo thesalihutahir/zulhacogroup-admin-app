@@ -17,7 +17,7 @@ import 'page.dart';
 import 'router.dart';
 
 const _empty = {
-  'inbox': ('No email waiting', 'New email to this address shows here, and still arrives in Gmail.'),
+  'inbox': ('No email waiting', 'New email shows here as it arrives.'),
   'sent': ('Nothing sent yet', 'Emails sent from here are kept in this list.'),
   'done': ('Nothing here yet', 'Emails you have finished with move here.'),
   'bin': ('The bin is empty', 'Emails stay in the bin for 30 days, then they are deleted.'),

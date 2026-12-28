@@ -140,7 +140,10 @@ class _MyInfoState extends State<_MyInfo> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${me['name']}', style: T.xl.copyWith(height: 1.2, fontWeight: FontWeight.w600, letterSpacing: -.36, color: c.fg)),
                   if (title.isNotEmpty) Text(title, style: T.base.copyWith(color: c.muted)),
-                  Text('${me['email'] ?? ''}', style: T.sm.copyWith(color: c.muted)),
+                  for (final line in '${me['companyEmail'] ?? ''}'.isEmpty
+                      ? ['${me['email'] ?? ''}']
+                      : ['${me['companyEmail']}', 'Signs in with ${me['email'] ?? ''}'])
+                    Text(line, style: T.sm.copyWith(color: c.muted)),
                 ]),
               ),
             ]),
