@@ -50,8 +50,9 @@ InputDecoration zInputDecoration(BuildContext context, {String? hint, Widget? pr
   );
 }
 
-/// A big amount box: the naira sign sits right before the figure, on the same line.
-InputDecoration bigNairaDecoration(BuildContext context, TextStyle style) => zInputDecoration(context,
+/// An amount box: the naira sign sits right before the figure, on the same line.
+InputDecoration nairaDecoration(BuildContext context, TextStyle style, {String? hint}) => zInputDecoration(context,
+        hint: hint,
         prefix: Padding(padding: const EdgeInsets.only(left: 16, top: 1.5), child: Text('₦', style: style)))
     .copyWith(prefixIconConstraints: const BoxConstraints());
 
@@ -104,6 +105,7 @@ class ZInput extends StatefulWidget {
       this.caps = false,
       this.obscure = false,
       this.money = false,
+      this.sign = false,
       this.autofill,
       this.action});
   final TextEditingController? controller;
@@ -112,6 +114,7 @@ class ZInput extends StatefulWidget {
   final bool caps; // autoCapitalize="characters"
   final bool obscure; // type="password": hidden, with an eye button to look at what was typed
   final bool money; // a naira amount: commas while typing, two kobo digits; read it with moneyOf()
+  final bool sign; // ₦ in front, inside the box (the caller rebuilds as the text changes)
   final Iterable<String>? autofill; // autoComplete
   final TextInputAction? action;
   final TextInputType? keyboard;
@@ -164,7 +167,11 @@ class _ZInputState extends State<ZInput> {
   @override
   Widget build(BuildContext context) {
     final w = widget, c = C.of(context);
-    final look = zInputDecoration(context, hint: w.hint);
+    // Not before words, such as "If you know it".
+    final sign = w.sign && ((w.controller?.text ?? '').isNotEmpty || RegExp(r'^\d').hasMatch(w.hint ?? '0'));
+    final look = sign
+        ? nairaDecoration(context, T.base.copyWith(fontSize: 16, color: (w.controller?.text ?? '').isEmpty ? c.muted : c.fg), hint: w.hint)
+        : zInputDecoration(context, hint: w.hint);
     return TextField(
       controller: w.controller,
       focusNode: _focus,

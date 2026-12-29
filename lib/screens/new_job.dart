@@ -11,6 +11,7 @@ import '../ui/forms.dart';
 import '../ui/kit.dart';
 import '../ui/rows.dart';
 import 'page.dart';
+import 'prices.dart' show SizeFields;
 import 'request_detail.dart' show kFileTypes;
 import 'router.dart';
 import 'take_payment.dart' show ErrorBox, MoneyLines, moneyOf;
@@ -22,25 +23,32 @@ String qtyText(num n) => naira(n).substring(1);
 class _Need {
   String id = '';
   final text = TextEditingController(), qty = TextEditingController(), each = TextEditingController();
+  final w = TextEditingController(), h = TextEditingController(); // feet, for an item sold by size
+  bool bySize = false;
+  Map<String, num>? get size => bySize ? SizeFields.of(w, h) : null;
   List<int> opts = [];
   // What the website worked out for this item, quantity and extras; [asked] is the question it answers.
   String asked = '';
   List<Map> priced = const [];
   num deposit = 0;
-  void drop() => disposeLater([text, qty, each]); // taken off a page that is still open
+  num? tooSmall; // the smallest order, when this is under it
+  void drop() => disposeLater([text, qty, each, w, h]); // taken off a page that is still open
   void dispose() {
     text.dispose();
     qty.dispose();
     each.dispose();
+    w.dispose();
+    h.dispose();
   }
 }
 
 /// /admin/jobs/new (NewJob.jsx): a walk-in job on one screen: who, what, how many, when. Then send the price or take
 /// the payment. Data: GET /api/app/jobs/new; prices: POST /api/app/price; saving: POST /api/admin/jobs.
 class NewJobPage extends StatefulWidget {
-  const NewJobPage({super.key, this.leadId, this.customerId, this.name = '', this.email = ''});
+  const NewJobPage({super.key, this.leadId, this.customerId, this.name = '', this.email = '', this.start = const {}});
   final String? leadId, customerId;
   final String name, email; // someone who wrote to us and is not a customer yet
+  final Map<String, String> start; // from Prices: division, item, qty, size (6x4) and extras (0.1)
   @override
   State<NewJobPage> createState() => _NewJobPageState();
 }
@@ -79,6 +87,20 @@ class _NewJobPageState extends State<NewJobPage> {
     _known = cust != null;
     _fresh = lead != null && cust == null;
     _division = lead != null && divs.any((x) => x['slug'] == lead['division']) ? '${lead['division']}' : '${divs.firstOrNull?['slug'] ?? ''}';
+    final s = widget.start;
+    if (lead == null && divs.any((x) => x['slug'] == s['division'])) _division = s['division']!;
+    final item = _list(d).where((x) => x['id'] == s['item']).firstOrNull;
+    if (item != null) {
+      final n = _items.first, size = RegExp(r'^([\d.]{1,6})x([\d.]{1,6})$').firstMatch(s['size'] ?? '');
+      n.id = '${item['id']}';
+      n.bySize = item['sold'] == 'size';
+      n.qty.text = s['qty'] ?? '1';
+      n.w.text = size?.group(1) ?? '';
+      n.h.text = size?.group(2) ?? '';
+      final many = List.from(item['options'] ?? const []).length;
+      n.opts = [for (final x in (s['extras'] ?? '').split('.')) ?int.tryParse(x)].where((x) => x < many).toList();
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _calc() : null);
+    }
     if (lead != null) {
       _source = 'website';
       _more = true;
@@ -88,7 +110,7 @@ class _NewJobPageState extends State<NewJobPage> {
 
   List<Map> _list(Map d) => [for (final x in List<Map>.from(d['priceList'] ?? const [])) if (x['division'] == _division) x];
 
-  String _question(_Need n) => '${n.id}|${n.qty.text}|${n.opts.join(',')}|$_urgent';
+  String _question(_Need n) => '${n.id}|${n.qty.text}|${n.size}|${n.opts.join(',')}|$_urgent';
 
   /// Ask the website for the price of every item that changed, a moment after the last key press.
   void _calc() {
@@ -98,15 +120,16 @@ class _NewJobPageState extends State<NewJobPage> {
       final api = ApiScope.read(context);
       for (final n in [..._items]) {
         final q = _question(n), qty = moneyOf(n.qty.text).round();
-        if (n.id.isEmpty || n.id == _other || qty < 1 || n.asked == q) continue;
+        if (n.id.isEmpty || n.id == _other || qty < 1 || n.asked == q || (n.bySize && n.size == null)) continue;
         try {
-          final r = await api.post('/api/app/price', {'itemId': n.id, 'qty': qty, 'options': n.opts, 'urgent': _urgent}, idempotent: false);
+          final r = await api.post('/api/app/price', {'itemId': n.id, 'qty': qty, 'options': n.opts, 'urgent': _urgent, 'size': ?n.size}, idempotent: false);
           if (!mounted) return;
           if (_question(n) != q) continue; // changed again while waiting: the next run asks for it
           setState(() {
             n.asked = q;
             n.priced = List<Map>.from(r['lines'] ?? const []);
             n.deposit = (r['price']?['deposit'] as num?) ?? 0;
+            n.tooSmall = r['price']?['tooSmall'] as num?;
           });
         } catch (e) {
           if (mounted) setState(() => _priceError = '$e');
@@ -121,6 +144,12 @@ class _NewJobPageState extends State<NewJobPage> {
     final out = <Map<String, dynamic>>[];
     for (final n in _items) {
       if (n.id.isNotEmpty && n.id != _other) {
+        if (n.bySize && n.size == null) {
+          // No size yet: no price, but the job can be saved.
+          final x = list.where((x) => x['id'] == n.id).firstOrNull;
+          if (moneyOf(n.qty.text) >= 1) out.add({'description': '${x?['name'] ?? ''}', 'qty': moneyOf(n.qty.text).round(), 'unitPrice': 0});
+          continue;
+        }
         if (n.asked != _question(n)) continue;
         for (final l in n.priced) {
           out.add({
@@ -130,6 +159,7 @@ class _NewJobPageState extends State<NewJobPage> {
             'priceItemId': n.id,
             'options': n.opts,
             'urgent': _urgent,
+            'size': ?n.size,
           });
         }
       } else if ((list.isEmpty || n.id == _other) && n.text.text.trim().isNotEmpty) {
@@ -142,7 +172,7 @@ class _NewJobPageState extends State<NewJobPage> {
     return out;
   }
 
-  bool get _waiting => _items.any((n) => n.id.isNotEmpty && n.id != _other && moneyOf(n.qty.text) >= 1 && n.asked != _question(n));
+  bool get _waiting => _items.any((n) => n.id.isNotEmpty && n.id != _other && (!n.bySize || n.size != null) && moneyOf(n.qty.text) >= 1 && n.asked != _question(n));
 
   Future<void> _go(String next, Map d) async {
     final api = ApiScope.read(context), lines = _lines(d);
@@ -391,10 +421,11 @@ class _NewJobPageState extends State<NewJobPage> {
             options: [for (final x in list) (value: '${x['id']}', label: '${x['name']}'), (value: _other, label: 'Something else')],
             hints: const {_other: 'Type it and give the price'},
             onChanged: (v) {
-              final min = (list.where((x) => x['id'] == v).firstOrNull?['minQty'] as num?) ?? 0;
+              final x = list.where((x) => x['id'] == v).firstOrNull, min = (x?['minQty'] as num?) ?? 0;
+              n.bySize = x?['sold'] == 'size';
               n.id = v;
               n.opts = [];
-              if (n.qty.text.isEmpty && min > 0) n.qty.text = '$min';
+              if (n.qty.text.isEmpty && min > 1) n.qty.text = '$min';
               _calc();
             },
           ),
@@ -420,10 +451,10 @@ class _NewJobPageState extends State<NewJobPage> {
           ),
         ),
         if (i == 0) ...[gap, due],
-      ] else if (i == 0)
-        pair(many, due)
-      else
-        many,
+      ] else ...[
+        if (n.bySize) ...[SizeFields(w: n.w, h: n.h, onChanged: _calc), gap],
+        i == 0 ? pair(many, due) : many,
+      ],
       if (options.isNotEmpty) ...[
         gap,
         Text('Extras', style: T.sm.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: c.fg)),
@@ -432,7 +463,7 @@ class _NewJobPageState extends State<NewJobPage> {
             padding: const EdgeInsets.only(top: 8),
             child: ZCheckbox(
               value: n.opts.contains(k),
-              label: '${options[k]['label']}',
+              label: '${options[k]['label']}${options[k]['price'] == null ? '' : ', ${naira(options[k]['price'] as num?)} each'}',
               onChanged: (v) {
                 n.opts = v ? ([...n.opts, k]..sort()) : [for (final x in n.opts) if (x != k) x];
                 _calc();
@@ -475,10 +506,10 @@ class _NewJobPageState extends State<NewJobPage> {
     final total = (lines.fold<num>(0, (s, l) => s + sum(l)) * 100).round() / 100;
     final listed = lines.every((l) => l['priceItemId'] != null);
     final deposit = listed && lines.length == 1 ? _items.first.deposit : 0;
-    (String, num)? small;
+    (String, String)? small;
     for (final n in _items) {
-      final x = list.where((x) => x['id'] == n.id).firstOrNull, min = (x?['minQty'] as num?) ?? 0, q = moneyOf(n.qty.text);
-      if (min > 0 && q > 0 && q < min) small ??= ('${x!['name']}', min);
+      final x = list.where((x) => x['id'] == n.id).firstOrNull;
+      if (x != null && n.tooSmall != null) small ??= ('${x['name']}', '${qtyText(n.tooSmall!)}${n.bySize ? ' sq ft' : ''}');
     }
     return ZCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -498,7 +529,7 @@ class _NewJobPageState extends State<NewJobPage> {
         if (small != null)
           Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: Text('The smallest order for ${small.$1} is ${qtyText(small.$2)}.', style: T.sm.copyWith(color: toneColorsOf(context, 'warning').$2)),
+            child: Text('The smallest order for ${small.$1} is ${small.$2}.', style: T.sm.copyWith(color: toneColorsOf(context, 'warning').$2)),
           ),
       ]),
     );

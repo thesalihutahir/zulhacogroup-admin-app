@@ -112,7 +112,7 @@ class _CashCountPageState extends State<CashCountPage> {
           setState(() => _error = '');
         },
                         style: big,
-                        decoration: bigNairaDecoration(context, big),
+                        decoration: nairaDecoration(context, big),
                       )),
                     ),
                   ),
