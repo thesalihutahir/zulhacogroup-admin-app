@@ -28,7 +28,7 @@ String sectionOf(List<Map> menu, String path) {
   if (best != null) return '${best['section']}';
   bool on(String h) => path == h || path.startsWith('$h/');
   if (on('/admin/jobs') || on('/admin/orders') || on('/admin/requests') || on('/admin/scan') || path.startsWith('/v/')) return 'jobs';
-  if (on('/admin/money') || on('/admin/inventory') || on('/admin/donations') || on('/admin/aid') || on('/admin/finance')) return 'money';
+  if (on('/admin/money') || on('/admin/donations') || on('/admin/aid') || on('/admin/finance')) return 'money';
   if (on('/admin/customers')) return 'customers';
   if (on('/admin/mail')) return 'mail';
   if (on('/admin/pricing')) return 'prices';

@@ -351,6 +351,57 @@ void main() {
     await t.pump(const Duration(milliseconds: 500));
   });
 
+  testWidgets('Bills, loans and assets: the CEO reads it and changes nothing', (t) async {
+    const key = '/api/app/finance/records?tab=assets';
+    final before = recordsData[key];
+    recordsData[key] = {...before as Map, 'canEdit': false};
+    addTearDown(() => recordsData[key] = before);
+    await _pump(t, const RecordsPage(query: {'tab': 'assets'}));
+    expect(find.text('Cost of assets in use'), findsOneWidget);
+    expect(find.text('Add an asset'), findsNothing);
+    await t.ensureVisible(find.text('HP laptop'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('HP laptop'));
+    await t.pumpAndSettle();
+    expect(find.text('Useful life'), findsOneWidget);
+    for (final x in ['Save', 'Sell or write off', 'Drop a receipt, invoice or agreement']) {
+      expect(find.text(x), findsNothing);
+    }
+    Navigator.of(t.element(find.text('Useful life')), rootNavigator: true).pop();
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('Price cuts: the list price, and saying no with a reason', (t) async {
+    const key = '/api/app/approvals';
+    final before = _data[key]!;
+    final q = Map<String, dynamic>.from(((before as Map)['items'] as List).first as Map);
+    _data[key] = {
+      'items': [
+        {...q, 'less': '₦20,000 less than the list price', 'items': [{'description': 'Polo shirt', 'qty': 40, 'amount': '₦260,000', 'list': '₦280,000'}]}
+      ]
+    };
+    addTearDown(() => _data[key] = before);
+    _posts.clear();
+    await _pump(t, const ApprovalsPage());
+    expect(find.text('List price ₦280,000'), findsOneWidget);
+    expect(find.text('₦20,000 less than the list price'), findsOneWidget);
+    await t.tap(find.text('Don’t approve'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(EditableText), 'Too low');
+    await t.tap(find.text('Don’t approve').last);
+    await t.pumpAndSettle();
+    expect(_posts.last.$1, '/api/admin/quotes');
+    expect(_posts.last.$2, containsPair('action', 'decline_price'));
+    expect(_posts.last.$2, containsPair('reason', 'Too low'));
+    await t.pump(const Duration(seconds: 5)); // the toast
+  });
+
+  testWidgets('an old app offers the new version', (t) async {
+    await _pump(t, const UpdateNeeded());
+    expect(find.text('Download the new version'), findsOneWidget);
+  });
+
   testWidgets('Stock and suppliers: stock, suppliers, purchases and the purchase drawer', (t) async {
     await _pump(t, const InventoryPage());
     expect(find.text('Stock and suppliers'), findsOneWidget);

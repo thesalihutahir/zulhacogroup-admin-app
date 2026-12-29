@@ -98,7 +98,7 @@ class OwnersTab extends StatelessWidget {
       Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
         mutedText(context,
             'Every naira an owner puts in or takes out. Money taken out is not profit: it reduces what the company owes them, and if it goes past that, the owner owes the company.'),
-        ZButton("Record owners' money", icon: 'plus', size: 'sm', onPressed: () => _new(context, owners)),
+        if (x.canEdit) ZButton("Record owners' money", icon: 'plus', size: 'sm', onPressed: () => _new(context, owners)),
       ]),
       if (summary.isNotEmpty)
         DataCards<Map>(rows: summary, columns: [
@@ -195,7 +195,7 @@ class CashTab extends StatelessWidget {
         Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
           mutedText(context,
               'Count the petty cash box now and then: it should hold what the books say. Larger spending goes through Expenses for approval; petty cash is for small, everyday costs.'),
-          Wrap(spacing: 8, runSpacing: 8, children: [
+          if (x.canEdit) Wrap(spacing: 8, runSpacing: 8, children: [
             ZButton('Move money', size: 'sm', variant: BtnVariant.soft, onPressed: () => _move(context)),
             ZButton('Petty cash spending', icon: 'plus', size: 'sm', onPressed: () => _spend(context)),
           ]),

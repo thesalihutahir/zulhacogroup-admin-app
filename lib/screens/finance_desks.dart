@@ -173,7 +173,7 @@ class _LedgerPageState extends State<LedgerPage> {
           final locked = '${d['lockedThrough'] ?? ''}';
           final lock = _lock ?? locked;
           return [
-            const PageTitle('Transactions', sub: 'Every payment, bill and expense is written here by itself.'),
+            const PageTitle('Full ledger', sub: 'Both sides of every payment, bill and expense, written here by itself.'),
             if (d['canClose'] == true)
               ZCard(
                 child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [

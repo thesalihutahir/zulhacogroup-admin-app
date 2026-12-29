@@ -13,7 +13,7 @@ import 'router.dart';
 /// The pages behind one row of Settings (SETTINGS_LISTS in the website's lib/nav.js): address, title, line under it, icon, group.
 const settingsLists = [
   ('/admin/settings/website', 'Website', 'Request form, services, photos, articles', 'apps', 'Website text'),
-  ('/admin/settings/records', 'Records', 'Company papers, who did what, privacy', 'folder', 'Records'),
+  ('/admin/settings/records', 'Records', 'Stock, company papers, who did what', 'folder', 'Records'),
 ];
 
 /// The settings pages this person may open, of one group ('' = on the Settings screen itself).
