@@ -135,20 +135,10 @@ class _JobPageState extends State<JobPage> {
                 editor
               else ...[
                 Semantics(
-                  button: true,
                   expanded: _price,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => setState(() => _price = !_price),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Row(children: [
-                        Text('Change the price', style: T.base.copyWith(fontWeight: FontWeight.w500, color: c.link)),
-                        const SizedBox(width: 8),
-                        ZIcon(_price ? 'up' : 'down', size: 16, color: c.link),
-                      ]),
-                    ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: QuietButton('Change the price', trailing: _price ? 'up' : 'down', onTap: () => setState(() => _price = !_price)),
                   ),
                 ),
                 if (_price) editor,
@@ -604,18 +594,13 @@ class _JobNowState extends State<JobNow> {
           ),
         if (may && !waiting)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(top: 12),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: _busy ? null : () => _act({'action': 'start_production', 'note': 'No proof needed.'}, 'Moved to production.'),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  alignment: Alignment.centerLeft,
-                  child: Text('No proof needed, start printing', style: T.sm.copyWith(fontWeight: FontWeight.w600, color: c.fg)),
-                ),
-              ),
+              child: ZButton('No proof needed, start printing',
+                  size: 'sm',
+                  variant: BtnVariant.ghost,
+                  onPressed: _busy ? null : () => _act({'action': 'start_production', 'note': 'No proof needed.'}, 'Moved to production.')),
             ),
           ),
       ]),

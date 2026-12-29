@@ -269,22 +269,7 @@ class _PriceItemPageState extends State<PriceItemPage> {
 
 
   Widget _add(String label, VoidCallback onTap) {
-    final c = C.of(context);
-    return Semantics(
-      button: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 46),
-          child: Row(children: [
-            ZIcon('plus', size: 18, color: c.link),
-            const SizedBox(width: 10),
-            Expanded(child: Text(label, style: T.base.copyWith(fontSize: 15, fontWeight: FontWeight.w500, color: c.link))),
-          ]),
-        ),
-      ),
-    );
+    return Align(alignment: Alignment.centerLeft, child: ZButton(label, icon: 'plus', size: 'sm', variant: BtnVariant.ghost, onPressed: onTap));
   }
 
   Widget _gain(String each) {

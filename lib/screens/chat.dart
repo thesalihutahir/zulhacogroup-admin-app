@@ -621,15 +621,7 @@ class _Bubble extends StatelessWidget {
           ),
         ),
         if (out?.failed == true)
-          InkWell(
-            onTap: onRetry,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 44),
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              alignment: Alignment.centerRight,
-              child: Text('Not sent. Tap to try again', style: T.sm.copyWith(fontWeight: FontWeight.w500, color: toneColorsOf(context, 'danger').$2)),
-            ),
-          )
+          QuietButton('Not sent. Tap to try again', icon: 'refresh', color: toneColorsOf(context, 'danger').$2, onTap: onRetry)
         else if (last)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
@@ -717,7 +709,7 @@ class _ChatPictureState extends State<_ChatPicture> {
       color: inChat ? c.tint : Colors.transparent,
       child: Center(
         child: _failed
-            ? TextButton(onPressed: _load, child: Text('Tap to load', style: T.sm.copyWith(color: inChat ? c.muted : Colors.white)))
+            ? QuietButton('Tap to load', color: inChat ? null : Colors.white, onTap: _load)
             : const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)),
       ),
     );

@@ -55,7 +55,7 @@ class HomeScreen extends StatelessWidget {
                 label: 'Total money, all accounts and cash',
                 amount: h['totals']?['total'] as num?,
                 warn: h['totals']?['low'] as String?,
-                note: '3 accounts and the cash box',
+                note: 'See where it is',
                 onTap: () => open('/admin/money/where'),
               ),
               const Head('Needs you'),

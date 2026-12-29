@@ -152,20 +152,10 @@ class Head extends StatelessWidget {
     final c = C.of(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(4, top, 4, 12),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+      child: Row(children: [
         Expanded(child: Semantics(header: true, child: Text(title, style: T.section.copyWith(color: c.fg)))),
         if (link != null)
-          Semantics(
-            button: true,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onLink,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 24),
-                child: Text(link!, style: T.sm.copyWith(fontSize: 13, fontWeight: FontWeight.w500, color: c.muted)),
-              ),
-            ),
-          ),
+          Padding(padding: const EdgeInsets.only(left: 12), child: QuietButton(link!, onTap: onLink)),
       ]),
     );
   }
@@ -235,7 +225,13 @@ class HeroCard extends StatelessWidget {
               ]),
             ),
           ),
-        if (note != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(note!, style: small)),
+        if (note != null)
+          onTap == null
+              ? Padding(padding: const EdgeInsets.only(top: 6), child: Text(note!, style: small))
+              : Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(padding: const EdgeInsets.only(top: 8), child: QuietButton(note!, color: c.onHero, onTap: onTap)),
+                ),
         ?child,
         if (buttons.isNotEmpty) ...[
           if (label != null) const SizedBox(height: 18),

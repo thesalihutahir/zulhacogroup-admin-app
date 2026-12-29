@@ -62,7 +62,7 @@ class ActivityPage extends StatelessWidget {
                       },
                       child: Text(
                         '${r['record']}',
-                        style: TextStyle(color: c.link),
+                        style: TextStyle(color: c.link, decoration: TextDecoration.underline, decorationColor: c.link),
                       ),
                     )
                   : Text('${r['record']}'),

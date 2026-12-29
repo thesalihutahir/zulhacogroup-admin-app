@@ -49,7 +49,7 @@ class OwnersTab extends StatelessWidget {
                 for (final o in owners)
                   Material(
                     color: c.tint,
-                    shape: const StadiumBorder(),
+                    shape: StadiumBorder(side: BorderSide(color: c.line)),
                     child: InkWell(
                       customBorder: const StadiumBorder(),
                       onTap: () => set(() => f.t('owner').text = o),

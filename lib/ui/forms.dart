@@ -1092,12 +1092,9 @@ class _CalendarState extends State<_Calendar> {
       Divider(height: 1, color: c.line),
       const SizedBox(height: 8),
       Row(children: [
-        TextButton(
-            onPressed: _off(today) ? null : () => Navigator.of(context).pop(today),
-            style: TextButton.styleFrom(foregroundColor: c.link, textStyle: T.sm),
-            child: const Text('Today')),
+        QuietButton('Today', onTap: _off(today) ? null : () => Navigator.of(context).pop(today)),
         const Spacer(),
-        TextButton(onPressed: () => Navigator.of(context).pop(''), style: TextButton.styleFrom(foregroundColor: c.muted, textStyle: T.sm), child: const Text('Clear')),
+        QuietButton('Clear', onTap: () => Navigator.of(context).pop('')),
       ]),
     ]);
   }
