@@ -36,6 +36,7 @@ class Item extends StatelessWidget {
       this.sub,
       this.subSpan,
       this.value,
+      this.unit,
       this.status,
       this.statusTone = 'neutral',
       this.trail,
@@ -43,6 +44,7 @@ class Item extends StatelessWidget {
       this.onTap});
   final bool compact; // a lower plain row, for a list of switches
   final String? icon, tone, sub, value, status;
+  final String? unit; // a few small words under the value: "a sq ft"
   final String title, statusTone;
   final InlineSpan? subSpan;
   final Widget? trail;
@@ -88,6 +90,7 @@ class Item extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       child: Text(value!, style: T.base.copyWith(fontSize: 15, fontWeight: FontWeight.w600, fontFeatures: T.tabular, color: c.fg)),
                     ),
+                  if ((unit ?? '').isNotEmpty) Text(unit!, style: small),
                   if ((status ?? '').isNotEmpty)
                     Padding(
                       padding: EdgeInsets.only(top: value != null ? 2 : 0),

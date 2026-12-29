@@ -8,6 +8,7 @@ import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
+import 'prices.dart' show PriceAsk, PriceAskState, SizeFields;
 
 /// The files that can be added to a job (lib/constants.js ALLOWED_EXT).
 const kFileTypes = ['pdf', 'png', 'jpg', 'jpeg', 'svg', 'ai', 'psd', 'zip', 'docx'];
@@ -153,7 +154,7 @@ class _StaffUploadState extends State<StaffUpload> {
   }
 }
 
-typedef _Line = ({TextEditingController description, TextEditingController qty, TextEditingController unitPrice, Map extra});
+typedef _Line = ({TextEditingController description, TextEditingController qty, TextEditingController unitPrice, TextEditingController w, TextEditingController h, Map extra});
 
 const _other = 'other';
 
@@ -195,17 +196,31 @@ class _QuoteEditorState extends State<QuoteEditor> {
 
   List<Map> get _list => List<Map>.from(widget.d['priceList'] ?? const []);
 
-  /// The list price for this line's item and quantity, from the website.
+  /// The list price for this line's item, quantity, size and extras, from the website.
   void _listed(int i, String id, {bool now = false}) {
     _t?.cancel();
     _t = Timer(Duration(milliseconds: now ? 0 : 250), () async {
       if (i >= _lines.length) return;
       final l = _lines[i], qty = _num(l.qty.text).round();
       if (qty < 1) return;
+      final same = l.extra['priceItemId'] == id, bySize = _bySize(id), size = bySize ? SizeFields.of(l.w, l.h) : null;
+      final options = same ? List.from(l.extra['options'] ?? const []) : const [], urgent = same && l.extra['urgent'] == true;
+      if (bySize && size == null) {
+        // No price until the size is there.
+        setState(() {
+          l.description.text = '${_list.firstWhere((x) => x['id'] == id)['name']}';
+          l.unitPrice.clear();
+          l.extra
+            ..clear()
+            ..addAll({'priceItemId': id, 'options': options, 'urgent': urgent});
+        });
+        return;
+      }
       try {
-        final r = await ApiScope.read(context).post('/api/app/price', {'itemId': id, 'qty': qty, 'options': const [], 'urgent': false}, idempotent: false);
+        final r = await ApiScope.read(context).post('/api/app/price', {'itemId': id, 'qty': qty, 'options': options, 'urgent': urgent, 'size': ?size}, idempotent: false);
         final line = List<Map>.from(r['lines'] ?? const []).firstOrNull;
         if (!mounted || line == null || i >= _lines.length || _lines[i] != l || _num(l.qty.text).round() != qty) return;
+        if (bySize && SizeFields.of(l.w, l.h).toString() != size.toString()) return;
         setState(() {
           l.description.text = _s(line['description']);
           l.unitPrice.text = _s(line['unitPrice']);
@@ -213,8 +228,9 @@ class _QuoteEditorState extends State<QuoteEditor> {
             ..clear()
             ..addAll({
               'priceItemId': id,
-              'options': const [],
-              'urgent': false,
+              'options': options,
+              'urgent': urgent,
+              'size': ?size,
               'listUnitPrice': line['listUnitPrice'],
               'floorUnitPrice': line['floorUnitPrice'],
             });
@@ -225,10 +241,14 @@ class _QuoteEditorState extends State<QuoteEditor> {
     });
   }
 
+  bool _bySize(String id) => _list.any((x) => x['id'] == id && x['sold'] == 'size');
+
   _Line _newLine([Map? from]) => (
         description: TextEditingController(text: _s(from?['description'])),
         qty: TextEditingController(text: _s(from?['qty'] ?? 1)),
         unitPrice: TextEditingController(text: _s(from?['unitPrice'])),
+        w: TextEditingController(text: _s(from?['size']?['w'])),
+        h: TextEditingController(text: _s(from?['size']?['h'])),
         extra: Map.of(from ?? const {})..removeWhere((k, _) => ['description', 'qty', 'unitPrice'].contains(k)),
       );
 
@@ -274,6 +294,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
                 'priceItemId': l.extra['priceItemId'],
                 'options': l.extra['options'] ?? const [],
                 'urgent': l.extra['urgent'] == true,
+                'size': ?(_bySize('${l.extra['priceItemId']}') ? SizeFields.of(l.w, l.h) : null),
               },
               if (l.extra['kind'] == 'design') 'kind': 'design',
             }
@@ -472,6 +493,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
         ),
         gap,
       ],
+      if (_bySize(id)) ...[SizeFields(w: l.w, h: l.h, onChanged: () => _listed(i, id)), gap],
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           child: Field(
@@ -481,8 +503,8 @@ class _QuoteEditorState extends State<QuoteEditor> {
                 keyboard: const TextInputType.numberWithOptions(decimal: true),
                 onChanged: (_) {
                   setState(() {});
-                  // A new quantity has its own list price; extras and urgent keep the price worked out for them.
-                  if (id.isNotEmpty && !design && (l.extra['options'] as List? ?? const []).isEmpty && l.extra['urgent'] != true) _listed(i, id);
+                  // A new quantity has its own list price.
+                  if (id.isNotEmpty && !design) _listed(i, id);
                 }),
           ),
         ),
@@ -517,7 +539,12 @@ class _QuoteEditorState extends State<QuoteEditor> {
 
   Future<void> _priceFromList() async {
     final added = await showZSheet<List<Map>>(context,
-        title: 'Extras, urgent or design fee', body: (ctx) => SoftFields(child: PriceFromList(items: List<Map>.from(widget.d['priceList'] ?? const []))));
+        title: 'Extras, urgent or design fee', body: (ctx) => SoftFields(
+            child: PriceFromList(items: _list, start: {
+              ..._lines.first.extra,
+              'qty': _num(_lines.first.qty.text),
+              'size': ?SizeFields.of(_lines.first.w, _lines.first.h),
+            })));
     if (added == null || added.isEmpty) return;
     setState(() {
       final blank = _lines.length == 1 && (_num(_lines[0].unitPrice.text) == 0 || _lines[0].extra['priceItemId'] == added.first['priceItemId']);
@@ -527,60 +554,24 @@ class _QuoteEditorState extends State<QuoteEditor> {
   }
 }
 
-/// Price from list (PriceCalculator): product, quantity, extras, urgent, design fee and the worked-out price.
-/// The price is worked out by the website (POST /api/app/price), with the same rules as everywhere else.
+/// Price from list: choose the item, then the size, extras, urgent and design fee, with what the customer pays above
+/// them (PriceAsk). [start]: the quote line it opens with.
 class PriceFromList extends StatefulWidget {
-  const PriceFromList({super.key, required this.items});
+  const PriceFromList({super.key, required this.items, this.start = const {}});
   final List<Map> items;
+  final Map start;
   @override
   State<PriceFromList> createState() => _PriceFromListState();
 }
 
 class _PriceFromListState extends State<PriceFromList> {
-  String _id = '';
-  final _qty = TextEditingController(), _design = TextEditingController();
-  List<int> _opts = [];
-  bool _urgent = false;
-  Map? _p;
-  List<Map> _lines = [];
-  Timer? _t;
-
-  Map? get _item => widget.items.where((x) => x['id'] == _id).firstOrNull;
-
-  void _calc() {
-    _t?.cancel();
-    _t = Timer(const Duration(milliseconds: 250), () async {
-      if (_item == null) return;
-      try {
-        final r = await ApiScope.read(context).post('/api/app/price',
-            {'itemId': _id, 'qty': int.tryParse(_qty.text) ?? 0, 'options': _opts, 'urgent': _urgent, 'design': moneyOf(_design.text)},
-            idempotent: false);
-        if (mounted) setState(() => (_p = Map.from(r['price'] as Map), _lines = List<Map>.from(r['lines'] ?? const [])));
-      } catch (e) {
-        if (mounted) toast(context, '$e', error: true);
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _t?.cancel();
-    super.dispose();
-  }
+  late String _id = widget.items.any((x) => x['id'] == widget.start['priceItemId']) ? '${widget.start['priceItemId']}' : '';
+  final _ask = GlobalKey<PriceAskState>();
+  List<Map> _lines = const [];
 
   @override
   Widget build(BuildContext context) {
-    final c = C.of(context);
-    final it = _item, p = _p;
-    Widget row(String k, String v, {TextStyle? style}) => Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Row(children: [
-            Expanded(child: Text(k, style: T.sm.copyWith(color: c.muted))),
-            Text(v, style: (style ?? T.sm).copyWith(color: c.fg, fontFeatures: T.tabular)),
-          ]),
-        );
-    const rows = [('materials', 'Materials'), ('labour', 'Labour'), ('options', 'Extras'), ('setup', 'Setup'), ('overheads', 'Overheads'), ('urgent', 'Urgent (under 48 hours)')];
-    final bd = Map<String, dynamic>.from(p?['breakdown'] ?? const {});
+    final item = widget.items.where((x) => x['id'] == _id).firstOrNull;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Field(
         label: 'Item',
@@ -588,112 +579,36 @@ class _PriceFromListState extends State<PriceFromList> {
           value: _id,
           title: 'Item',
           options: [for (final x in widget.items) (value: '${x['id']}', label: '${x['name']}')],
-          onChanged: (v) {
-            final x = widget.items.firstWhere((x) => x['id'] == v);
-            setState(() {
-              _id = v;
-              _qty.text = '${((x['minQty'] as num?) ?? 0) > 1 ? x['minQty'] : 1}';
-              _opts = [];
-              _p = null;
-            });
-            _calc();
-          },
+          onChanged: (v) => setState(() => (_id = v, _lines = const [])),
         ),
       ),
-      if (it != null) ...[
-        const SizedBox(height: 12),
-        Field(
-            label: 'Quantity (${(it['unit'] ?? '') == '' ? 'units' : it['unit']})',
-            child: ZInput(controller: _qty, keyboard: TextInputType.number, onChanged: (_) => _calc())),
-        if ((it['options'] as List?)?.isNotEmpty == true) ...[
-          const SizedBox(height: 12),
-          Text('Extras', style: T.sm.copyWith(color: c.muted)),
-          for (var i = 0; i < (it['options'] as List).length; i++)
-            ZCheckbox(
-              value: _opts.contains(i),
-              label: '${it['options'][i]['label']} (+${naira(it['options'][i]['costPerUnit'] as num?)} each)',
-              onChanged: (v) {
-                setState(() => v ? _opts.add(i) : _opts.remove(i));
-                _calc();
-              },
-            ),
-        ],
-        const SizedBox(height: 12),
-        ZSwitch(
-            value: _urgent,
-            label: 'Urgent: needed in under 48 hours',
-            onChanged: (v) {
-              setState(() => _urgent = v);
-              _calc();
-            }),
-        const SizedBox(height: 12),
-        Field(
-          label: 'Design fee (₦)',
-          hint: 'Leave empty when the customer brings a ready design. Added as its own line.',
-          child: ZInput(controller: _design, money: true, onChanged: (_) => _calc()),
-        ),
-        if (p != null && ((p['qty'] as num?) ?? 0) > 0) ...[
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: c.tint, borderRadius: BorderRadius.circular(20)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final (k, l) in rows)
-                if (((bd[k] as num?) ?? 0) != 0) row(l, naira(bd[k] as num?)),
-              Divider(height: 8, color: c.line),
-              row('Our cost', naira(p['cost'] as num?)),
-              row('Profit (${p['marginPct']}% of the price)', naira(p['profit'] as num?)),
-              Divider(height: 16, color: c.line),
-              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Price to customer', style: T.sm.copyWith(color: c.fg)),
-                    Text('${naira(p['unitPrice'] as num?)} each × ${p['qty']}', style: T.xs.copyWith(color: c.muted)),
-                  ]),
-                ),
-                Text(naira(p['total'] as num?), style: T.xl.copyWith(fontWeight: FontWeight.w600, color: c.fg, fontFeatures: T.tabular)),
-              ]),
-              if (((p['designFee'] as num?) ?? 0) > 0) row('Design (its own line)', naira(p['designFee'] as num?)),
-              Divider(height: 16, color: c.line),
-              Text(
-                  'Lowest price: ${naira(p['floor'] as num?)} (${naira(p['floorUnit'] as num?)} each). Only a director may go lower than the list price, and only both directors, with a reason, below this.',
-                  style: T.xs.copyWith(color: c.muted)),
-              const SizedBox(height: 4),
-              Text(
-                  ((p['deposit'] as num?) ?? 0) >= ((p['jobTotal'] as num?) ?? 0)
-                      ? 'Paid in full before work starts: ${naira(p['jobTotal'] as num?)}.'
-                      : 'Deposit before any supplier is paid: ${naira(p['deposit'] as num?)} of ${naira(p['jobTotal'] as num?)}.',
-                  style: T.xs.copyWith(color: c.muted)),
-              if (p['market'] != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                      'Market price for this quantity: ${naira(p['market'] as num?)} (${((p['vsMarketPct'] as num?) ?? 0) > 0 ? '+' : ''}${p['vsMarketPct']}%)',
-                      style: T.xs.copyWith(color: c.muted)),
-                ),
-              for (final w in List.from(p['warnings'] ?? const []))
-                Container(
-                  margin: const EdgeInsets.only(top: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(color: toneColorsOf(context, 'warning').$1, borderRadius: BorderRadius.circular(16)),
-                  child: Text('$w', style: T.sm.copyWith(color: toneColorsOf(context, 'warning').$2)),
-                ),
-            ]),
+      if (item != null) ...[
+        const SizedBox(height: 14),
+        KeyedSubtree(
+          key: ValueKey(_id),
+          child: PriceAsk(
+            key: _ask,
+            item: item,
+            design: true,
+            start: _id == widget.start['priceItemId'] ? widget.start : const {},
+            // It can answer while this is being drawn, so the buttons follow a moment later.
+            onPrice: (l) => WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? setState(() => _lines = l) : null),
           ),
-        ],
+        ),
       ],
       const SizedBox(height: 16),
       Wrap(alignment: WrapAlignment.end, spacing: 8, children: [
         ZButton('Cancel', variant: BtnVariant.outline, onPressed: () => Navigator.of(context).pop()),
-        ZButton('Use this price', onPressed: _lines.isEmpty
-            ? null
-            : () => Navigator.of(context).pop([
-                  for (var k = 0; k < _lines.length; k++)
-                    {
-                      ..._lines[k],
-                      if (k == 0) ...{'priceItemId': _id, 'options': _opts, 'urgent': _urgent} else 'kind': 'design',
-                    }
-                ])),
+        ZButton('Use this price',
+            onPressed: _lines.isEmpty || ((_lines.first['unitPrice'] as num?) ?? 0) <= 0
+                ? null
+                : () => Navigator.of(context).pop([
+                      for (final (k, l) in _lines.indexed)
+                        {
+                          ...l,
+                          if (k == 0) ...{'priceItemId': _id, 'options': _ask.currentState!.options, 'urgent': _ask.currentState!.urgent} else 'kind': 'design',
+                        }
+                    ])),
       ]),
     ]);
   }

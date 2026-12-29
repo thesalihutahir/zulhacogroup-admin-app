@@ -48,7 +48,7 @@ class AmountBox extends StatelessWidget {
           onChanged();
         },
         style: big,
-        decoration: bigNairaDecoration(context, big),
+        decoration: nairaDecoration(context, big),
       ),
     );
   }

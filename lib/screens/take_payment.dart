@@ -53,8 +53,9 @@ List<(String, String, bool)> owesRows(Map j) => [
 
 /// A row of equal choices, the chosen one charcoal (parts.jsx Choice).
 class Choice extends StatelessWidget {
-  const Choice({super.key, required this.label, required this.value, required this.options, required this.onChanged, this.onCard = false});
+  const Choice({super.key, required this.label, required this.value, required this.options, required this.onChanged, this.onCard = false, this.soft = false});
   final String label, value;
+  final bool soft; // the chosen one is white, for a quiet choice inside a form
   final List<Opt> options;
   final ValueChanged<String> onChanged;
   final bool onCard; // sits on the page, not inside a card
@@ -74,7 +75,8 @@ class Choice extends StatelessWidget {
                 selected: o.value == value,
                 button: true,
                 child: Material(
-                  color: o.value == value ? c.chipOn : Colors.transparent,
+                  color: o.value != value ? Colors.transparent : (soft ? c.card : c.chipOn),
+                  elevation: soft && o.value == value ? 1 : 0,
                   shape: const StadiumBorder(),
                   child: InkWell(
                     customBorder: const StadiumBorder(),
@@ -85,7 +87,7 @@ class Choice extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(o.label, style: T.base.copyWith(fontWeight: o.value == value ? FontWeight.w600 : FontWeight.w500, color: o.value == value ? c.onChipOn : c.muted)),
+                        child: Text(o.label, style: T.base.copyWith(fontWeight: o.value == value ? FontWeight.w600 : FontWeight.w500, color: o.value != value ? c.muted : (soft ? c.fg : c.onChipOn))),
                       ),
                     ),
                   ),
@@ -290,7 +292,7 @@ class _TakePaymentBodyState extends State<TakePaymentBody> {
           setState(() => _error = '');
         },
             style: T.title.copyWith(fontSize: 30, height: 1.2, letterSpacing: -.6, color: c.fg, fontFeatures: T.tabular),
-            decoration: bigNairaDecoration(context, T.title.copyWith(fontSize: 30, height: 1.2, letterSpacing: -.6, color: c.fg)),
+            decoration: nairaDecoration(context, T.title.copyWith(fontSize: 30, height: 1.2, letterSpacing: -.6, color: c.fg)),
           ),
         ),
       ),

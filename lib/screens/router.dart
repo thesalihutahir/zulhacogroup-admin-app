@@ -27,6 +27,7 @@ import 'settings.dart';
 import 'hand_over.dart';
 import 'payroll.dart';
 import 'paystack.dart';
+import 'prices.dart';
 import 'aid.dart';
 import 'feedback.dart';
 import 'governance.dart';
@@ -54,7 +55,7 @@ Widget pageFor(String href) {
   if (path == '/admin/jobs' || path == '/admin/requests' || path == '/admin/orders') {
     return JobsPage(step: q['step'], division: q['division'], q: q['q'], owes: q['owes'] == '1');
   }
-  if (path == '/admin/jobs/new' || path == '/admin/requests/new') return NewJobPage(leadId: q['lead'], customerId: q['customer'], name: q['name'] ?? '', email: q['email'] ?? '');
+  if (path == '/admin/jobs/new' || path == '/admin/requests/new') return NewJobPage(leadId: q['lead'], customerId: q['customer'], name: q['name'] ?? '', email: q['email'] ?? '', start: q);
   if (p.length == 3 && (p[1] == 'jobs' || p[1] == 'requests')) return JobPage(id: p[2], pay: q['pay'] == '1');
   // An order opens its job; orders made without a request keep their own page.
   if (p.length == 3 && p[1] == 'orders') return OrderToJob(id: p[2], fallback: () => OrderDetailScreen(id: p[2]));
@@ -81,7 +82,10 @@ Widget pageFor(String href) {
   if (p.length == 4 && p[1] == 'money' && p[2] == 'account') return AccountPage(id: p[3]);
   if (p.length == 4 && p[1] == 'money' && p[2] == 'transfer') return TransferPage(id: p[3]);
   if (path == '/admin/notifications') return const InboxPage();
-  if (path == '/admin/pricing') return const PricingPage();
+  if (path == '/admin/pricing') {
+    return (q['item'] ?? '').isEmpty ? PricesPage(division: q['division']) : PriceItemPage(id: q['item']!, division: q['division'] ?? '');
+  }
+  if (path == '/admin/pricing/rules') return const PriceRulesPage();
   if (p.length == 3 && p[1] == 'content') return ContentListPage(type: p[2]);
   if (p.length == 4 && p[1] == 'content') return ContentEditPage(type: p[2], id: p[3]);
   if (path == '/admin/finance') return FinancePage(query: q);
