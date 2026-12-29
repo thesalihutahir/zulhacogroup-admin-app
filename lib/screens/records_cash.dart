@@ -6,7 +6,6 @@ import 'records.dart';
 
 export 'records_count.dart';
 
-TextInputType get _money => const TextInputType.numberWithOptions(decimal: true);
 num _amt(Map e) => num.tryParse('${e['amount'] ?? 0}') ?? 0;
 
 // ───────────────────────────── Owners' money ─────────────────────────────
@@ -59,7 +58,7 @@ class OwnersTab extends StatelessWidget {
                   ),
               ]),
             Field(label: 'What happened', child: ZSelect(value: type, title: 'What happened', options: ownerTypes, onChanged: (v) => set(() => f.v['type'] = v))),
-            Field(label: 'Amount (₦)', required: true, child: ZInput(controller: f.t('amount'), keyboard: _money, onChanged: (_) => set(() {}))),
+            Field(label: 'Amount (₦)', required: true, child: ZInput(controller: f.t('amount'), money: true, onChanged: (_) => set(() {}))),
             Field(label: 'Date', child: ZDatePicker(value: '${f.v['date']}', onChanged: (v) => set(() => f.v['date'] = v))),
             if (type == 'paid_expense') ...[
               Field(label: 'Spent on', child: ZSelect(value: '${f.v['category']}', title: 'Spent on', options: x.categories, onChanged: (v) => set(() => f.v['category'] = v))),
@@ -154,7 +153,7 @@ class CashTab extends StatelessWidget {
               mutedText(ctx, 'For example: cash taken from Moniepoint to top up petty cash, or a profit share moved to Jaiz.'),
               Field(label: 'From', child: ZSelect(value: '${f.v['from']}', title: 'From', options: recordMethods, onChanged: (v) => set(() => f.v['from'] = v))),
               Field(label: 'To', child: ZSelect(value: '${f.v['to']}', title: 'To', options: recordMethods, onChanged: (v) => set(() => f.v['to'] = v))),
-              Field(label: 'Amount (₦)', required: true, child: ZInput(controller: f.t('amount'), keyboard: _money, onChanged: (_) => set(() {}))),
+              Field(label: 'Amount (₦)', required: true, child: ZInput(controller: f.t('amount'), money: true, onChanged: (_) => set(() {}))),
               Field(label: 'Date', child: ZDatePicker(value: '${f.v['date']}', onChanged: (v) => set(() => f.v['date'] = v))),
               Field(label: 'Note', child: ZInput(controller: f.t('note'))),
             ]),
@@ -178,7 +177,7 @@ class CashTab extends StatelessWidget {
                   label: 'What for',
                   required: true,
                   child: ZInput(controller: f.t('description'), hint: 'Okada to deliver banners', onChanged: (_) => set(() {}))),
-              Field(label: 'Amount (₦)', required: true, child: ZInput(controller: f.t('amount'), keyboard: _money, onChanged: (_) => set(() {}))),
+              Field(label: 'Amount (₦)', required: true, child: ZInput(controller: f.t('amount'), money: true, onChanged: (_) => set(() {}))),
               Field(label: 'Date', child: ZDatePicker(value: '${f.v['date']}', onChanged: (v) => set(() => f.v['date'] = v))),
               Field(label: 'Kind of cost', child: ZSelect(value: '${f.v['category']}', title: 'Kind of cost', options: x.categories, onChanged: (v) => set(() => f.v['category'] = v))),
               Field(label: 'Division', child: ZSelect(value: '${f.v['division']}', title: 'Division', options: x.divisions, onChanged: (v) => set(() => f.v['division'] = v))),

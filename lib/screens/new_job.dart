@@ -317,7 +317,7 @@ class _NewJobPageState extends State<NewJobPage> {
           Field(
             label: 'Design fee (₦)',
             hint: 'Only when we design it. At least ${naira(d['designMin'] as num?)}.',
-            child: ZInput(controller: _design, keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
+            child: ZInput(controller: _design, money: true, onChanged: (_) => setState(() {})),
           ),
         ],
         gap,
@@ -415,7 +415,7 @@ class _NewJobPageState extends State<NewJobPage> {
                 controller: n.each,
                 enabled: canPrice,
                 hint: canPrice ? 'Or price later' : 'Priced later',
-                keyboard: const TextInputType.numberWithOptions(decimal: true),
+                money: true,
                 onChanged: (_) => setState(() {})),
           ),
         ),

@@ -493,7 +493,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
             child: ZInput(
                 controller: l.unitPrice,
                 hint: '0',
-                keyboard: const TextInputType.numberWithOptions(decimal: true),
+                money: true,
                 onChanged: (_) => setState(() {})),
           ),
         ),
@@ -553,7 +553,7 @@ class _PriceFromListState extends State<PriceFromList> {
       if (_item == null) return;
       try {
         final r = await ApiScope.read(context).post('/api/app/price',
-            {'itemId': _id, 'qty': int.tryParse(_qty.text) ?? 0, 'options': _opts, 'urgent': _urgent, 'design': int.tryParse(_design.text) ?? 0},
+            {'itemId': _id, 'qty': int.tryParse(_qty.text) ?? 0, 'options': _opts, 'urgent': _urgent, 'design': moneyOf(_design.text)},
             idempotent: false);
         if (mounted) setState(() => (_p = Map.from(r['price'] as Map), _lines = List<Map>.from(r['lines'] ?? const [])));
       } catch (e) {
@@ -630,7 +630,7 @@ class _PriceFromListState extends State<PriceFromList> {
         Field(
           label: 'Design fee (₦)',
           hint: 'Leave empty when the customer brings a ready design. Added as its own line.',
-          child: ZInput(controller: _design, keyboard: TextInputType.number, onChanged: (_) => _calc()),
+          child: ZInput(controller: _design, money: true, onChanged: (_) => _calc()),
         ),
         if (p != null && ((p['qty'] as num?) ?? 0) > 0) ...[
           const SizedBox(height: 12),

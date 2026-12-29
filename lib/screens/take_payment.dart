@@ -12,17 +12,7 @@ import '../ui/motion.dart';
 import '../ui/rows.dart';
 import 'router.dart';
 
-num moneyOf(String v) => num.tryParse(v.replaceAll(RegExp(r'[^\d.]'), '')) ?? 0;
-
-/// "25000" → "25,000", keeping what the person is still typing after the point.
-String moneyText(Object v) {
-  final p = '$v'.replaceAll(RegExp(r'[^\d.]'), '').split('.');
-  if (p[0].isEmpty) return '';
-  final whole = naira(num.parse(p[0])).substring(1);
-  final kobo = p.length > 1 ? p[1].substring(0, p[1].length > 2 ? 2 : p[1].length) : null;
-  if (v is num && kobo != null && int.tryParse(kobo) == 0) return whole;
-  return kobo == null ? whole : '$whole.$kobo';
-}
+export '../core/format.dart' show moneyOf, moneyText;
 
 /// Label and value lines with a hairline between them; the last strong one is larger (parts.jsx Lines).
 class MoneyLines extends StatelessWidget {
@@ -295,11 +285,10 @@ class _TakePaymentBodyState extends State<TakePaymentBody> {
           child: TextField(
             controller: _amount,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            onChanged: (v) {
-              final t = moneyText(v);
-              if (t != v) _amount.value = TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
-              setState(() => _error = '');
-            },
+        inputFormatters: const [MoneyTyping()],
+        onChanged: (_) {
+          setState(() => _error = '');
+        },
             style: T.title.copyWith(fontSize: 30, height: 1.2, letterSpacing: -.6, color: c.fg, fontFeatures: T.tabular),
             decoration: bigNairaDecoration(context, T.title.copyWith(fontSize: 30, height: 1.2, letterSpacing: -.6, color: c.fg)),
           ),

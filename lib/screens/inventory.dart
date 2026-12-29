@@ -324,7 +324,7 @@ class _InventoryPageState extends State<InventoryPage> {
         ),
         Field(
           label: 'Unit cost (₦)',
-          child: ZInput(controller: f.t('unitCost'), keyboard: const TextInputType.numberWithOptions(decimal: true)),
+          child: ZInput(controller: f.t('unitCost'), money: true),
         ),
         Field(
           label: 'Location',
@@ -494,7 +494,7 @@ class _InventoryPageState extends State<InventoryPage> {
                   ZInput(
                     controller: l.cost,
                     hint: 'Unit ₦',
-                    keyboard: const TextInputType.numberWithOptions(decimal: true),
+                    money: true,
                     onChanged: (_) => set(() {}),
                   ),
                   ZButton(

@@ -240,7 +240,7 @@ class InvoicePanel extends StatelessWidget {
           children: [
             Field(
               label: 'Amount (₦)',
-              child: ZInput(controller: amount, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+              child: ZInput(controller: amount, money: true),
             ),
             const SizedBox(height: 16),
             Field(
@@ -290,7 +290,7 @@ class InvoicePanel extends StatelessWidget {
           const SizedBox(height: 16),
           Field(
             label: 'Amount before VAT (₦)',
-            child: ZInput(controller: net, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+            child: ZInput(controller: net, money: true),
           ),
           const SizedBox(height: 16),
           Field(
@@ -366,7 +366,7 @@ class InvoicePanel extends StatelessWidget {
                         const SizedBox(height: 8),
                         ZInput(controller: items[n].$2, keyboard: const TextInputType.numberWithOptions(decimal: true)),
                         const SizedBox(height: 8),
-                        ZInput(controller: items[n].$3, hint: 'Unit ₦', keyboard: const TextInputType.numberWithOptions(decimal: true)),
+                        ZInput(controller: items[n].$3, hint: 'Unit ₦', money: true),
                         const SizedBox(height: 8),
                         Semantics(
                           label: 'Remove',
@@ -655,7 +655,7 @@ class _OrderActionsState extends State<OrderActions> {
                 label: 'Amount (₦)',
                 child: ZInput(
                   controller: _amount,
-                  keyboard: const TextInputType.numberWithOptions(decimal: true),
+                  money: true,
                   onChanged: (_) => setState(() {}),
                 ),
               ),

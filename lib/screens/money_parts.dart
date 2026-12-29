@@ -13,7 +13,6 @@ import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
 import '../ui/rows.dart';
-import 'take_payment.dart' show moneyText;
 
 /// Posts something, with the sound and the words for how it went. Returns the answer, or null when it was refused.
 Future<Map?> send(BuildContext context, String path, Map<String, dynamic> body, [String? done]) async {
@@ -44,9 +43,8 @@ class AmountBox extends StatelessWidget {
       child: TextField(
         controller: controller,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        onChanged: (v) {
-          final t = moneyText(v);
-          if (t != v) controller.value = TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
+        inputFormatters: const [MoneyTyping()],
+        onChanged: (_) {
           onChanged();
         },
         style: big,

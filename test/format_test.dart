@@ -6,7 +6,7 @@ void main() {
     expect(naira(0), '₦0');
     expect(naira(1250000), '₦1,250,000');
     expect(naira(999.5), '₦999.50');
-    expect(naira(-2500), '-₦2,500');
+    expect(naira(-2500), '−₦2,500');
   });
 
   test('dates are shown in Lagos time', () {

@@ -1,5 +1,6 @@
 // Forms, sheets and lists from the website (components/ui/forms.jsx, overlay.jsx, core.jsx DataTable, admin/Board.jsx),
 // drawn the way a phone shows them.
+import '../core/format.dart';
 import '../core/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -102,6 +103,7 @@ class ZInput extends StatefulWidget {
       this.enabled = true,
       this.caps = false,
       this.obscure = false,
+      this.money = false,
       this.autofill,
       this.action});
   final TextEditingController? controller;
@@ -109,6 +111,7 @@ class ZInput extends StatefulWidget {
   final ValueChanged<String>? onChanged, onSubmitted;
   final bool caps; // autoCapitalize="characters"
   final bool obscure; // type="password": hidden, with an eye button to look at what was typed
+  final bool money; // a naira amount: commas while typing, two kobo digits; read it with moneyOf()
   final Iterable<String>? autofill; // autoComplete
   final TextInputAction? action;
   final TextInputType? keyboard;
@@ -120,6 +123,43 @@ class ZInput extends StatefulWidget {
 
 class _ZInputState extends State<ZInput> {
   bool _shown = false; // the password is on show
+  FocusNode? _focus; // money boxes only
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.money) return;
+    _focus = FocusNode()..addListener(_tidy);
+    _watch(widget.controller);
+  }
+
+  void _watch(TextEditingController? t) {
+    t?.addListener(_tidy);
+    _tidy();
+  }
+
+  /// Text that nobody is typing (a saved amount, a price from the list, a box just left) gets its commas and kobo.
+  void _tidy() {
+    final t = widget.controller;
+    if (t == null || (_focus?.hasFocus ?? false)) return;
+    final text = moneyTidy(t.text);
+    if (text != t.text) t.text = text;
+  }
+
+  @override
+  void didUpdateWidget(ZInput old) {
+    super.didUpdateWidget(old);
+    if (_focus == null || old.controller == widget.controller) return;
+    old.controller?.removeListener(_tidy);
+    _watch(widget.controller);
+  }
+
+  @override
+  void dispose() {
+    if (_focus != null) widget.controller?.removeListener(_tidy);
+    _focus?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -127,6 +167,8 @@ class _ZInputState extends State<ZInput> {
     final look = zInputDecoration(context, hint: w.hint);
     return TextField(
       controller: w.controller,
+      focusNode: _focus,
+      inputFormatters: w.money ? const [MoneyTyping()] : null,
       onChanged: w.onChanged,
       onSubmitted: w.onSubmitted,
       textCapitalization: w.caps ? TextCapitalization.characters : TextCapitalization.none,
@@ -135,7 +177,7 @@ class _ZInputState extends State<ZInput> {
       enableSuggestions: !w.obscure, // the keyboard never learns a password, even while it is on show
       autofillHints: w.autofill,
       textInputAction: w.action,
-      keyboardType: w.lines > 1 ? TextInputType.multiline : (w.obscure && _shown ? TextInputType.visiblePassword : w.keyboard),
+      keyboardType: w.lines > 1 ? TextInputType.multiline : (w.obscure && _shown ? TextInputType.visiblePassword : w.money ? const TextInputType.numberWithOptions(decimal: true) : w.keyboard),
       minLines: w.lines,
       maxLines: w.lines == 1 ? 1 : w.lines + 4,
       autofocus: w.autofocus,

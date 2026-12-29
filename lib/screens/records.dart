@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/api.dart';
 import '../core/widgets.dart';
 import '../main.dart';
+import '../core/format.dart';
 import '../ui/paper_buttons.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
@@ -13,24 +14,14 @@ import 'records_more.dart';
 
 // ───────────────────────────── shared parts (components/admin/records/parts.jsx) ─────────────────────────────
 
-String _two(num v) {
-  final n = v.abs().toDouble();
-  final whole = n.truncate();
-  var cents = ((n - whole) * 100).round();
-  var w = whole;
-  if (cents == 100) (w, cents) = (w + 1, 0);
-  final s = w.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
-  return '${v < 0 ? '-₦' : '₦'}$s.${cents.toString().padLeft(2, '0')}';
-}
-
 /// Kobo as naira with two decimals (parts.jsx kn).
-String kn(dynamic k) => _two(((k as num?) ?? 0) / 100);
+String kn(dynamic k) => naira2(((k as num?) ?? 0) / 100);
 
 /// Naira with two decimals (parts.jsx nn).
-String nn(dynamic n) => _two(n is num ? n : (num.tryParse('${n ?? 0}') ?? 0));
+String nn(dynamic n) => naira2(n is num ? n : (num.tryParse('${n ?? 0}') ?? 0));
 
 /// What is typed in an amount box, as a number (0 when empty).
-num numOf(String v) => num.tryParse(v.replaceAll(RegExp(r'[^\d.]'), '')) ?? 0;
+num numOf(String v) => moneyOf(v);
 
 const recordMethods = <Opt>[
   (value: 'transfer', label: 'Moniepoint'),
@@ -326,7 +317,7 @@ class AssetsTab extends StatelessWidget {
               child: ZInput(
                   controller: f.t(k),
                   hint: hint,
-                  keyboard: money ? const TextInputType.numberWithOptions(decimal: true) : null,
+                  money: money,
                   onChanged: (_) => set(() {})));
           return gapCol([
             text('name', 'What is it?', req: true, hint: 'HP laptop'),
@@ -373,7 +364,7 @@ class AssetsTab extends StatelessWidget {
               Field(label: 'Date', child: ZDatePicker(value: '${f.v['date']}', onChanged: (v) => set(() => f.v['date'] = v))),
               Field(
                   label: 'Sold for (₦), 0 if scrapped or lost',
-                  child: ZInput(controller: f.t('proceeds'), keyboard: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => set(() {}))),
+                  child: ZInput(controller: f.t('proceeds'), money: true, onChanged: (_) => set(() {}))),
               if (f.n('proceeds') > 0)
                 Field(
                     label: 'Money received into',

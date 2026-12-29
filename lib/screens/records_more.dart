@@ -65,7 +65,7 @@ class LoansTab extends StatelessWidget {
               label: label,
               required: req,
               hint: help,
-              child: ZInput(controller: g.t(k), hint: hint, keyboard: money ? _money : null, onChanged: (_) => set(() {})));
+              child: ZInput(controller: g.t(k), hint: hint, money: money, onChanged: (_) => set(() {})));
           return gapCol([
             Field(label: 'Kind', child: ZSelect(value: '${f.v['kind']}', title: 'Kind', options: _kinds, onChanged: (v) => set(() => f.v['kind'] = v))),
             text(f, 'lender', 'Lender', req: true, hint: 'Quantum Microfinance Bank'),
@@ -92,7 +92,7 @@ class LoansTab extends StatelessWidget {
                                 it.v['category'] = v;
                                 it.t('lifeYears').text = '${assetLife[v] ?? 3}';
                               })),
-                      ZInput(controller: it.t('cost'), hint: 'Cost ₦', keyboard: _money, onChanged: (_) => set(() {})),
+                      ZInput(controller: it.t('cost'), hint: 'Cost ₦', money: true, onChanged: (_) => set(() {})),
                       ZInput(controller: it.t('lifeYears'), hint: 'Years', keyboard: _money),
                       Align(
                         alignment: Alignment.centerLeft,
@@ -164,7 +164,7 @@ class LoansTab extends StatelessWidget {
         submit: 'Record',
         ready: () => f.n('amount') != 0,
         body: (ctx, set) => gapCol([
-              Field(label: 'Amount paid (₦)', required: true, child: ZInput(controller: f.t('amount'), keyboard: _money, onChanged: (_) => set(() {}))),
+              Field(label: 'Amount paid (₦)', required: true, child: ZInput(controller: f.t('amount'), money: true, onChanged: (_) => set(() {}))),
               Field(label: 'Paid on', child: ZDatePicker(value: '${f.v['date']}', onChanged: (v) => set(() => f.v['date'] = v))),
               Field(label: 'Paid from', child: ZSelect(value: '${f.v['method']}', title: 'Paid from', options: recordMethods, onChanged: (v) => set(() => f.v['method'] = v))),
               Field(label: 'Reference', child: ZInput(controller: f.t('reference'))),
@@ -314,7 +314,7 @@ class _BillsTabState extends State<BillsTab> {
                   label: 'What for',
                   required: true,
                   child: ZInput(controller: f.t('description'), hint: 'Printing 100 jotters for ZG-PR-0012', onChanged: (_) => set(() {}))),
-              Field(label: 'Amount (₦)', required: true, child: ZInput(controller: f.t('amount'), keyboard: _money, onChanged: (_) => set(() {}))),
+              Field(label: 'Amount (₦)', required: true, child: ZInput(controller: f.t('amount'), money: true, onChanged: (_) => set(() {}))),
               Field(label: 'Kind of cost', child: ZSelect(value: '${f.v['category']}', title: 'Kind of cost', options: x.categories, onChanged: (v) => set(() => f.v['category'] = v))),
               Field(label: 'Division', child: ZSelect(value: '${f.v['division']}', title: 'Division', options: x.divisions, onChanged: (v) => set(() => f.v['division'] = v))),
               Field(label: 'Their invoice number', child: ZInput(controller: f.t('reference'))),
@@ -337,7 +337,7 @@ class _BillsTabState extends State<BillsTab> {
         submit: 'Record',
         ready: () => f.n('amount') != 0,
         body: (ctx, set) => gapCol([
-              Field(label: 'Amount paid (₦)', required: true, child: ZInput(controller: f.t('amount'), keyboard: _money, onChanged: (_) => set(() {}))),
+              Field(label: 'Amount paid (₦)', required: true, child: ZInput(controller: f.t('amount'), money: true, onChanged: (_) => set(() {}))),
               Field(label: 'Paid on', child: ZDatePicker(value: '${f.v['date']}', onChanged: (v) => set(() => f.v['date'] = v))),
               Field(label: 'Paid from', child: ZSelect(value: '${f.v['method']}', title: 'Paid from', options: recordMethods, onChanged: (v) => set(() => f.v['method'] = v))),
               Field(label: 'Reference', child: ZInput(controller: f.t('reference'))),

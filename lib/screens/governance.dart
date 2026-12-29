@@ -732,6 +732,7 @@ class RegisterView extends StatelessWidget {
                 _ => ZInput(
                   controller: form.t('${f['key']}'),
                   hint: f['placeholder'] as String?,
+                  money: f['type'] == 'number' && '${f['label']}'.contains('₦'),
                   keyboard: f['type'] == 'number' ? const TextInputType.numberWithOptions(decimal: true) : null,
                 ),
               },
