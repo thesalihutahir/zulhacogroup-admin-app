@@ -38,8 +38,9 @@ class _Need {
 /// /admin/jobs/new (NewJob.jsx): a walk-in job on one screen: who, what, how many, when. Then send the price or take
 /// the payment. Data: GET /api/app/jobs/new; prices: POST /api/app/price; saving: POST /api/admin/jobs.
 class NewJobPage extends StatefulWidget {
-  const NewJobPage({super.key, this.leadId, this.customerId});
+  const NewJobPage({super.key, this.leadId, this.customerId, this.name = '', this.email = ''});
   final String? leadId, customerId;
+  final String name, email; // someone who wrote to us and is not a customer yet
   @override
   State<NewJobPage> createState() => _NewJobPageState();
 }
@@ -71,9 +72,9 @@ class _NewJobPageState extends State<NewJobPage> {
     final lead = d['lead'] as Map?, cust = d['customer'] as Map?;
     final divs = List<Map>.from(d['divisions'] ?? const []);
     final from = cust ?? lead ?? const {};
-    _name.text = '${from['name'] ?? ''}';
+    _name.text = '${from['name'] ?? widget.name}';
     _phone.text = '${from['phone'] ?? ''}';
-    _email.text = '${cust?['email'] ?? ''}';
+    _email.text = '${cust?['email'] ?? widget.email}';
     _org.text = '${cust?['organisation'] ?? ''}';
     _known = cust != null;
     _fresh = lead != null && cust == null;

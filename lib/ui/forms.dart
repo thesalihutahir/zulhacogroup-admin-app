@@ -172,9 +172,11 @@ class _ZInputState extends State<ZInput> {
 
 /// SearchInput: the input with a muted search icon inside on the left.
 class ZSearchField extends StatelessWidget {
-  const ZSearchField({super.key, required this.onChanged, this.hint = 'Search', this.controller, this.pill = false});
+  const ZSearchField({super.key, required this.onChanged, this.hint = 'Search', this.controller, this.pill = false, this.onSubmitted, this.autofocus = false});
   final bool pill; // `.search-pill`: a white pill with a soft shadow
+  final bool autofocus;
   final ValueChanged<String> onChanged;
+  final ValueChanged<String>? onSubmitted;
   final String hint;
   final TextEditingController? controller;
   @override
@@ -187,6 +189,8 @@ class ZSearchField extends StatelessWidget {
     final field = TextField(
       controller: controller,
       onChanged: onChanged,
+      onSubmitted: onSubmitted,
+      autofocus: autofocus,
       textInputAction: TextInputAction.search,
       style: T.base.copyWith(fontSize: 15, fontWeight: FontWeight.w500, color: c.fg),
       decoration: pill

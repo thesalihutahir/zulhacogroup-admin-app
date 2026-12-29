@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/widgets.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
@@ -7,11 +9,14 @@ class FakeWeb extends WebViewPlatform {
   static const view = ValueKey('web');
   static FakeWeb install({required int height}) => WebViewPlatform.instance = FakeWeb(height);
   final int height;
-  final pages = <String>[];
+  final pages = <String>[], scripts = <String>[]; // scripts: what the app asked a page to do
   late _Controller _c;
   late NavigationRequestCallback _ask;
 
   Future<String> asks(String url) async => (await _ask(NavigationRequest(url: url, isMainFrame: true))).name;
+  /// The person writes in the email editor.
+  void types(String html, {List<String> on = const []}) =>
+      _c.channel?.onMessageReceived(JavaScriptMessage(message: jsonEncode({'height': 240, 'caret': 30, 'on': on, 'html': html})));
   void says(int h) => _c.channel?.onMessageReceived(JavaScriptMessage(message: '$h'));
 
   @override
@@ -37,11 +42,12 @@ class _Controller extends PlatformWebViewController {
   @override
   Future<void> addJavaScriptChannel(JavaScriptChannelParams p) async => channel = p;
   @override
-  Future<void> runJavaScript(String script) async {}
+  Future<void> runJavaScript(String script) async => web.scripts.add(script);
   @override
   Future<void> loadHtmlString(String html, {String? baseUrl}) async {
     web.pages.add(html);
-    WidgetsBinding.instance.addPostFrameCallback((_) => channel?.onMessageReceived(JavaScriptMessage(message: '${web.height}')));
+    WidgetsBinding.instance.addPostFrameCallback((_) => channel?.onMessageReceived(JavaScriptMessage(
+        message: channel?.name == 'Words' ? jsonEncode({'height': 206, 'caret': null, 'on': [], 'ready': true}) : '${web.height}')));
   }
 }
 
