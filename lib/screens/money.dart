@@ -37,6 +37,7 @@ class MoneyPage extends StatelessWidget {
               HeroCard(
                 label: 'Total money, all accounts and cash',
                 amount: totals['total'] as num?,
+                warn: totals['low'] as String?,
                 note: 'See where it is',
                 onTap: () => go('/admin/money/where'),
                 buttons: [

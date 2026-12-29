@@ -54,6 +54,7 @@ class HomeScreen extends StatelessWidget {
               HeroCard(
                 label: 'Total money, all accounts and cash',
                 amount: h['totals']?['total'] as num?,
+                warn: h['totals']?['low'] as String?,
                 note: '3 accounts and the cash box',
                 onTap: () => open('/admin/money/where'),
               ),

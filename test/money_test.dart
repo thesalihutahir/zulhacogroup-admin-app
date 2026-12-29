@@ -87,6 +87,17 @@ Future<void> _toProof(WidgetTester t, {Map<String, Object> over = const {}, _Chi
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
+  testWidgets('the money card says when the money is low', (t) async {
+    await _open(t, '/admin/money');
+    expect(find.textContaining('Low:'), findsNothing);
+    final totals = (moneyData['/api/app/money'] as Map)['totals'] as Map;
+    final low = {'/api/app/money': _with('/api/app/money', {'totals': {...totals, 'low': 'Low: under ₦500,000'}})};
+    await _open(t, '/admin/money', over: low);
+    expect(find.text('Low: under ₦500,000'), findsOneWidget);
+    await _open(t, '/admin/money', over: low, scale: 1.4, b: Brightness.dark);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('Money: the total, where it is, one search over every payment', (t) async {
     await _open(t, '/admin/money');
     expect(find.text('Send money'), findsOneWidget);
