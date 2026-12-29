@@ -755,12 +755,9 @@ class RegisterView extends StatelessWidget {
             mutedText(ctx, 'Save first, then you can attach a signed copy or certificate.'),
           if (history.isNotEmpty)
             gapCol([
-              GestureDetector(
-                onTap: () => set(() => showHistory = !showHistory),
-                child: Text(
-                  '${showHistory ? 'Hide' : 'Show'} earlier versions (${history.length})',
-                  style: T.sm.copyWith(color: c.link, decoration: TextDecoration.underline, decorationColor: c.link),
-                ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: QuietButton('${showHistory ? 'Hide' : 'Show'} earlier versions (${history.length})', onTap: () => set(() => showHistory = !showHistory)),
               ),
               if (showHistory)
                 for (final h in history.reversed)

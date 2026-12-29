@@ -65,7 +65,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
                   TextButton(
                     style: TextButton.styleFrom(foregroundColor: c.link, minimumSize: const Size(44, 44), padding: EdgeInsets.zero),
                     onPressed: () => openHref(context, '/admin/jobs/${t['job']}'),
-                    child: Text('${t['ref']}', style: small.copyWith(fontWeight: FontWeight.w600, color: c.link)),
+                    child: Text('${t['ref']}', style: small.copyWith(fontWeight: FontWeight.w600, color: c.link, decoration: TextDecoration.underline, decorationColor: c.link)),
                   ),
                 if (d['canEdit'] == true) ...[
                   const SizedBox(height: 8),

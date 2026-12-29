@@ -445,11 +445,7 @@ class _ComposePageState extends State<ComposePage> {
           onChanged: (v) => _change(() => _to = v),
           after: _copies
               ? null
-              : TextButton(
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 44), padding: const EdgeInsets.symmetric(horizontal: 4)),
-                  onPressed: () => setState(() => _copies = true),
-                  child: Text('Copies', style: st.copyWith(fontSize: 14, fontWeight: FontWeight.w600, color: c.link)),
-                ),
+              : QuietButton('Copies', onTap: () => setState(() => _copies = true)),
         ),
         if (_copies) ...[
           AddressField(key: _fields[1], label: 'Copy to', value: _cc, onChanged: (v) => _change(() => _cc = v)),

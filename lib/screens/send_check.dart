@@ -155,11 +155,7 @@ class _ProveState extends State<_Prove> {
           if (!_finger && lock != null && lock.sends)
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton(
-                style: TextButton.styleFrom(foregroundColor: c.link, minimumSize: const Size(44, 44), padding: EdgeInsets.zero),
-                onPressed: _busy || _unsure ? null : _useFinger,
-                child: Text('Use my fingerprint instead', style: T.sm.copyWith(fontWeight: FontWeight.w600, color: c.link)),
-              ),
+              child: QuietButton('Use my fingerprint instead', onTap: _busy || _unsure ? null : _useFinger),
             )
           else if (!_finger && lock != null) ...[
             const SizedBox(height: 12),

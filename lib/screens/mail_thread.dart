@@ -272,11 +272,7 @@ class _Notes extends StatelessWidget {
               TextSpan(text: '  only we see these', style: st.copyWith(color: c.muted)),
             ])),
           ),
-          TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
-            onPressed: add,
-            child: Text('Add', style: st.copyWith(fontWeight: FontWeight.w600, color: c.link)),
-          ),
+          QuietButton('Add', onTap: add),
         ]),
         for (final n in notes)
           Padding(

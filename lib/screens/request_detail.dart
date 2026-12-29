@@ -424,15 +424,20 @@ class _QuoteEditorState extends State<QuoteEditor> {
               Semantics(
                 button: true,
                 expanded: _more,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () => setState(() => _more = !_more),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    child: Row(children: [
-                      Expanded(child: Text('Extras, note or another item', style: T.sm.copyWith(fontWeight: FontWeight.w500, color: c.muted))),
-                      ZIcon(_more ? 'minus' : 'plus', size: 16, color: c.muted),
-                    ]),
+                child: Material(
+                  color: Colors.transparent,
+                  shape: StadiumBorder(side: BorderSide(color: c.quiet)),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => setState(() => _more = !_more),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Row(children: [
+                        Expanded(child: Text('Extras, note or another item', style: T.sm.copyWith(fontWeight: FontWeight.w600, color: c.fg))),
+                        ZIcon(_more ? 'minus' : 'plus', size: 16, color: c.fg),
+                      ]),
+                    ),
                   ),
                 ),
               ),

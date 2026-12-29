@@ -84,7 +84,7 @@ class _BooksPageState extends State<BooksPage> {
                   for (final x in List<Map>.from(d['downloads'] ?? const []))
                     Material(
                       color: c.tint,
-                      shape: const StadiumBorder(),
+                      shape: StadiumBorder(side: BorderSide(color: c.line)),
                       child: InkWell(
                         customBorder: const StadiumBorder(),
                         onTap: () => saveDownload(context, '${x['href']}'),

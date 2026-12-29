@@ -203,18 +203,12 @@ class _CodeScreenState extends State<CodeScreen> {
         ZButton('Continue', block: true, loading: _busy, onPressed: _go),
         const SizedBox(height: 20),
         Wrap(spacing: 16, runSpacing: 8, children: [
-          GestureDetector(
-            onTap: () => setState(() {
-              _rec = !_rec;
-              _code.clear();
-            }),
-            child: Text(_rec ? 'Use my authenticator app' : 'I can’t use my phone',
-                style: T.sm.copyWith(color: c.link, decoration: TextDecoration.underline)),
-          ),
-          GestureDetector(
-            onTap: () => ApiScope.read(context).signOut(),
-            child: Text('Sign out', style: T.sm.copyWith(color: c.link, decoration: TextDecoration.underline)),
-          ),
+          QuietButton(_rec ? 'Use my authenticator app' : 'I can’t use my phone',
+              onTap: () => setState(() {
+                    _rec = !_rec;
+                    _code.clear();
+                  })),
+          QuietButton('Sign out', onTap: () => ApiScope.read(context).signOut()),
         ]),
       ]),
     );
@@ -237,10 +231,7 @@ class EnrollScreen extends StatelessWidget {
             child: Row(children: [
               const ZLogo(height: 32),
               const Spacer(),
-              GestureDetector(
-                onTap: () => ApiScope.read(context).signOut(),
-                child: Text('Sign out', style: T.sm.copyWith(color: c.link, decoration: TextDecoration.underline)),
-              ),
+              QuietButton('Sign out', onTap: () => ApiScope.read(context).signOut()),
             ]),
           ),
           const Expanded(child: Material(type: MaterialType.transparency, child: SecurityPage())),

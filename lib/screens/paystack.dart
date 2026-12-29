@@ -158,26 +158,9 @@ class _PaystackPageState extends State<PaystackPage> {
                   if (d['canSend'] == true) HeroButton('Send money', icon: 'arrow-out', main: true, onTap: () => go('/admin/money/send')),
                   if (d['canRefund'] == true) HeroButton('Refund', icon: 'refresh', main: d['canSend'] != true, onTap: () => go('/admin/money/refund')),
                 ],
-                child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 2, children: [
+                child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
                   Text(problem.isEmpty ? 'Updated ${balance['when']}' : problem, style: small),
-                  Semantics(
-                    button: true,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: _again ? null : () => _refresh(reload),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          if (_again)
-                            SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: c.onHero))
-                          else
-                            ZIcon('refresh', size: 15, color: c.onHero),
-                          const SizedBox(width: 6),
-                          Text('Refresh', style: small.copyWith(fontWeight: FontWeight.w600, color: c.onHero)),
-                        ]),
-                      ),
-                    ),
-                  ),
+                  QuietButton('Refresh', icon: 'refresh', busy: _again, color: c.onHero, onTap: _again ? null : () => _refresh(reload)),
                 ]),
               ),
             if (d['test'] == true)

@@ -33,6 +33,8 @@ class C {
   Color get ink => dark ? Z.dFg : Z.fg;
   Color get muted => _t('muted', dark ? Z.dMuted : Z.muted);
   Color get line => _t('line', dark ? Z.dLine : Z.line);
+  /// The thin line round the quietest buttons (`border-fg/25` on the website): clearer than [line], lighter than a main button.
+  Color get quiet => fg.withValues(alpha: .25);
   Color get link => _t('link', dark ? Z.dMark : Z.mark);
   Color get primary => _t('primary', dark ? Z.dPrimary : Z.primary);
   Color get onPrimary => _t('onPrimary', dark ? Z.fg : Z.page);
@@ -250,8 +252,8 @@ class ZButton extends StatelessWidget {
     final (bg, fg, border) = switch (variant) {
       BtnVariant.primary => (c.primary, c.onPrimary, c.primary),
       BtnVariant.outline => (Colors.transparent, c.fg, c.line),
-      BtnVariant.soft => (c.tint, c.fg, Colors.transparent),
-      BtnVariant.ghost => (Colors.transparent, c.fg, Colors.transparent),
+      BtnVariant.soft => (c.tint, c.fg, c.line),
+      BtnVariant.ghost => (Colors.transparent, c.fg, c.quiet), // a thin line, so it never reads as plain words,
       BtnVariant.danger => (c.dangerSolid, Colors.white, c.dangerSolid),
     };
     final h = size == 'sm' ? 44.0 : (size == 'lg' ? 56.0 : 50.0);
@@ -272,7 +274,7 @@ class ZButton extends StatelessWidget {
         on: !disabled,
         child: Material(
         color: bg,
-        shape: StadiumBorder(side: BorderSide(color: border, width: 2)),
+        shape: StadiumBorder(side: BorderSide(color: border, width: variant == BtnVariant.ghost || variant == BtnVariant.soft ? 1 : 2)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: disabled ? null : onPressed,
@@ -281,6 +283,56 @@ class ZButton extends StatelessWidget {
             child: Padding(padding: EdgeInsets.symmetric(horizontal: px), child: Center(widthFactor: 1, child: child)),
           ),
         ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small action beside a title or inside a card (`.btn-quiet` on the website): see-through with a thin line.
+/// The pill is 36 high and the tap area 44.
+class QuietButton extends StatelessWidget {
+  const QuietButton(this.label, {super.key, required this.onTap, this.icon, this.trailing, this.color, this.busy = false, this.hint});
+  final String label;
+  final VoidCallback? onTap;
+  final String? icon, trailing, hint;
+  final Color? color; // for a dark card or a warning
+  final bool busy;
+  @override
+  Widget build(BuildContext context) {
+    final c = C.of(context), fg = color ?? c.fg;
+    return Semantics(
+      button: true,
+      hint: hint,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        excludeFromSemantics: true,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Material(
+            color: Colors.transparent,
+            shape: StadiumBorder(side: BorderSide(color: color == null ? c.quiet : fg.withValues(alpha: .4))),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 36),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (busy)
+                      SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
+                    else if (icon != null)
+                      ZIcon(icon!, size: 15, color: fg),
+                    if (busy || icon != null) const SizedBox(width: 6),
+                    Flexible(child: Text(label, style: T.sm.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: fg))),
+                    if (trailing != null) ...[const SizedBox(width: 6), ZIcon(trailing!, size: 14, color: fg)],
+                  ]),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -602,18 +654,7 @@ class Heading extends StatelessWidget {
         child: Row(children: [
           Expanded(child: Text(title, style: T.section.copyWith(color: c.fg))),
           if (action != null)
-            TextButton(
-              onPressed: onAction,
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, 36),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                shape: const StadiumBorder(),
-                foregroundColor: c.muted,
-                textStyle: T.sm.copyWith(fontWeight: FontWeight.w500),
-              ),
-              child: Text(action!),
-            ),
+            QuietButton(action!, onTap: onAction),
         ]),
       ),
     );

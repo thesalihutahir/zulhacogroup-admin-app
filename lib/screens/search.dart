@@ -87,11 +87,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                 ),
               ),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                style: TextButton.styleFrom(foregroundColor: c.muted, textStyle: T.sm),
-                child: const Text('Close'),
-              ),
+              QuietButton('Close', onTap: () => Navigator.of(context).pop()),
             ]),
           ),
           Expanded(
