@@ -10,7 +10,6 @@ import '../ui/rows.dart';
 import 'money_parts.dart' show AmountBox;
 import 'page.dart';
 import 'records.dart' show gapCol;
-import 'take_payment.dart' show moneyText;
 
 // Settings > Company details, Payments and invoices, Rules and limits (components/admin/settings/ on the website).
 // Data: GET /api/app/settings. Each part saves only itself with POST /api/admin/settings; the rest stays as it is.
