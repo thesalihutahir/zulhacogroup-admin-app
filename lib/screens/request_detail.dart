@@ -9,6 +9,7 @@ import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
 import 'prices.dart' show PriceAsk, PriceAskState, SizeFields;
+import 'work.dart' show WarningBox, declinePrice;
 
 /// The files that can be added to a job (lib/constants.js ALLOWED_EXT).
 const kFileTypes = ['pdf', 'png', 'jpg', 'jpeg', 'svg', 'ai', 'psd', 'zip', 'docx'];
@@ -338,6 +339,10 @@ class _QuoteEditorState extends State<QuoteEditor> {
               Text(
                   'By ${q['createdByName']}${got > 0 ? '. Approved by $names' : ''}${q['status'] == 'sent' ? '. Waiting for the customer to accept' : ''}',
                   style: T.sm.copyWith(color: c.muted)),
+              if (q['declined'] is Map) ...[
+                const SizedBox(height: 16),
+                WarningBox('${q['declined']['by']} did not approve this price: ${q['declined']['reason']}'),
+              ],
               if (q['overrideNeed'] != null && q['overrideNeed'] != 'none') ...[
                 const SizedBox(height: 16),
                 Text(
@@ -371,6 +376,12 @@ class _QuoteEditorState extends State<QuoteEditor> {
                     ZButton('Approve price and send', icon: 'check', size: 'sm', onPressed: _busy
                         ? null
                         : () => _run('/api/admin/quotes', {'action': 'approve_send', 'quoteId': q['id']}, 'Approved.')),
+                  if (q['status'] == 'pending_approval' && _director)
+                    ZButton('Don’t approve', size: 'sm', variant: BtnVariant.soft, onPressed: _busy
+                        ? null
+                        : () async {
+                            if (await declinePrice(context, '${q['id']}', '${widget.d['ref'] ?? 'this job'}')) await widget.onDone();
+                          }),
                   if (q['status'] == 'accepted' && !hasOrder)
                     ZButton('Create order', size: 'sm', onPressed: _busy
                         ? null

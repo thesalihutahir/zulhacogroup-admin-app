@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/widgets.dart';
 import '../main.dart';
+import '../ui/forms.dart';
 import '../ui/kit.dart';
 import 'page.dart';
 import 'router.dart';
@@ -43,6 +44,18 @@ class WarningBox extends StatelessWidget {
 
 // ───────────────────────────── Approvals ─────────────────────────────
 
+/// A director says no to a price cut, with the reason: the quote goes back to whoever wrote it. True when it went through.
+Future<bool> declinePrice(BuildContext context, String id, String ref) async {
+  final reason = await promptSheet(context,
+      title: 'Why not this price for $ref?',
+      label: '',
+      message: 'The person who wrote the quote sees your reason and can change the price.',
+      confirmLabel: 'Don’t approve');
+  if (reason == null || !context.mounted) return false;
+  return act(context, () => ApiScope.read(context).post('/api/admin/quotes', {'action': 'decline_price', 'quoteId': id, 'reason': reason}),
+      done: 'Sent back.');
+}
+
 /// /admin/approvals: quotes waiting for this person's approval, oldest first.
 class ApprovalsPage extends StatefulWidget {
   const ApprovalsPage({super.key});
@@ -62,6 +75,11 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     if (ok) _page.currentState?.reload();
   }
 
+  Future<void> _decline(Map q) async {
+    final done = await declinePrice(context, '${q['id']}', '${q['ref']}');
+    if (done) _page.currentState?.reload();
+  }
+
   @override
   Widget build(BuildContext context) => DataPage(
         key: _page,
@@ -71,7 +89,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
           final c = C.of(context);
           final rows = List<Map>.from(d['items'] ?? const []);
           return [
-            const PageTitle('Approvals', sub: 'Quotes waiting for your approval, oldest first.'),
+            const PageTitle('Price cuts', sub: 'Quotes below the list price, waiting for a director.'),
             if (rows.isEmpty)
               ZCard(child: Text('Nothing is waiting for your approval.', style: T.base.copyWith(color: c.muted, height: 1.5)))
             else
@@ -101,7 +119,10 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
             ])),
             Text('${q['line'] ?? ''}', style: T.sm.copyWith(color: c.muted)),
           ]).tapped(q['canOpen'] == true ? () => openHref(context, '/admin/jobs/${q['requestId']}') : null),
-          Text('${q['total'] ?? ''}', style: T.lg.copyWith(fontWeight: FontWeight.w600, color: c.fg, fontFeatures: T.tabular)),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text('${q['total'] ?? ''}', style: T.lg.copyWith(fontWeight: FontWeight.w600, color: c.fg, fontFeatures: T.tabular)),
+            if ('${q['less'] ?? ''}'.isNotEmpty) Text('${q['less']}', style: T.sm.copyWith(color: toneColorsOf(context, 'warning').$2)),
+          ]),
         ]),
         const SizedBox(height: 12),
         for (var i = 0; i < items.length; i++)
@@ -116,7 +137,11 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
                 ])),
               ),
               const SizedBox(width: 12),
-              Text('${items[i]['amount']}', style: T.sm.copyWith(color: c.fg, fontFeatures: T.tabular)),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text('${items[i]['amount']}', style: T.sm.copyWith(color: c.fg, fontFeatures: T.tabular)),
+                if ('${items[i]['list'] ?? ''}'.isNotEmpty)
+                  Text('List price ${items[i]['list']}', style: T.xs.copyWith(color: c.muted, fontFeatures: T.tabular)),
+              ]),
             ]),
           ),
         if ('${q['notes'] ?? ''}'.isNotEmpty) ...[
@@ -126,11 +151,11 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
         if (q['override'] != null) ...[const SizedBox(height: 8), WarningBox('${q['override']}')],
         const SizedBox(height: 12),
         if (q['ok'] == true)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ZButton(q['completes'] == true ? 'Approve and send' : 'Approve',
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            ZButton(q['completes'] == true ? 'Approve and send' : 'Approve',
                 size: 'sm', icon: 'check', loading: _busy == '${q['id']}', onPressed: _busy != null ? null : () => _approve(q)),
-          )
+            ZButton('Don’t approve', size: 'sm', variant: BtnVariant.soft, onPressed: _busy != null ? null : () => _decline(q)),
+          ])
         else
           Text('${q['reason'] ?? ''}', style: T.sm.copyWith(color: c.muted)),
       ]),

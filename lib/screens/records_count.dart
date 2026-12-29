@@ -92,7 +92,7 @@ class CountTab extends StatelessWidget {
         Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
           mutedText(context,
               'Count everything in stock on 31 December (and any other time you want to check). The law asks for a signed year-end count where a company holds goods. Value is at the cost on each stock item.'),
-          ZButton('Start a count', icon: 'plus', size: 'sm', onPressed: stock.isEmpty ? null : () => _start(context)),
+          if (x.canEdit) ZButton('Start a count', icon: 'plus', size: 'sm', onPressed: stock.isEmpty ? null : () => _start(context)),
         ]),
         if (stock.isEmpty) mutedText(context, 'Add your stock items in Stock first.'),
         DataCards<Map>(

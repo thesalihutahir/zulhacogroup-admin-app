@@ -129,6 +129,7 @@ class RecordFiles extends StatefulWidget {
       required this.id,
       this.files = const [],
       this.attach,
+      this.mayEdit = true,
       this.title = 'Documents',
       this.label = 'Drop a receipt, invoice or agreement',
       this.hint = 'PDF or photo'});
@@ -138,6 +139,9 @@ class RecordFiles extends StatefulWidget {
   /// Default: POST /api/admin/records {action: attach, scope, id, path, name}.
   final Future<Map> Function(Api api, String path, String name)? attach;
   final String title, label, hint;
+
+  /// False: the files are listed, and none can be added.
+  final bool mayEdit;
   @override
   State<RecordFiles> createState() => _RecordFilesState();
 }
@@ -172,6 +176,7 @@ class _RecordFilesState extends State<RecordFiles> {
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
+    if (!widget.mayEdit && _list.isEmpty) return const SizedBox.shrink();
     return gapCol([
       Text(widget.title, style: T.sm.copyWith(color: c.muted)),
       for (final f in _list)
@@ -183,7 +188,7 @@ class _RecordFilesState extends State<RecordFiles> {
             Expanded(child: Text('${f['name']}', style: T.sm.copyWith(color: c.link, decoration: TextDecoration.underline, decorationColor: c.link))),
           ]),
         ),
-      ZDropzone(onTap: _take, disabled: _busy, label: widget.label, hint: widget.hint),
+      if (widget.mayEdit) ZDropzone(onTap: _take, disabled: _busy, label: widget.label, hint: widget.hint),
       if (_pct > 0) Text('Uploading $_pct%', style: T.sm.copyWith(color: c.muted)),
     ], 8);
   }
@@ -220,21 +225,21 @@ class _RecordsPageState extends State<RecordsPage> {
           final ctx = RecordsCtx(
             divisions: optsFrom(d['divisions']),
             today: '${d['today']}',
+            canEdit: d['canEdit'] != false,
             categories: [for (final x in List.from(d['categories'] ?? const [])) (value: '$x', label: '$x')],
             reload: reload,
             go: (q) => go({'tab': tab, ...q}),
           );
           return [
-            PageTitle('Company records',
+            PageTitle('Bills, loans and assets',
                 // Money in cash is on the cash book of the month.
                 action: const ['assets', 'loans', 'bills', 'owners'].contains(tab)
                     ? paperRound(
                         context,
-                        title: '${List<Map>.from(d['tabs'] ?? const []).where((t) => t['id'] == tab).firstOrNull?['label'] ?? 'Company records'}',
+                        title: '${List<Map>.from(d['tabs'] ?? const []).where((t) => t['id'] == tab).firstOrNull?['label'] ?? 'Bills, loans and assets'}',
                         href: '/api/papers/list/$tab')
                     : null,
-                sub: 'What the company owns and owes, and every naira between the bank, cash and the owners. Each entry here also '
-                    'goes into the ledger.'),
+                sub: 'Everything here also goes into the books.'),
             Align(
               alignment: Alignment.centerLeft,
               child: Segmented(
@@ -259,9 +264,12 @@ class _RecordsPageState extends State<RecordsPage> {
 
 /// What every tab needs from the page.
 class RecordsCtx {
-  const RecordsCtx({required this.divisions, required this.today, required this.categories, required this.reload, required this.go});
+  const RecordsCtx({required this.divisions, required this.today, this.canEdit = true, required this.categories, required this.reload, required this.go});
   final List<Opt> divisions, categories;
   final String today;
+
+  /// False for someone who may only read this tab (the CEO): nothing to add, change or attach. The website refuses it too.
+  final bool canEdit;
   final Future<void> Function() reload;
   final void Function(Map<String, String> q) go;
   String divisionLabel(dynamic v) => divisions.where((d) => d.value == '$v').firstOrNull?.label ?? '${v ?? ''}';
@@ -400,13 +408,17 @@ class AssetsTab extends StatelessWidget {
                     '${a['status'] == 'sold' ? 'Sold on ${a['disposedOn']} for ${nn(disposal['proceeds'])}' : 'Written off on ${a['disposedOn']}'}'
                     '${'${disposal['reason'] ?? ''}'.isNotEmpty ? ': ${disposal['reason']}' : ''}',
                     style: T.sm.copyWith(color: C.of(ctx).fg)),
-              Field(label: 'Name', child: ZInput(controller: f.t('name'))),
-              Field(label: 'Serial number', child: ZInput(controller: f.t('serial'))),
-              Field(label: 'Where it is kept', child: ZInput(controller: f.t('location'))),
-              Field(label: 'Notes', child: ZInput(controller: f.t('notes'), lines: 2)),
-              RecordFiles(scope: 'asset', id: '${a['id']}', files: List.from(a['files'] ?? const [])),
+              if (x.canEdit) ...[
+                Field(label: 'Name', child: ZInput(controller: f.t('name'))),
+                Field(label: 'Serial number', child: ZInput(controller: f.t('serial'))),
+                Field(label: 'Where it is kept', child: ZInput(controller: f.t('location'))),
+                Field(label: 'Notes', child: ZInput(controller: f.t('notes'), lines: 2)),
+              ] else
+                for (final (k, l) in const [('serial', 'Serial number'), ('location', 'Where it is kept'), ('notes', 'Notes')])
+                  if ('${a[k] ?? ''}'.isNotEmpty) Text('$l: ${a[k]}', style: T.sm.copyWith(color: C.of(ctx).fg)),
+              RecordFiles(scope: 'asset', id: '${a['id']}', files: List.from(a['files'] ?? const []), mayEdit: x.canEdit),
             ]),
-        footer: (ctx) => [
+        footer: !x.canEdit ? null : (ctx) => [
               if (inUse) ZButton('Sell or write off', size: 'sm', variant: BtnVariant.soft, onPressed: () => _dispose(ctx, a)),
               if (inUse && a['loanId'] == null && ((a['depreciatedKobo'] ?? 0) as num) == 0)
                 ZButton('Remove', size: 'sm', variant: BtnVariant.danger, onPressed: () async {
@@ -448,7 +460,7 @@ class AssetsTab extends StatelessWidget {
       Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
         mutedText(context,
             'Every machine, computer and solar kit the company owns. Its value falls a little each month (depreciation), posted automatically when the month\'s books are prepared.'),
-        ZButton('Add an asset', icon: 'plus', size: 'sm', onPressed: () => _add(context)),
+        if (x.canEdit) ZButton('Add an asset', icon: 'plus', size: 'sm', onPressed: () => _add(context)),
       ]),
       DataCards<Map>(
         rows: assets,

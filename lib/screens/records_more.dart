@@ -216,10 +216,10 @@ class LoansTab extends StatelessWidget {
                   Text('${p['date']}: ${nn(p['amount'])}${'${p['reference'] ?? ''}'.isNotEmpty ? ' · ${p['reference']}' : ''} · ${p['by'] ?? ''}',
                       style: T.sm.copyWith(color: c.fg)),
               ], 4),
-            RecordFiles(scope: 'loan', id: '${l['id']}', files: List.from(l['files'] ?? const [])),
+            RecordFiles(scope: 'loan', id: '${l['id']}', files: List.from(l['files'] ?? const []), mayEdit: x.canEdit),
           ]);
         },
-        footer: l['status'] == 'active' ? (ctx) => [ZButton('Record a payment', size: 'sm', onPressed: () => _pay(ctx, l))] : null);
+        footer: x.canEdit && l['status'] == 'active' ? (ctx) => [ZButton('Record a payment', size: 'sm', onPressed: () => _pay(ctx, l))] : null);
   }
 
   @override
@@ -227,7 +227,7 @@ class LoansTab extends StatelessWidget {
         Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
           mutedText(context,
               'Each Murabaha or loan: the agreed price, the instalments and what is left. A Murabaha adds its items to the asset register and a charge to the Governance registers, and its profit becomes a cost month by month.'),
-          ZButton('Record financing', icon: 'plus', size: 'sm', onPressed: () => _new(context)),
+          if (x.canEdit) ZButton('Record financing', icon: 'plus', size: 'sm', onPressed: () => _new(context)),
         ]),
         DataCards<Map>(
           rows: loans,
@@ -365,10 +365,10 @@ class _BillsTabState extends State<BillsTab> {
             for (final p in List<Map>.from(b['payments'] ?? const []))
               Text('Paid ${nn(p['amount'])} on ${p['date']}${'${p['reference'] ?? ''}'.isNotEmpty ? ' · ${p['reference']}' : ''} · ${p['by'] ?? ''}',
                   style: T.sm.copyWith(color: c.fg)),
-            RecordFiles(scope: 'bill', id: '${b['id']}', files: List.from(b['files'] ?? const [])),
+            RecordFiles(scope: 'bill', id: '${b['id']}', files: List.from(b['files'] ?? const []), mayEdit: x.canEdit),
           ]);
         },
-        footer: open
+        footer: open && x.canEdit
             ? (ctx) => [
                   if (((num.tryParse('${b['paid'] ?? 0}') ?? 0)) == 0)
                     ZButton('Cancel the bill', size: 'sm', variant: BtnVariant.danger, onPressed: () async {
@@ -399,7 +399,7 @@ class _BillsTabState extends State<BillsTab> {
           for (final (v, l) in const [('open', 'Not paid'), ('all', 'All bills')])
             ZButton(l, size: 'sm', variant: _show == v ? BtnVariant.primary : BtnVariant.soft, onPressed: () => setState(() => _show = v)),
         ]),
-        ZButton('Record a bill', icon: 'plus', size: 'sm', onPressed: _new),
+        if (x.canEdit) ZButton('Record a bill', icon: 'plus', size: 'sm', onPressed: _new),
       ]),
       mutedText(context,
           'A bill is recorded when the supplier or outside printer does the work, even if you pay later, so what the company owes is always visible.'),

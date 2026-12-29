@@ -10,6 +10,8 @@ import 'core/theme.dart';
 import 'screens/lock_screen.dart';
 import 'screens/shell.dart';
 import 'screens/sign_in.dart';
+import 'core/widgets.dart';
+import 'ui/kit.dart';
 import 'ui/motion.dart';
 
 void main() {
@@ -54,7 +56,7 @@ class _Gate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final api = ApiScope.of(context);
-    if (api.minBuild > 0 && appBuild > 0 && appBuild < api.minBuild) return const _UpdateNeeded();
+    if (api.minBuild > 0 && appBuild > 0 && appBuild < api.minBuild) return const UpdateNeeded({super.key});
     final screen = switch (api.state) {
       AuthState.loading => const Scaffold(body: Center(child: CircularProgressIndicator())),
       AuthState.signedOut => const LoginScreen(),
@@ -76,18 +78,28 @@ class _Gate extends StatelessWidget {
   }
 }
 
-class _UpdateNeeded extends StatelessWidget {
-  const _UpdateNeeded();
+/// Where every build of the app is, newest first.
+const buildsPage = 'https://github.com/thesalihutahir/zulhacogroup-admin-app/releases';
+
+class UpdateNeeded extends StatelessWidget {
+  const UpdateNeeded({super.key});
   @override
-  Widget build(BuildContext context) => const Scaffold(
-        body: Center(
-          child: Padding(
-            padding: EdgeInsets.all(32),
-            child: Text(
-              'This version of the app is out of date. Ask your administrator for the new APK and install it over this one.',
-              textAlign: TextAlign.center,
-            ),
-          ),
+  Widget build(BuildContext context) {
+    final c = C.of(context);
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('Please update the app', textAlign: TextAlign.center, style: T.lg.copyWith(fontWeight: FontWeight.w600, color: c.fg)),
+            const SizedBox(height: 8),
+            Text('This version is out of date. Download the newest build and install it over this one.',
+                textAlign: TextAlign.center, style: T.base.copyWith(color: c.muted, height: 1.5)),
+            const SizedBox(height: 24),
+            ZButton('Download the new version', icon: 'download', onPressed: () => openExternal(buildsPage)),
+          ]),
         ),
-      );
+      ),
+    );
+  }
 }
