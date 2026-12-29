@@ -290,8 +290,9 @@ class ZButton extends StatelessWidget {
 /// Round icon button: a 44px white circle with a soft shadow ([filled]), or a bare icon.
 class RoundButton extends StatelessWidget {
   const RoundButton(this.icon,
-      {super.key, required this.label, this.onTap, this.badge = 0, this.size = 44, this.filled = false, this.primary = false});
+      {super.key, required this.label, this.onTap, this.badge = 0, this.size = 44, this.filled = false, this.primary = false, this.tint});
   final String icon, label;
+  final Color? tint; // the icon's own colour
   final VoidCallback? onTap;
   final int badge;
   final double size;
@@ -321,7 +322,7 @@ class RoundButton extends StatelessWidget {
               width: size,
               height: size,
               child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-                ZIcon(icon, size: 20, color: primary ? c.onPrimary : (onTap == null ? c.muted : c.fg)),
+                ZIcon(icon, size: 20, color: primary ? c.onPrimary : (onTap == null ? c.muted : tint ?? c.fg)),
                 if (badge > 0) Positioned(top: 2, right: 0, child: Pop(key: ValueKey(badge), child: CountBubble(badge))),
               ]),
             ),

@@ -1,127 +1,591 @@
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/api.dart';
-import '../core/format.dart';
+import '../core/live.dart';
 import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
-import '../ui/rows.dart';
-import 'books.dart' show saveDownload;
-import 'mail_design.dart';
+import '../ui/motion.dart';
+import 'mail_parts.dart';
 import 'page.dart';
 import 'router.dart';
 
+const mailTitles = {'mine': 'My Inbox', 'company': 'Company Inbox', 'all': 'All email'};
+const _icons = {'drafts': 'draft', 'later': 'later', 'starred': 'star', 'snoozed': 'snooze', 'open': 'hand', 'helping': 'person', 'spam': 'spam', 'bin': 'trash', 'sent': 'send', 'done': 'done'};
 const _empty = {
   'inbox': ('No email waiting', 'New email shows here as it arrives.'),
+  'open': ('Everything is being answered', 'Emails nobody has taken yet show here.'),
+  'helping': ('Nothing for you to answer', 'Emails you take, or are given, show here.'),
+  'starred': ('No stars yet', 'Star an email to find it here again.'),
+  'snoozed': ('Nothing hidden', 'Emails you hide until later wait here.'),
+  'drafts': ('No drafts', 'Emails you have not finished are kept here.'),
+  'later': ('Nothing waiting to go', 'Emails you send later wait here.'),
   'sent': ('Nothing sent yet', 'Emails sent from here are kept in this list.'),
   'done': ('Nothing here yet', 'Emails you have finished with move here.'),
+  'spam': ('No spam', 'Emails stay here for 30 days, then they are deleted.'),
   'bin': ('The bin is empty', 'Emails stay in the bin for 30 days, then they are deleted.'),
 };
+const _did = {
+  'done': 'moved to Done',
+  'bin': 'moved to the bin',
+  'unread': 'marked as not read',
+  'read': 'marked as read',
+  'star': 'starred',
+  'inbox': 'moved to the inbox',
+  'spam': 'moved to spam',
+  'snooze': 'hidden until then',
+};
+int _n(Object? v) => (v as num?)?.toInt() ?? 0;
 
-/// /admin/mail (MailList.jsx): the conversations of one or all of the person's company addresses.
-/// Data: GET /api/app/mail.
+/// /admin/mail (MailHome.jsx): My Inbox, and Company Inbox for those who may use a shared address.
+/// Data: GET /api/app/mail?home=1.
 class MailPage extends StatefulWidget {
-  const MailPage({super.key, this.box, this.view});
-  final String? box, view;
+  const MailPage({super.key});
   @override
   State<MailPage> createState() => _MailPageState();
 }
 
 class _MailPageState extends State<MailPage> {
   final _page = GlobalKey<DataPageState>();
-  late String _box = widget.box ?? 'all', _view = widget.view ?? 'inbox';
-  String _q = '';
-
-  String get _asked => '$_box/$_view';
-
-  Future<Map<String, dynamic>> _load(BuildContext ctx) async {
-    final api = ApiScope.read(ctx);
-    while (true) {
-      final asked = _asked;
-      final r = Map<String, dynamic>.from(await api.get('/api/app/mail', {'box': _box, 'view': _view}) as Map);
-      if (asked == _asked || !mounted) return {...r, 'asked': asked}; // another list was chosen while this one loaded
-    }
-  }
-
-  void _go(String box, String view) {
-    setState(() => (_box = box, _view = view, _q = ''));
-    _page.currentState?.reload();
-  }
-
   Future<void> _open(String href) async {
     await openHref(context, href);
-    if (mounted) _page.currentState?.reload();
+    if (mounted) unawaited(_page.currentState?.reload());
   }
 
   @override
   Widget build(BuildContext context) => DataPage(
         key: _page,
         path: '/admin/mail',
-        load: _load,
+        load: (ctx) async => Map<String, dynamic>.from(await ApiScope.read(ctx).get('/api/app/mail', {'home': '1'}) as Map),
         builder: (context, d, reload) {
-          final c = C.of(context);
-          final boxes = List<Map>.from(d['boxes'] ?? const []), items = List<Map>.from(d['items'] ?? const []);
-          final q = _q.trim().toLowerCase();
-          final shown = [
-            for (final m in items)
-              if (q.isEmpty || '${m['who']} ${m['email']} ${m['subject']} ${m['preview']}'.toLowerCase().contains(q)) m,
-          ];
-          final none = _empty[_view] ?? _empty['inbox']!;
+          final mine = d['mine'] as Map?, company = d['company'] as Map?, claims = List<Map>.from(d['claims'] ?? const []);
+          final any = mine != null || company != null;
           return [
-            PageHeader(
-              title: 'Email',
-              tools: const ['search', 'bell'],
-              action: boxes.isEmpty
-                  ? null
-                  : ZButton('New email', icon: 'edit', onPressed: () => _open('/admin/mail/new${_box == 'all' ? '' : '?box=$_box'}')),
-            ),
-            if ((d['claims'] as List? ?? const []).isNotEmpty) _ConnectOwn(List<Map>.from(d['claims']), done: (b) => _go(b, 'inbox')),
-            if (d['noOwn'] == true && boxes.isNotEmpty)
-              Text('You have no address of your own yet. The CEO can add one on your page under Settings, Staff.', style: T.sm.copyWith(color: c.muted)),
-            if (boxes.isEmpty)
-              const EmptyState(icon: 'mail', title: 'No address yet', body: 'None of the company’s addresses is yours to use. Ask the CEO.')
-            else ...[
-              if (boxes.length > 1)
-                Segmented(
-                  items: [('all', 'All'), for (final b in boxes) ('${b['id']}', '${b['label']}')],
-                  current: _box,
-                  badges: {'all': (d['unread'] as num?)?.toInt() ?? 0, for (final b in boxes) '${b['id']}': (b['unread'] as num?)?.toInt() ?? 0},
-                  onChanged: (b) => _go(b, _view),
-                ),
-              Wrap(spacing: 4, children: [
-                for (final v in List<Map>.from(d['views'] ?? const []))
-                  Semantics(
-                    selected: v['id'] == _view,
-                    child: TextButton(
-                      style: TextButton.styleFrom(minimumSize: const Size(44, 44), padding: const EdgeInsets.symmetric(horizontal: 8)),
-                      onPressed: () => _go(_box, '${v['id']}'),
-                      child: Text('${v['label']}',
-                          style: T.base.copyWith(
-                              fontWeight: v['id'] == _view ? FontWeight.w600 : FontWeight.w400, color: v['id'] == _view ? c.fg : c.muted)),
-                    ),
-                  ),
-              ]),
-              if (d['asked'] != _asked)
-                const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
-              else ...[
-                if (items.length > 5) ZSearchField(key: ValueKey(_asked), pill: true, hint: 'Name, address or words', onChanged: (v) => setState(() => _q = v)),
-                if (shown.isEmpty)
-                  EmptyState(icon: 'mail', title: q.isEmpty ? none.$1 : 'Nothing found', body: q.isEmpty ? none.$2 : 'Try another name or word.')
-                else
-                  Items(children: [
-                    for (final m in shown) _Row(m, box: _box == 'all' && boxes.length > 1, sent: _view == 'sent', onTap: () => _open('${m['href']}')),
-                  ]),
+            PageHeader(title: 'Email', actions: [
+              if (any) ...[
+                RoundButton('find', label: 'Search all email', filled: true, onTap: () => _open('/admin/mail/all')),
+                RoundButton('edit', label: 'New email', primary: true, onTap: () => _open('/admin/mail/new')),
               ],
-            ],
+            ]),
+            if (claims.isNotEmpty) _ConnectOwn(claims, done: (_) => reload()),
+            if (!any && claims.isEmpty)
+              const EmptyState(icon: 'mail', title: 'No address yet', body: 'You have no company email yet. The CEO can add one on your page under Settings, Staff.'),
+            if (any && d['noOwn'] == true)
+              Text('You have no address of your own yet. The CEO can add one on your page under Settings, Staff.', style: T.sm.copyWith(color: C.of(context).muted)),
+            if (mine != null) _MineCard(mine, onTap: () => _open('/admin/mail/mine')),
+            if (company != null) _CompanyCard(company, onTap: () => _open('/admin/mail/company')),
           ];
         },
       );
+}
+
+class _InboxCard extends StatelessWidget {
+  const _InboxCard({required this.icon, required this.title, required this.sub, required this.n, required this.say, required this.rows, required this.onTap, this.dark = false});
+  final String icon, title, sub, say;
+  final int n;
+  final bool dark; // the charcoal card
+  final List<Widget> rows;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = C.of(context), fg = dark ? Colors.white : c.fg, soft = dark ? Colors.white.withValues(alpha: .7) : c.muted;
+    final line = dark ? Colors.white.withValues(alpha: .12) : c.line.withValues(alpha: .7);
+    return ZCard(
+      radius: 28,
+      color: dark ? (c.dark ? const Color(0xFF262626) : const Color(0xFF1C1C1C)) : null,
+      padding: const EdgeInsets.all(22),
+      onTap: onTap,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 48,
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: dark ? Colors.white.withValues(alpha: .1) : c.tint, borderRadius: BorderRadius.circular(16)),
+            child: ZIcon(icon, size: 28, color: dark ? const Color(0xFF7BA6C2) : c.link),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: T.x3.copyWith(height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -.7, color: fg)),
+              const SizedBox(height: 2),
+              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.sm.copyWith(fontSize: 13, color: soft)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 22),
+        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+          Text(n > 98 ? '99+' : '$n', style: T.figure.copyWith(fontSize: 44, height: 1, color: fg)),
+          const SizedBox(width: 10),
+          Expanded(child: Text(say, style: T.base.copyWith(fontSize: 15, color: soft))),
+        ]),
+        const SizedBox(height: 18),
+        for (final (i, r) in rows.indexed)
+          Container(
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: line))),
+            padding: EdgeInsets.only(top: 11, bottom: i == rows.length - 1 ? 0 : 11),
+            child: r,
+          ),
+      ]),
+    );
+  }
+}
+
+class _MineCard extends StatelessWidget {
+  const _MineCard(this.d, {required this.onTap});
+  final Map d;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final soft = T.sm.copyWith(fontSize: 13, color: Colors.white.withValues(alpha: .7)), items = List<Map>.from(d['items'] ?? const []);
+    return _InboxCard(icon: 'person', title: 'My Inbox', sub: '${d['address']}', n: _n(d['unread']), say: 'not read', dark: true, onTap: onTap, rows: [
+      for (final m in items)
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${m['who']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.base.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white)),
+              Text('${m['subject']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: soft),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          Text(shortWhen(_n(m['at'])), style: soft),
+        ]),
+      if (items.isEmpty) Text('New email shows here.', style: soft),
+    ]);
+  }
+}
+
+class _CompanyCard extends StatelessWidget {
+  const _CompanyCard(this.d, {required this.onTap});
+  final Map d;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = C.of(context), boxes = List<Map>.from(d['boxes'] ?? const []), rest = boxes.length - 4, open = _n(d['open']);
+    final soft = T.sm.copyWith(fontSize: 13, color: c.muted);
+    return _InboxCard(
+      icon: 'buildings',
+      title: 'Company Inbox',
+      sub: boxes.length == 1 ? '${boxes.first['address']}' : '${boxes.length} addresses you can open',
+      n: _n(d['unread']),
+      say: 'not read${open > 0 ? ', $open with nobody answering yet' : ''}',
+      onTap: onTap,
+      rows: [
+        for (final b in boxes.take(rest == 1 ? 5 : 4))
+          Row(children: [
+            Expanded(
+              child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: '${b['label']}', style: T.base.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: c.fg)),
+                    TextSpan(text: '  ${b['about'] ?? ''}', style: soft),
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis),
+            ),
+            const SizedBox(width: 10),
+            _n(b['unread']) > 0 ? _Num(_n(b['unread'])) : Text('All read', style: soft),
+          ]),
+        if (rest > 1) Text('and $rest more', style: soft.copyWith(fontWeight: FontWeight.w500, color: c.link)),
+      ],
+    );
+  }
+}
+
+class _Num extends StatelessWidget {
+  const _Num(this.n);
+  final int n;
+  @override
+  Widget build(BuildContext context) {
+    final c = C.of(context);
+    return Container(
+      constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: c.link, borderRadius: BorderRadius.circular(99)),
+      child: Text(n > 98 ? '99+' : '$n', textAlign: TextAlign.center, style: T.xs.copyWith(fontSize: 12, height: 1.1, fontWeight: FontWeight.w600, color: c.card)),
+    );
+  }
+}
+
+/// /admin/mail/mine, /company and /all (MailApp.jsx): one inbox with its folders. Tapping a picture, or holding a row,
+/// chooses several. Data: GET /api/app/mail?scope=…
+class MailListPage extends StatefulWidget {
+  const MailListPage({super.key, required this.scope, this.box = 'all', this.view = 'inbox', this.q = ''});
+  final String scope, box, view, q;
+  @override
+  State<MailListPage> createState() => _MailListPageState();
+}
+
+class _MailListPageState extends State<MailListPage> {
+  final _page = GlobalKey<DataPageState>();
+  late String _box = widget.box, _view = widget.view, _q = widget.q, _filter = '';
+  late final _words = TextEditingController(text: widget.q);
+  late bool _finding = widget.scope == 'all' || widget.q.isNotEmpty;
+  Set<String>? _picked; // null: not choosing
+  var _older = <Map>[]; // older pages, loaded while scrolling
+  int? _next;
+  bool _more = false, _loading = false, _busy = false;
+
+  String get _asked => '$_box|$_view|$_q|$_filter';
+  String _key(Map m) => '${m['box']}/${m['id']}';
+
+  @override
+  void dispose() {
+    _words.dispose();
+    super.dispose();
+  }
+
+  Map<String, String> _query([int? before]) => {
+        'scope': widget.scope,
+        'box': _box,
+        'view': _view,
+        if (_q.isNotEmpty) 'q': _q,
+        if (_filter.isNotEmpty) 'filter': _filter,
+        if (before != null) 'before': '$before',
+      };
+
+  Future<Map<String, dynamic>> _load(BuildContext ctx) async {
+    final api = ApiScope.read(ctx);
+    while (true) {
+      final asked = _asked;
+      final r = Map<String, dynamic>.from(await api.get('/api/app/mail', _query()) as Map);
+      // Another list was chosen while this one loaded.
+      if (asked != _asked && mounted) continue;
+      if (_older.isEmpty) _next = (r['next'] as num?)?.toInt();
+      return {...r, 'asked': asked};
+    }
+  }
+
+  void _go({String? box, String? view, String? q, String? filter}) {
+    setState(() {
+      _box = box ?? _box;
+      _view = view ?? _view;
+      _q = q ?? _q;
+      _filter = filter ?? _filter;
+      _older = [];
+      _next = null;
+      _picked = null;
+    });
+    if (_words.text != _q) _words.text = _q;
+    _page.currentState?.reload();
+  }
+
+  Future<void> _seenEnd() async {
+    final before = _next, asked = _asked;
+    if (before == null || _loading) return;
+    _loading = true;
+    try {
+      final r = await ApiScope.read(context).get('/api/app/mail', _query(before)) as Map;
+      if (mounted && asked == _asked) {
+        setState(() {
+          _older = [..._older, ...List<Map>.from(r['items'] ?? const [])];
+          _next = (r['next'] as num?)?.toInt();
+          _more = !_more; // a new end of the list, to be seen again
+        });
+      }
+    } catch (_) {/* tried again when the end is seen again */}
+    _loading = false;
+  }
+
+  Future<void> _open(String href) async {
+    await openHref(context, href);
+    if (!mounted) return;
+    setState(() => _older = []); // what was done to one of them shows at once
+    unawaited(_page.currentState?.reload());
+  }
+
+  void _pick(Map m) => setState(() {
+        final s = {...?_picked};
+        if (!s.remove(_key(m))) s.add(_key(m));
+        _picked = s.isEmpty && _picked == null ? null : s;
+      });
+
+  Future<void> _several(List<Map> items, String action, {int? until}) async {
+    final chosen = [for (final m in items) if (_picked!.contains(_key(m))) m];
+    if (chosen.isEmpty || _busy) return;
+    setState(() => _busy = true);
+    final api = ApiScope.read(context);
+    int? moved;
+    await act(context, () async {
+      final r = await api.post('/api/admin/mail', {
+        'action': action,
+        'until': ?until,
+        'items': [for (final m in chosen) {'box': m['box'], 'id': m['id']}],
+      });
+      moved = _n(r['moved']);
+    });
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (moved == null) return;
+    toast(context, '$moved ${moved == 1 ? 'email' : 'emails'} ${_did[action]}.');
+    setState(() {
+      _picked = null;
+      _older = [];
+    });
+    liveChanges.add((what: const {'inbox'}, mine: true)); // the number in the menu
+    await _page.currentState?.reload();
+  }
+
+  Widget _choosing(List<Map> items) {
+    final c = C.of(context), n = _picked!.length, on = n > 0 && !_busy;
+    Widget b(String icon, String label, VoidCallback f) => Padding(padding: const EdgeInsets.only(left: 8), child: RoundButton(icon, label: label, filled: true, onTap: on ? f : null));
+    return Row(children: [
+      RoundButton('cross', label: 'Stop choosing', filled: true, onTap: () => setState(() => _picked = null)),
+      const SizedBox(width: 10),
+      Expanded(child: Semantics(label: '$n chosen', excludeSemantics: true, child: Text('$n chosen', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.section.copyWith(color: c.fg)))),
+      b('done', 'Done', () => _several(items, 'done')),
+      b('trash', 'Delete', () => _several(items, 'bin')),
+      Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: RoundButton('dots', label: 'More', filled: true, onTap: () => showMenuSheet(context, title: '$n chosen', items: [
+              (label: 'Choose all in this list', icon: 'check', danger: false, onTap: () => setState(() => _picked = {for (final m in items) _key(m)})),
+              if (on) ...[
+                (label: 'Hide until later', icon: 'snooze', danger: false, onTap: () async {
+                  final at = await pickLater(context, title: 'Hide until', confirm: 'Hide them');
+                  if (at != null && mounted) await _several(items, 'snooze', until: at);
+                }),
+                (label: 'Mark as not read', icon: 'mail', danger: false, onTap: () => _several(items, 'unread')),
+                (label: 'Mark as read', icon: 'opened', danger: false, onTap: () => _several(items, 'read')),
+                (label: 'Star', icon: 'star', danger: false, onTap: () => _several(items, 'star')),
+                (label: 'Move to inbox', icon: 'tray', danger: false, onTap: () => _several(items, 'inbox')),
+                (label: 'This is spam', icon: 'spam', danger: false, onTap: () => _several(items, 'spam')),
+              ],
+            ])),
+      ),
+    ]);
+  }
+
+  void _show() => showMenuSheet(context, title: 'Show', items: [
+        for (final (id, label, icon) in const [('', 'All', 'mail'), ('unread', 'Not read', 'opened'), ('files', 'With files', 'paperclip')])
+          (label: label, icon: id == _filter ? 'tick' : icon, danger: false, onTap: () => _go(filter: id)),
+        null,
+        (label: 'Choose several', icon: 'done', danger: false, onTap: () => setState(() => _picked = {})),
+      ]);
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: _picked == null,
+        onPopInvokedWithResult: (gone, _) => gone ? null : setState(() => _picked = null),
+        child: Stack(children: [
+          Positioned.fill(child: _list()),
+          if (_picked == null)
+            Positioned(
+              right: 20,
+              bottom: 0,
+              child: SafeArea(
+                minimum: const EdgeInsets.only(bottom: 24),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(99), boxShadow: C.of(context).shadowMd),
+                  child: ZButton('New email',
+                      icon: 'edit', size: 'lg', onPressed: () => _open('/admin/mail/new?${Uri(queryParameters: {'scope': widget.scope, if (_box != 'all') 'box': _box}).query}')),
+                ),
+              ),
+            ),
+        ]),
+      );
+
+  Widget _list() => DataPage(
+        key: _page,
+        path: '/admin/mail/${widget.scope}',
+        load: _load,
+        builder: (context, d, reload) {
+          final boxes = List<Map>.from(d['boxes'] ?? const []), counts = d['counts'] as Map? ?? const {};
+          final first = List<Map>.from(d['items'] ?? const []), have = {for (final m in first) _key(m)};
+          final items = [...first, for (final m in _older) if (!have.contains(_key(m))) m];
+          final written = _view == 'drafts' || _view == 'later', all = widget.scope == 'all';
+          final say = _q.isNotEmpty
+              ? ('Nothing found', 'Try another name or word.')
+              : _filter.isNotEmpty
+                  ? ('Nothing here', 'No email in this list fits.')
+                  : _empty[_view] ?? _empty['inbox']!;
+          return [
+            if (_picked != null)
+              _choosing(items)
+            else
+              PageHeader(
+                title: mailTitles[widget.scope]!,
+                sub: widget.scope == 'mine' ? '${boxes.firstOrNull?['address'] ?? ''}' : widget.scope == 'company' ? 'The addresses you can open' : 'Both inboxes',
+                actions: [
+                  RoundButton('find', label: 'Search', filled: true, onTap: () => setState(() => _finding = !_finding)),
+                  RoundButton('filter', label: 'Show', filled: true, onTap: _show),
+                ],
+              ),
+            if (_finding && _picked == null)
+              ZSearchField(
+                pill: true,
+                autofocus: _q.isEmpty,
+                controller: _words,
+                hint: 'Search ${all ? 'all email' : mailTitles[widget.scope]}',
+                onChanged: (v) => v.isEmpty && _q.isNotEmpty ? _go(q: '') : null,
+                onSubmitted: (v) => _go(q: v.trim(), view: 'inbox'),
+              ),
+            if (widget.scope != 'mine' && boxes.length > 1)
+              Segmented(
+                items: [('all', 'All'), for (final b in boxes) ('${b['id']}', b['own'] == true ? 'My Inbox' : '${b['label']}')],
+                current: _box,
+                badges: {'all': _n(counts['inbox']), for (final b in boxes) '${b['id']}': _n(b['unread'])},
+                onChanged: (b) => _go(box: b),
+              ),
+            if (!all)
+              Segmented(
+                items: [for (final v in List<Map>.from(d['views'] ?? const [])) ('${v['id']}', '${v['label']}')],
+                current: _q.isEmpty ? _view : '',
+                badges: {for (final v in counts.entries) '${v.key}': _n(v.value)},
+                onChanged: (v) => _go(view: v, q: '', filter: ''),
+              ),
+            if (d['asked'] != _asked)
+              const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+            else if (items.isEmpty)
+              EmptyState(icon: _icons[_view] ?? 'mail', title: say.$1, body: say.$2)
+            else
+              ZCard(padding: const EdgeInsets.all(6), child: _rows(items, written, widget.scope != 'mine' && (_box == 'all' || all))),
+            if (d['asked'] == _asked && _next != null && _q.isEmpty) _End(key: ValueKey('$_asked $_more'), onSeen: _seenEnd),
+            const SizedBox(height: 64), // clear of the button
+          ];
+        },
+      );
+
+  Widget _rows(List<Map> items, bool written, bool boxed) {
+    var day = '';
+    final out = <Widget>[];
+    for (final m in items) {
+      final at = _n(m['at']), label = written || _q.isNotEmpty || _view == 'snoozed' ? '' : dayLabel(at);
+      if (label.isNotEmpty && label != day) {
+        day = label;
+        out.add(Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+          child: Text(label, style: T.sm.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: C.of(context).muted)),
+        ));
+      }
+      out.add(_Row(
+        m,
+        key: ValueKey(_key(m)),
+        when: written || _view == 'snoozed' ? '${m['when']}' : shortWhen(at),
+        boxed: boxed,
+        picked: _picked?.contains(_key(m)) ?? false,
+        onPick: m['draft'] == true ? null : () => _pick(m),
+        onTap: () => _picked != null && m['draft'] != true ? _pick(m) : _open('${m['href']}'),
+      ));
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: out);
+  }
+}
+
+/// The end of the list. It is only made when it comes near the screen: time for the older emails.
+class _End extends StatefulWidget {
+  const _End({super.key, required this.onSeen});
+  final VoidCallback onSeen;
+  @override
+  State<_End> createState() => _EndState();
+}
+
+class _EndState extends State<_End> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? widget.onSeen() : null);
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(height: 52, child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))));
+}
+
+class _Row extends StatelessWidget {
+  const _Row(this.m, {super.key, required this.when, required this.boxed, required this.picked, required this.onPick, required this.onTap});
+  final Map m;
+  final String when;
+  final bool boxed, picked;
+  final VoidCallback? onPick;
+  final VoidCallback onTap;
+  static String _first(Object? name) => '$name'.split(' ').first;
+  @override
+  Widget build(BuildContext context) {
+    final c = C.of(context), fresh = m['unread'] == true, small = T.sm.copyWith(fontSize: 13, height: 1.375, color: c.muted);
+    final helper = m['helper'] as Map?, answered = '${m['answered'] ?? ''}', open = m['open'] == true, name = '${m['who']}'.replaceFirst(RegExp('^To '), '');
+    Widget line(String s, TextStyle st) => Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: st);
+    Widget said(Widget mark, String s, Color col) =>
+        Row(mainAxisSize: MainAxisSize.min, children: [mark, const SizedBox(width: 6), Flexible(child: line(s, small.copyWith(fontSize: 12.5, fontWeight: FontWeight.w500, color: col)))]);
+    final good = toneColorsOf(context, 'success').$2, wait = toneColorsOf(context, 'warning').$2;
+    return AnimatedContainer(
+      duration: Motion.of(context, 160),
+      decoration: BoxDecoration(color: picked ? toneColorsOf(context, 'info').$1 : c.card.withValues(alpha: 0), borderRadius: BorderRadius.circular(16)),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          onLongPress: onPick,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Semantics(
+                button: onPick != null,
+                selected: picked,
+                label: onPick == null ? null : 'Choose the email from $name',
+                excludeSemantics: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onPick,
+                  child: picked
+                      ? Pop(
+                          key: const ValueKey('picked'),
+                          child: Container(
+                            width: 42,
+                            height: 42,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(shape: BoxShape.circle, color: c.link),
+                            child: ZIcon('tick', size: 18, color: c.card),
+                          ))
+                      : Avatar(name: name, size: 42),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(child: line('${m['who']}', T.base.copyWith(fontSize: 15, height: 1.3, fontWeight: fresh ? FontWeight.w700 : FontWeight.w500, color: c.fg))),
+                    const SizedBox(width: 8),
+                    Flexible(flex: 0, child: line(when, small)),
+                  ]),
+                  Row(children: [
+                    Expanded(child: line('${m['subject']}', T.sm.copyWith(fontSize: 14, height: 1.35, fontWeight: fresh ? FontWeight.w600 : FontWeight.w400, color: c.fg))),
+                    if (m['files'] == true) ...[const SizedBox(width: 6), Semantics(label: 'Has files', child: ZIcon('paperclip', size: 15, color: c.muted))],
+                    if (m['star'] == true) ...[const SizedBox(width: 6), Semantics(label: 'Starred', child: ZIcon('star', size: 15, color: c.warningSolid))],
+                    if (fresh) ...[
+                      const SizedBox(width: 6),
+                      Semantics(label: 'Not read', child: Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: c.link))),
+                    ],
+                  ]),
+                  line('${m['replied'] == true ? '${answered.isEmpty ? 'You' : _first(answered)}: ' : ''}${m['preview']}',
+                      m['problem'] == true ? small.copyWith(color: toneColorsOf(context, 'danger').$2) : small),
+                  if (boxed || open || helper != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                        if (boxed)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                            decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(99)),
+                            child: Text('${m['boxLabel']}', style: small.copyWith(fontSize: 12.5, fontWeight: FontWeight.w500, color: c.fg)),
+                          ),
+                        if (answered.isNotEmpty)
+                          said(ZIcon('tick', size: 13, color: good), 'Answered by ${_first(answered)}', good)
+                        else if (helper != null)
+                          said(ZIcon('person', size: 15, color: c.link), helper['me'] == true ? 'You are on it' : '${_first(helper['name'])} is on it', c.link)
+                        else if (open)
+                          said(Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: wait)), 'Unanswered', wait),
+                      ]),
+                    ),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// For a director whose own company address is not on this page yet (ConnectOwn.jsx): a code sent to the private email the
@@ -182,593 +646,3 @@ class _ConnectOwnState extends State<_ConnectOwn> {
       );
 }
 
-/// Today the time, before that the day: "8:58 PM", "yesterday", "12 Dec".
-String _short(int? ms) {
-  final p = fmtWhen(ms).split(', ');
-  return p.first == 'today' ? p.last : p.first;
-}
-
-class _Row extends StatelessWidget {
-  const _Row(this.m, {required this.box, required this.sent, required this.onTap});
-  final Map m;
-  final bool box, sent;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final c = C.of(context), fresh = m['unread'] == true, small = T.sm.copyWith(fontSize: 13, height: 1.375, color: c.muted);
-    Text line(String s, TextStyle st) => Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: st);
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Avatar(name: '${m['who']}'.replaceFirst(RegExp('^To '), ''), size: 42),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(child: line('${m['who']}', T.base.copyWith(fontSize: 15, height: 1.3, fontWeight: fresh ? FontWeight.w700 : FontWeight.w500, color: c.fg))),
-                const SizedBox(width: 8),
-                Text(_short((m['at'] as num?)?.toInt()), style: small),
-              ]),
-              Row(children: [
-                Expanded(child: line('${m['subject']}', T.sm.copyWith(fontSize: 14, height: 1.35, fontWeight: fresh ? FontWeight.w600 : FontWeight.w400, color: c.fg))),
-                if (m['files'] == true) ...[const SizedBox(width: 8), Semantics(label: 'Has files', child: ZIcon('clip', size: 15, color: c.muted))],
-                if (fresh) ...[
-                  const SizedBox(width: 8),
-                  Semantics(
-                    label: 'Not read',
-                    child: Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: c.link)),
-                  ),
-                ],
-              ]),
-              line('${box ? '${m['boxLabel']} ' : ''}${m['replied'] == true && !sent ? 'You: ' : ''}${m['preview']}', small),
-            ]),
-          ),
-        ]),
-      ),
-    );
-  }
-}
-
-/// /admin/mail/{box}/{id} (MailThread.jsx): one conversation, then the buttons. An email shows as its sender designed
-/// it (mail_design.dart). Data: GET /api/app/mail/thread.
-class MailThreadPage extends StatefulWidget {
-  const MailThreadPage({super.key, required this.box, required this.id});
-  final String box, id;
-  @override
-  State<MailThreadPage> createState() => _MailThreadPageState();
-}
-
-class _MailThreadPageState extends State<MailThreadPage> {
-  bool _busy = false;
-  String? _read; // the newest message already marked as read
-
-  Future<Map<String, dynamic>> _load(BuildContext ctx) async {
-    final api = ApiScope.read(ctx);
-    final t = Map<String, dynamic>.from(await api.get('/api/app/mail/thread', {'box': widget.box, 'id': widget.id}) as Map);
-    final newest = '${(t['messages'] as List?)?.lastOrNull?['id']}';
-    // Opening it is reading it. Told once for each new message.
-    if (t['unread'] == true && _read != newest) {
-      _read = newest;
-      unawaited(api
-          .post('/api/admin/mail', {'action': 'read', 'box': widget.box, 'id': widget.id})
-          .then<void>((_) {}, onError: (_) => _read = null)); // tried again when the page next loads
-    }
-    return t;
-  }
-
-  Future<void> _move(String action, String done, {bool leave = true}) async {
-    setState(() => _busy = true);
-    final api = ApiScope.read(context);
-    final ok = await act(context, () => api.post('/api/admin/mail', {'action': action, 'box': widget.box, 'id': widget.id}), done: done);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (ok && leave) Navigator.of(context).pop();
-  }
-
-  @override
-  Widget build(BuildContext context) => DataPage(
-        path: '/admin/mail/${widget.box}/${widget.id}',
-        load: _load,
-        builder: (context, t, reload) {
-          final messages = List<Map>.from(t['messages'] ?? const []), place = '${t['place']}';
-          final cc = List.from(t['reply']?['cc'] ?? const []);
-          return [
-            PageHeader(title: '${t['subject']}', sub: '${t['box']?['address'] ?? ''}'),
-            for (final (i, m) in messages.indexed) _Message(m, key: ValueKey(m['id']), open: i >= messages.length - 2),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              if (cc.isNotEmpty) ZButton('Reply to all', size: 'sm', variant: BtnVariant.soft, onPressed: _busy ? null : () => _reply(t, true, reload)),
-              if (place == 'done' || place == 'bin')
-                ZButton('Move to inbox', size: 'sm', variant: BtnVariant.soft, onPressed: _busy
-                    ? null
-                    : () async {
-                        await _move('inbox', 'Back in the inbox.', leave: false);
-                        await reload();
-                      }),
-              if (place != 'bin') ...[
-                ZButton('Mark as not read', size: 'sm', variant: BtnVariant.soft, onPressed: _busy ? null : () => _move('unread', 'Marked as not read.')),
-                ZButton('Delete', icon: 'trash', size: 'sm', variant: BtnVariant.soft, onPressed: _busy ? null : () => _move('bin', 'Moved to the bin.')),
-              ],
-            ]),
-          ];
-        },
-        foot: (context, t, reload) => FootBar([
-          ZButton('Reply', icon: 'send', onPressed: _busy ? null : () => _reply(t, false, reload)),
-          if (t['place'] != 'done' && t['place'] != 'bin')
-            ZButton('Done', icon: 'check', variant: BtnVariant.outline, onPressed: _busy ? null : () => _move('done', 'Moved to Done.')),
-        ]),
-      );
-
-  Future<void> _reply(Map t, bool all, Future<void> Function() reload) async {
-    final sent = await (shellNav.currentState ?? Navigator.of(context)).push(pageRoute<String>('/admin/mail/reply', ComposePage(
-      box: widget.box,
-      thread: widget.id,
-      subject: '${t['subject']}',
-      to: List.from(t['reply']?['to'] ?? const []).join(', '),
-      cc: all ? List.from(t['reply']?['cc'] ?? const []).join(', ') : '',
-      from: '${t['box']?['address'] ?? ''}',
-    )));
-    if (sent != null && mounted) await reload();
-  }
-}
-
-class _Message extends StatefulWidget {
-  const _Message(this.m, {super.key, required this.open});
-  final Map m;
-  final bool open;
-  @override
-  State<_Message> createState() => _MessageState();
-}
-
-class _MessageState extends State<_Message> {
-  late bool _open = widget.open;
-  bool _more = false, _pictures = false;
-  // Kept from the first load: the addresses of its pictures are new each time, and the email would blink.
-  late final Map? _design = widget.m['design'] as Map?;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = C.of(context), m = widget.m, small = T.sm.copyWith(fontSize: 13, height: 1.4, color: c.muted);
-    final to = [...m['to'] as List? ?? const [], ...m['cc'] as List? ?? const []].join(', '), bcc = List.from(m['bcc'] ?? const []);
-    final who = m['mine'] == true && '${m['by'] ?? ''}'.isNotEmpty ? 'Sent by ${m['by']}' : '${m['email']}';
-    final d = _design, earlier = d == null ? '${m['quote'] ?? ''}'.trim().isNotEmpty : d['fold'] != null;
-    final text = '${m['text'] ?? ''}'.trim(), quote = '${m['quote'] ?? ''}'.trim(), files = List<Map>.from(m['files'] ?? const []);
-    final warn = toneColorsOf(context, 'warning');
-    return ZCard(
-      padding: EdgeInsets.zero,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Semantics(
-          button: true,
-          expanded: _open,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(24),
-            onTap: () => setState(() => _open = !_open),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Avatar(name: '${m['from']}', size: 40),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${m['from']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.base.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: c.fg)),
-                    Text(_open ? '$who to ${to.isEmpty ? 'us' : to}' : text.replaceAll(RegExp(r'\s+'), ' '),
-                        maxLines: _open ? 3 : 1, overflow: TextOverflow.ellipsis, style: small),
-                    if (_open) Text('${m['when']}', style: small),
-                  ]),
-                ),
-              ]),
-            ),
-          ),
-        ),
-        if (_open)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 0, 18, 0),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (m['sender'] == 'no') ...[
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: warn.$1, borderRadius: BorderRadius.circular(16)),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    ZIcon('alert', size: 18, color: warn.$2),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                          'We could not confirm who sent this. Do not pay, sign in or share anything because of it until you have called them.',
-                          style: T.sm.copyWith(color: warn.$2)),
-                    ),
-                  ]),
-                ),
-                const SizedBox(height: 14),
-              ],
-              if (bcc.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text('Hidden copy to ${bcc.join(', ')}', style: small)),
-              if (d == null) _Words(text.isEmpty ? 'This email has no words.' : text),
-              if (d?['held'] != null && !_pictures)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: ZButton('Show pictures', icon: 'image', size: 'sm', variant: BtnVariant.soft, onPressed: () => setState(() => _pictures = true)),
-                ),
-            ]),
-          ),
-        // Edge to edge, as the sender designed it.
-        if (_open && d != null) MailDesign(designPage(d, more: _more, pictures: _pictures)),
-        if (_open)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (m['note'] != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text('${m['note']}', style: small)),
-              if (earlier) ...[
-                const SizedBox(height: 12),
-                ZButton(_more ? 'Hide earlier messages' : 'Show earlier messages',
-                    size: 'sm', variant: BtnVariant.soft, onPressed: () => setState(() => _more = !_more)),
-                if (_more && d == null) Padding(padding: const EdgeInsets.only(top: 12), child: SelectableText(quote, style: small)),
-              ],
-              for (final f in files) Padding(padding: const EdgeInsets.only(top: 10), child: _FileRow(f)),
-            ]),
-          ),
-      ]),
-    );
-  }
-}
-
-/// shortLink (mailboxes.js): a very long web address, as in emails sent by machines, is shown short.
-String _shortLink(String url) {
-  if (url.length <= 70) return url;
-  final s = url.replaceFirst(RegExp(r'^https?://(www\.)?', caseSensitive: false), '').replaceFirst(RegExp(r'[?#].*$'), '');
-  return '${s.length > 45 ? s.substring(0, 45) : s}…';
-}
-
-/// The words, which can be selected; web addresses in them open in the browser.
-class _Words extends StatefulWidget {
-  const _Words(this.text);
-  final String text;
-  @override
-  State<_Words> createState() => _WordsState();
-}
-
-class _WordsState extends State<_Words> {
-  static final _link = RegExp(r'https?://[^\s<>]+[^\s<>.,;:!?)\]]');
-  final _taps = <TapGestureRecognizer>[];
-  void _clear() {
-    for (final t in _taps) {
-      t.dispose();
-    }
-    _taps.clear();
-  }
-
-  @override
-  void dispose() {
-    _clear();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    _clear();
-    final c = C.of(context), spans = <InlineSpan>[];
-    var from = 0;
-    for (final l in _link.allMatches(widget.text)) {
-      final tap = TapGestureRecognizer()..onTap = () => openExternal(l[0]!);
-      _taps.add(tap);
-      spans
-        ..add(TextSpan(text: widget.text.substring(from, l.start)))
-        ..add(TextSpan(text: _shortLink(l[0]!), recognizer: tap, style: TextStyle(color: c.link, decoration: TextDecoration.underline)));
-      from = l.end;
-    }
-    spans.add(TextSpan(text: widget.text.substring(from)));
-    return SelectableText.rich(TextSpan(children: spans), style: T.base.copyWith(fontSize: 15, height: 1.55, color: c.fg));
-  }
-}
-
-String _size(num? n) => (n ?? 0) >= 1048576 ? '${(n! / 1048576).toStringAsFixed(1)} MB' : '${((n ?? 0) / 1024).round().clamp(1, 1024)} KB';
-
-/// An attachment: a picture opens, any other file is saved to the phone.
-class _FileRow extends StatelessWidget {
-  const _FileRow(this.f);
-  final Map f;
-  @override
-  Widget build(BuildContext context) {
-    final c = C.of(context), picture = f['picture'] == true && f['view'] != null;
-    return Material(
-      color: c.tint,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => picture
-            ? Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _PicturePage(f)))
-            : saveDownload(context, '${f['url']}'),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(children: [
-            ZIcon(picture ? 'image' : 'file', size: 20, color: c.link),
-            const SizedBox(width: 10),
-            Expanded(
-                child: Text('${f['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.sm.copyWith(fontWeight: FontWeight.w500, color: c.fg))),
-            const SizedBox(width: 8),
-            Text(_size(f['size'] as num?), style: T.sm.copyWith(fontSize: 13, color: c.muted)),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-class _PicturePage extends StatefulWidget {
-  const _PicturePage(this.f);
-  final Map f;
-  @override
-  State<_PicturePage> createState() => _PicturePageState();
-}
-
-class _PicturePageState extends State<_PicturePage> {
-  late final Future<Uint8List> _bytes = _load();
-  Future<Uint8List> _load() async {
-    final u = Uri.parse('${widget.f['view']}');
-    return (await ApiScope.read(context).download(u.path, u.queryParameters)).bytes;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    Widget button(String icon, String label, VoidCallback onTap) => IconButton(
-        tooltip: label, onPressed: onTap, constraints: const BoxConstraints(minWidth: 48, minHeight: 48), icon: ZIcon(icon, size: 20, color: Colors.white));
-    Widget say(String s) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(s, textAlign: TextAlign.center, style: T.base.copyWith(color: Colors.white))));
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: SafeArea(
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-            child: Row(children: [
-              Expanded(child: Text('${widget.f['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.base.copyWith(color: Colors.white))),
-              button('download', 'Save to this phone', () => saveDownload(context, '${widget.f['url']}')),
-              button('close', 'Close', () => Navigator.of(context).pop()),
-            ]),
-          ),
-          Expanded(
-            child: FutureBuilder(
-              future: _bytes,
-              builder: (_, s) => s.hasError
-                  ? say('${s.error}')
-                  : !s.hasData
-                      ? const Center(child: CircularProgressIndicator(color: Colors.white))
-                      : InteractiveViewer(
-                          maxScale: 6,
-                          child: SizedBox.expand(
-                            child: Image.memory(s.data!, fit: BoxFit.contain, errorBuilder: (_, _, _) => say('This picture cannot be shown here. Save it instead.')),
-                          ),
-                        ),
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
-}
-
-const _most = 15 * 1048576, _many = 10; // lib/mail.js
-
-/// A file for the email being written, and how far it has gone.
-class MailFile {
-  MailFile(this.name, this.size, this.read);
-  final String name;
-  final int size;
-  final Future<Uint8List> Function() read;
-  double done = 0;
-  String? receipt;
-}
-
-/// What was being written, kept while the app is open: by person and conversation ("new" for a new email). A new email
-/// comes back whole, with the address it is from; an answer gets its people from the button that opened it.
-final _drafts = <String, ({String box, String to, String cc, String bcc, String subject, String body})>{};
-
-/// Writing an email (Composer.jsx): a new one, or an answer when there is a [thread]. Gives back the conversation's id.
-class ComposePage extends StatefulWidget {
-  const ComposePage({super.key, this.box, this.thread, this.subject = '', this.to = '', this.cc = '', this.from = '', this.pick});
-  final String? box, thread;
-  final String subject, to, cc, from;
-
-  /// Tests put their own file picker here.
-  final Future<List<MailFile>> Function()? pick;
-  @override
-  State<ComposePage> createState() => _ComposePageState();
-}
-
-class _ComposePageState extends State<ComposePage> {
-  late final Api _api = ApiScope.read(context);
-  late final String _slot = '${_api.me?['email']}|${widget.thread ?? 'new'}';
-  late final _draft = _drafts[_slot];
-  late final _to = TextEditingController(text: widget.to.isNotEmpty ? widget.to : _draft?.to ?? '');
-  late final _cc = TextEditingController(text: widget.cc.isNotEmpty || !_new ? widget.cc : _draft?.cc ?? '');
-  late final _bcc = TextEditingController(text: _new ? _draft?.bcc ?? '' : '');
-  late final _subject = TextEditingController(text: _draft?.subject ?? '');
-  late final _body = TextEditingController(text: _draft?.body ?? '');
-  late bool _copies = _cc.text.isNotEmpty || _bcc.text.isNotEmpty;
-  late String _box = (_new ? _draft?.box : null) ?? widget.box ?? '';
-  final _files = <MailFile>[];
-  bool _busy = false;
-
-  bool get _new => widget.thread == null;
-
-  @override
-  void dispose() {
-    for (final t in [_to, _cc, _bcc, _subject, _body]) {
-      t.dispose();
-    }
-    super.dispose();
-  }
-
-  void _keep([String? _]) => _body.text.trim().isEmpty && _subject.text.trim().isEmpty
-      ? _drafts.remove(_slot)
-      : _drafts[_slot] = (box: _box, to: _to.text, cc: _cc.text, bcc: _bcc.text, subject: _subject.text, body: _body.text);
-
-  static Future<List<MailFile>> _choose() async => [
-        for (final f in await FilePicker.pickFiles(type: FileType.any)) MailFile(f.name, await f.xFile.length(), f.xFile.readAsBytes),
-      ];
-
-  Future<void> _attach() async {
-    List<MailFile> got;
-    try {
-      got = await (widget.pick ?? _choose)();
-    } catch (_) {
-      if (mounted) toast(context, 'The files could not be opened.', error: true);
-      return;
-    }
-    if (!mounted) return;
-    var total = _files.fold(0, (n, f) => n + f.size);
-    final fresh = <MailFile>[];
-    for (final f in got) {
-      if (_files.length + fresh.length >= _many) {
-        toast(context, 'Up to $_many files in one email.', info: true);
-        break;
-      }
-      if (total + f.size > _most) {
-        toast(context, '${f.name} does not fit. The files in one email can be up to 15 MB together.', error: true);
-        continue;
-      }
-      total += f.size;
-      fresh.add(f);
-    }
-    setState(() => _files.addAll(fresh));
-    fresh.forEach(_upload);
-  }
-
-  Future<void> _upload(MailFile f) async {
-    try {
-      final receipt = await _api.uploadToMail(f.name, await f.read(), onProgress: (p) {
-        if (mounted && (p == 1 || p - f.done > .04)) setState(() => f.done = p);
-      });
-      if (mounted) setState(() => f.receipt = receipt);
-    } catch (e) {
-      if (!mounted) return;
-      toast(context, '${f.name}: ${e is ApiError ? e : 'could not be read.'}', error: true);
-      setState(() => _files.remove(f));
-    }
-  }
-
-  Future<void> _send() async {
-    final wrong = _to.text.trim().isEmpty
-        ? 'Add who it is for.'
-        : _new && _subject.text.trim().isEmpty
-            ? 'Add a subject.'
-            : _body.text.trim().isEmpty && _files.isEmpty
-                ? 'Write a message first.'
-                : null;
-    if (wrong != null) return toast(context, wrong, error: true);
-    FocusScope.of(context).unfocus();
-    setState(() => _busy = true);
-    try {
-      final r = await _api.post('/api/admin/mail', {
-        'action': 'send',
-        'box': _box,
-        'thread': widget.thread,
-        'to': _to.text,
-        'cc': _cc.text,
-        'bcc': _bcc.text,
-        'subject': _subject.text,
-        'body': _body.text,
-        'files': [for (final f in _files) f.receipt],
-      });
-      _drafts.remove(_slot);
-      if (!mounted) return;
-      toast(context, r['kept'] == false ? 'Sent, but we could not keep a copy here.' : 'Sent.');
-      Navigator.of(context).pop('${r['id']}');
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      // Without an answer from the website it may have gone out.
-      final lost = e is! ApiError || e.noAnswer;
-      toast(context, lost ? 'The connection dropped. Look under Sent before trying again: it may have gone out.' : '$e', error: true);
-    }
-  }
-
-  Widget _foot() {
-    final waiting = _files.any((f) => f.receipt == null);
-    return FootBar([
-      ZButton(waiting ? 'Adding files…' : 'Send', icon: 'send', loading: _busy, onPressed: _busy || waiting ? null : _send),
-      ZButton('Attach', icon: 'clip', variant: BtnVariant.outline, onPressed: _busy ? null : _attach),
-    ]);
-  }
-
-  List<Widget> _form(List<Map> boxes) {
-    final c = C.of(context);
-    Widget address(String label, TextEditingController t, {String? hint}) =>
-        Field(label: label, hint: hint, child: ZInput(controller: t, keyboard: TextInputType.emailAddress, onChanged: _keep));
-    return [
-      PageHeader(title: _new ? 'New email' : 'Reply', sub: _new ? null : widget.subject, close: true),
-      ZCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (boxes.length > 1) ...[
-            Field(
-              label: 'From',
-              child: ZSelect(
-                title: 'From',
-                value: _box,
-                options: [for (final b in boxes) (value: '${b['id']}', label: '${b['address']}')],
-                onChanged: (v) {
-                  setState(() => _box = v);
-                  _keep();
-                },
-              ),
-            ),
-            const SizedBox(height: 16),
-          ] else ...[
-            Text('From ${boxes.isEmpty ? widget.from : boxes.first['address']}', style: T.sm.copyWith(color: c.muted)),
-            const SizedBox(height: 14),
-          ],
-          address('To', _to, hint: _new ? 'For more than one person, put a comma between the addresses.' : null),
-          const SizedBox(height: 16),
-          if (_copies) ...[
-            address('Copy to', _cc),
-            const SizedBox(height: 16),
-            address('Hidden copy to', _bcc),
-          ] else
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ZButton('Add copies', size: 'sm', variant: BtnVariant.soft, onPressed: () => setState(() => _copies = true)),
-            ),
-          const SizedBox(height: 16),
-          if (_new) ...[
-            Field(label: 'Subject', child: ZInput(controller: _subject, onChanged: _keep)),
-            const SizedBox(height: 16),
-          ],
-          Field(
-            label: 'Message',
-            hint: 'Our name and web address are added underneath.',
-            child: ZInput(controller: _body, lines: 8, onChanged: _keep),
-          ),
-          for (final f in _files)
-            Container(
-              margin: const EdgeInsets.only(top: 10),
-              padding: const EdgeInsets.only(left: 14),
-              decoration: BoxDecoration(color: c.tint, borderRadius: BorderRadius.circular(16)),
-              child: Row(children: [
-                ZIcon('file', size: 18, color: c.link),
-                const SizedBox(width: 10),
-                Expanded(child: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.sm.copyWith(fontWeight: FontWeight.w500, color: c.fg))),
-                const SizedBox(width: 8),
-                Text(f.receipt != null ? _size(f.size) : '${(f.done * 100).round()}%', style: T.sm.copyWith(fontSize: 13, color: c.muted)),
-                RoundButton('close', label: 'Remove ${f.name}', onTap: _busy ? null : () => setState(() => _files.remove(f))),
-              ]),
-            ),
-        ]),
-      ),
-    ];
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!_new) return PageList(path: '/admin/mail/reply', foot: _foot(), children: _form(const []));
-    return DataPage(
-      path: '/admin/mail/new',
-      load: (ctx) async {
-        final r = Map<String, dynamic>.from(await _api.get('/api/app/mail', {'box': _box.isEmpty ? 'all' : _box}) as Map);
-        final boxes = List<Map>.from(r['boxes'] ?? const []);
-        if (boxes.isNotEmpty && !boxes.any((b) => b['id'] == _box)) _box = '${boxes.first['id']}';
-        return {'boxes': boxes};
-      },
-      builder: (context, d, reload) => _form(List<Map>.from(d['boxes'] as List)),
-      foot: (context, d, reload) => _foot(),
-    );
-  }
-}

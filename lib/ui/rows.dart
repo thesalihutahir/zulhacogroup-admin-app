@@ -281,8 +281,8 @@ class Hint extends StatelessWidget {
 
 /// The one or two buttons that stay at the bottom of a working screen.
 class FootBar extends StatelessWidget {
-  const FootBar(this.buttons, {super.key});
-  final List<Widget> buttons;
+  const FootBar(this.buttons, {super.key, this.after = const []});
+  final List<Widget> buttons, after; // [after]: round buttons, no wider than they are
   static bool _long(Widget b) => b is ZButton && b.label.length > 14; // more room for long words
   @override
   Widget build(BuildContext context) => ColoredBox(
@@ -297,6 +297,7 @@ class FootBar extends StatelessWidget {
                 if (i > 0) const SizedBox(width: 10),
                 Expanded(flex: _long(buttons[i]) ? 3 : 2, child: buttons[i]),
               ],
+              for (final w in after) ...[const SizedBox(width: 10), w],
             ]),
           ),
         ),

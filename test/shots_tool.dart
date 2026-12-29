@@ -22,6 +22,7 @@ import 'package:zulhaco_admin/screens/shell.dart';
 import 'package:zulhaco_admin/screens/sign_in.dart';
 
 import 'fake_camera.dart';
+import 'fake_web.dart';
 
 const fix = String.fromEnvironment('FIX', defaultValue: '/tmp/appfix');
 const out = String.fromEnvironment('OUT', defaultValue: '/tmp/appshots');
@@ -48,6 +49,7 @@ Map<String, Object> _load() {
 
 void main() {
   MobileScannerPlatform.instance = FakeCamera();
+  FakeWeb.install(height: 260); // emails show as an empty space
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   testWidgets('shots', (t) async {
     await t.runAsync(_fonts);

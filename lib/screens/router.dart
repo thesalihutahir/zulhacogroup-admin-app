@@ -34,6 +34,8 @@ import 'people.dart';
 import 'order_detail.dart';
 import 'job.dart';
 import 'mail.dart';
+import 'mail_thread.dart';
+import 'mail_write.dart';
 import 'match.dart';
 import 'me.dart';
 import 'scan.dart';
@@ -52,7 +54,7 @@ Widget pageFor(String href) {
   if (path == '/admin/jobs' || path == '/admin/requests' || path == '/admin/orders') {
     return JobsPage(step: q['step'], division: q['division'], q: q['q'], owes: q['owes'] == '1');
   }
-  if (path == '/admin/jobs/new' || path == '/admin/requests/new') return NewJobPage(leadId: q['lead'], customerId: q['customer']);
+  if (path == '/admin/jobs/new' || path == '/admin/requests/new') return NewJobPage(leadId: q['lead'], customerId: q['customer'], name: q['name'] ?? '', email: q['email'] ?? '');
   if (p.length == 3 && (p[1] == 'jobs' || p[1] == 'requests')) return JobPage(id: p[2], pay: q['pay'] == '1');
   // An order opens its job; orders made without a request keep their own page.
   if (p.length == 3 && p[1] == 'orders') return OrderToJob(id: p[2], fallback: () => OrderDetailScreen(id: p[2]));
@@ -63,8 +65,11 @@ Widget pageFor(String href) {
   // Feedback moved here from the old marketing page on 28 Dec 2026.
   if (path == '/admin/customers/feedback' || path == '/admin/marketing/testimonials') return const FeedbackPage();
   if (p.length == 3 && p[1] == 'customers') return CustomerPage(id: p[2]);
-  if (path == '/admin/mail') return MailPage(box: q['box'], view: q['view']);
-  if (path == '/admin/mail/new') return ComposePage(box: q['box'], to: q['to'] ?? '');
+  if (path == '/admin/mail') return q['box'] == null ? const MailPage() : MailListPage(scope: 'company', box: q['box']!);
+  if (path == '/admin/mail/new') return ComposePage(box: q['box'], to: q['to'] ?? '', scope: q['scope'] ?? '', draft: q['draft']);
+  if (p.length == 3 && p[1] == 'mail' && mailTitles.containsKey(p[2])) {
+    return MailListPage(scope: p[2], box: q['box'] ?? 'all', view: q['view'] ?? 'inbox', q: q['q'] ?? '');
+  }
   if (p.length == 4 && p[1] == 'mail') return MailThreadPage(box: p[2], id: p[3]);
   if (path == '/admin/money') return const MoneyPage();
   if (path == '/admin/money/cash') return const CashCountPage();
