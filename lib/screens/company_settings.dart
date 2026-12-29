@@ -7,8 +7,10 @@ import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
 import '../ui/rows.dart';
+import 'money_parts.dart' show AmountBox;
 import 'page.dart';
 import 'records.dart' show gapCol;
+import 'take_payment.dart' show moneyText;
 
 // Settings > Company details, Payments and invoices, Rules and limits (components/admin/settings/ on the website).
 // Data: GET /api/app/settings. Each part saves only itself with POST /api/admin/settings; the rest stays as it is.
@@ -192,6 +194,32 @@ class _BoxState extends State<_Box> {
         hint: widget.hint,
         child: ZInput(
             controller: _t, hint: widget.place, lines: widget.lines, keyboard: widget.keyboard, onChanged: (v) => widget.f[widget.k] = v),
+      );
+}
+
+/// An amount of the form, in the money forms' big naira box.
+class _MoneyBox extends StatefulWidget {
+  const _MoneyBox(this.f, this.k, {required this.label, this.hint});
+  final Map f;
+  final String k, label;
+  final String? hint;
+  @override
+  State<_MoneyBox> createState() => _MoneyBoxState();
+}
+
+class _MoneyBoxState extends State<_MoneyBox> {
+  late final _t = TextEditingController(text: _s(widget.f[widget.k]));
+  @override
+  void dispose() {
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Field(
+        label: widget.label,
+        hint: widget.hint,
+        child: AmountBox(controller: _t, label: widget.label, onChanged: () => widget.f[widget.k] = _t.text),
       );
 }
 
@@ -511,6 +539,18 @@ class RuleSettingsPage extends StatelessWidget {
               _Box(f, 'cfoUpTo', label: 'CFO, up to (₦)', keyboard: TextInputType.number),
             ],
           ),
+          // Not there while the website is older than this app.
+          if (s.containsKey('lowMoneyBelow'))
+            _Part(
+              'Low money warning',
+              locked: biz ? '' : _biz,
+              reload: reload,
+              rows: [('Warn when the total is under', _num(s['lowMoneyBelow']) > 0 ? naira(_num(s['lowMoneyBelow'])) : 'No warning')],
+              start: () => {'lowMoneyBelow': _num(s['lowMoneyBelow']) > 0 ? moneyText(_num(s['lowMoneyBelow'])) : ''},
+              body: (f) => {'lowMoneyBelow': _num(f['lowMoneyBelow'])},
+              fields: (f, set) => [_MoneyBox(f, 'lowMoneyBelow', label: 'Warn when the total is under (₦)',
+                  hint: 'All accounts and cash together. It shows on the Money and Home cards. Empty: no warning.')],
+            ),
           _Switches('Price cuts', locked: biz ? '' : _biz, reload: reload, rows: [
             _sw('Directors can approve their own', 'Quotes they made below the list price', s['allowSelfApproval'] == true,
                 (on) => {'allowSelfApproval': on}),

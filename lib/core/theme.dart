@@ -16,6 +16,8 @@ class Z {
   static const successBg = Color(0xFFE3F5EA);
   static const warningFg = Color(0xFF7A4A00);
   static const warningBg = Color(0xFFFFF3D6);
+  static const warningSolid = Color(0xFFF2B84B);
+  static const warningOn = Color(0xFF2B1A00);
   static const errorFg = Color(0xFF9B1C2B);
   static const errorBg = Color(0xFFFDE7EA);
   static const errorSolid = Color(0xFFC62F3E);

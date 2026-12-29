@@ -1,6 +1,7 @@
 // The work-screen lists (components/ui/rows.jsx, approved 27 Dec 2026): one white card, a line between rows.
 import 'package:material_ui/material_ui.dart';
 
+import '../core/theme.dart' show Z;
 import '../core/format.dart';
 import '../core/sound.dart';
 import 'kit.dart';
@@ -194,7 +195,8 @@ class Money extends StatelessWidget {
 
 /// The charcoal card at the top of Home, Money and a customer.
 class HeroCard extends StatelessWidget {
-  const HeroCard({super.key, required this.label, required this.amount, this.note, this.onTap, this.buttons = const [], this.child, this.blank = false});
+  const HeroCard({super.key, required this.label, required this.amount, this.note, this.onTap, this.buttons = const [], this.child, this.warn, this.blank = false});
+  final String? warn; // amber words under the amount: the money is low
   final bool blank; // the figure is not known: only the words
   final Widget? child; // under the amount, in place of a note
   final String? label, note;
@@ -216,6 +218,20 @@ class HeroCard extends StatelessWidget {
           const SizedBox(height: 6),
           if (!blank) CountTo((amount ?? 0).toDouble(), builder: (_, v) => Money(v, color: c.onHero, reads: amount ?? 0)),
         ],
+        if (warn != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              margin: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(color: Z.warningSolid, borderRadius: BorderRadius.circular(20)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const ZIcon('alert', size: 16, color: Z.warningOn),
+                const SizedBox(width: 6),
+                Flexible(child: Text(warn!, style: T.sm.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Z.warningOn))),
+              ]),
+            ),
+          ),
         if (note != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(note!, style: small)),
         ?child,
         if (buttons.isNotEmpty) ...[

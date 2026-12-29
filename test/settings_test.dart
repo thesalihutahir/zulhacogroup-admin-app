@@ -153,6 +153,19 @@ void main() {
     expect(posts.single.$2, {'modules': {'payroll': false}});
   });
 
+  testWidgets('Low money warning: typed with commas, saved as a number, absent on an older website', (t) async {
+    await openApp(t, '/admin/settings/rules', over: _data());
+    expect(find.text('Low money warning'), findsNothing);
+    await openApp(t, '/admin/settings/rules', over: _data(settings: {'lowMoneyBelow': 0}));
+    await _edit(t, 'Low money warning');
+    await _type(t, 'Warn when the total is under (₦)', '1500000.50');
+    expect(find.text('1,500,000.50'), findsOneWidget);
+    await _save(t);
+    expect(posts.single.$2, {'lowMoneyBelow': 1500000.5});
+    await openApp(t, '/admin/settings/rules', over: _data(settings: {'lowMoneyBelow': 500000}));
+    await t.scrollUntilVisible(find.text('₦500,000'), 200, scrollable: find.byType(Scrollable).last);
+  });
+
   testWidgets('Gmail copies of company emails are switched on', (t) async {
     await openApp(t, '/admin/settings/rules', over: _data(settings: {'mailCopies': false}));
     await t.scrollUntilVisible(_sw('Send copies to Gmail'), 200, scrollable: find.byType(Scrollable).last);
