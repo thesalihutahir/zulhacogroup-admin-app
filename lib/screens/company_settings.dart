@@ -168,11 +168,12 @@ class _Facts extends StatelessWidget {
 
 /// A text box for one value of the form.
 class _Box extends StatefulWidget {
-  const _Box(this.f, this.k, {this.label, this.place, this.hint, this.keyboard, this.lines = 1});
+  const _Box(this.f, this.k, {this.label, this.place, this.hint, this.keyboard, this.lines = 1, this.money = false});
   final Map f;
   final String k;
   final String? label, place, hint;
   final TextInputType? keyboard;
+  final bool money;
   final int lines;
   @override
   State<_Box> createState() => _BoxState();
@@ -191,7 +192,7 @@ class _BoxState extends State<_Box> {
         label: widget.label,
         hint: widget.hint,
         child: ZInput(
-            controller: _t, hint: widget.place, lines: widget.lines, keyboard: widget.keyboard, onChanged: (v) => widget.f[widget.k] = v),
+            controller: _t, hint: widget.place, lines: widget.lines, keyboard: widget.keyboard, money: widget.money, onChanged: (v) => widget.f[widget.k] = v),
       );
 }
 
@@ -506,9 +507,9 @@ class RuleSettingsPage extends StatelessWidget {
               'spendLimits': {for (final k in spend) k: _num(f[k])},
             },
             fields: (f, set) => [
-              _Box(f, 'staffUpTo', label: 'Staff, up to (₦)', hint: '0: a director approves everything.', keyboard: TextInputType.number),
-              _Box(f, 'eitherDirectorUpTo', label: 'Either director, up to (₦)', keyboard: TextInputType.number),
-              _Box(f, 'cfoUpTo', label: 'CFO, up to (₦)', keyboard: TextInputType.number),
+              _Box(f, 'staffUpTo', label: 'Staff, up to (₦)', hint: '0: a director approves everything.', money: true),
+              _Box(f, 'eitherDirectorUpTo', label: 'Either director, up to (₦)', money: true),
+              _Box(f, 'cfoUpTo', label: 'CFO, up to (₦)', money: true),
             ],
           ),
           _Switches('Price cuts', locked: biz ? '' : _biz, reload: reload, rows: [

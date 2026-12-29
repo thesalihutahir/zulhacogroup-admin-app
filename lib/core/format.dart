@@ -1,11 +1,56 @@
-/// Naira with thousands separators: ₦1,250,000 (kobo shown only when present).
-String naira(num? v) {
-  final n = (v ?? 0).toDouble();
-  final neg = n < 0;
-  final whole = n.abs().truncate();
-  final kobo = ((n.abs() - whole) * 100).round();
-  final s = whole.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
-  return '${neg ? '-' : ''}₦$s${kobo > 0 ? '.${kobo.toString().padLeft(2, '0')}' : ''}';
+import 'package:flutter/services.dart';
+
+// ---- Money (the website's lib/format.js) ----
+// Every naira figure in the app goes through these, so commas and kobo never go missing.
+String _commas(String digits) => digits.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
+
+String _written(num? v, {required bool always}) {
+  final n = (v ?? 0) * 100;
+  final all = n.isFinite ? n.round() : 0, kobo = all.abs() % 100;
+  return '${all < 0 ? '−' : ''}₦${_commas('${all.abs() ~/ 100}')}${always || kobo > 0 ? '.${'$kobo'.padLeft(2, '0')}' : ''}';
+}
+
+/// ₦1,250,000 or ₦1,250.50: kobo only when there are some, and then both digits. Never rounded to whole naira.
+String naira(num? v) => _written(v, always: false);
+
+/// ₦1,250.00: always with kobo, for columns of figures that must line up.
+String naira2(num? v) => _written(v, always: true);
+
+/// What is typed in a money box, or a saved amount, as the box shows it: "23004756.7" to "23,004,756.7". No more than two
+/// kobo digits. A number comes back with both kobo digits when it has any.
+String moneyText(Object? v) {
+  if (v is num) return v == v.truncate() ? _commas('${v.abs().truncate()}') : moneyText(v.toStringAsFixed(2));
+  final p = '${v ?? ''}'.replaceAll(RegExp(r'[^\d.]'), '').split('.');
+  if (p.length == 1) return _commas(p[0]);
+  final kobo = p.skip(1).join();
+  return '${p[0].isEmpty ? '0' : _commas(p[0])}.${kobo.length > 2 ? kobo.substring(0, 2) : kobo}';
+}
+
+/// The same, tidied for a box nobody is typing in: "1,250.5" to "1,250.50", "1,250." to "1,250".
+String moneyTidy(String v) {
+  final t = moneyText(v);
+  return t.isEmpty || RegExp(r'\.\d\d$').hasMatch(t) ? t : moneyText(moneyOf(t));
+}
+
+/// Typed text as a number: "₦1,250.50" to 1250.5 (0 when empty).
+num moneyOf(String v) => num.tryParse(v.replaceAll(RegExp(r'[^\d.]'), '')) ?? 0;
+
+/// Puts the commas in while a person types, and keeps the cursor beside the digit it was at.
+class MoneyTyping extends TextInputFormatter {
+  const MoneyTyping();
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue old, TextEditingValue now) {
+    var text = moneyText(now.text);
+    final end = now.selection.end < 0 ? now.text.length : now.selection.end;
+    var seen = moneyText(now.text.substring(0, end)).replaceAll(',', '').length;
+    // Typing over a lone 0 replaces it.
+    if (old.text == '0' && RegExp(r'^0\d$').hasMatch(text)) (text, seen) = (text.substring(1), 1);
+    var at = 0;
+    for (; at < text.length && seen > 0; at++) {
+      if (text[at] != ',') seen--;
+    }
+    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: at));
+  }
 }
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

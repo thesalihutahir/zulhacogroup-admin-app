@@ -43,7 +43,7 @@ void main() {
 
   test('records money and the Murabaha schedule', () {
     expect(kn(123456), '₦1,234.56');
-    expect(nn(-50), '-₦50.00');
+    expect(nn(-50), '−₦50.00');
     expect(nn('2500'), '₦2,500.00');
     final s = murabahaSchedule(cost: 1000000, profit: 150000, count: 12, firstDue: '2027-01-31');
     expect(s.length, 12);

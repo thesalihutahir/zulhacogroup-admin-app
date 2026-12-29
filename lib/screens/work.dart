@@ -335,7 +335,7 @@ class _ProductFormState extends State<_ProductForm> {
     final divs = List<Map>.from(widget.d['divisions'] ?? const []);
     void changed(_) => setState(() {});
     Widget money(String k, String label, [String? hint]) =>
-        Field(label: label, hint: hint, child: ZInput(controller: f[k], keyboard: const TextInputType.numberWithOptions(decimal: true), onChanged: changed));
+        Field(label: label, hint: hint, child: label.contains('₦') ? ZInput(controller: f[k], money: true, onChanged: changed) : ZInput(controller: f[k], keyboard: const TextInputType.numberWithOptions(decimal: true), onChanged: changed));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Field(label: 'Product or service', required: true, child: ZInput(controller: f['name'], hint: 'Branded jotter (A5)', onChanged: changed)),
       const SizedBox(height: 16),
@@ -374,7 +374,7 @@ class _ProductFormState extends State<_ProductForm> {
             const SizedBox(width: 8),
             SizedBox(
                 width: 128,
-                child: ZInput(controller: _opts[i].$2, hint: '₦ per unit', keyboard: const TextInputType.numberWithOptions(decimal: true), onChanged: changed)),
+                child: ZInput(controller: _opts[i].$2, hint: '₦ per unit', money: true, onChanged: changed)),
             RoundButton('close', label: 'Remove extra', size: 40, onTap: () => setState(() => _opts.removeAt(i))),
           ]),
         ),
@@ -459,7 +459,7 @@ class _PriceCalcState extends State<PriceCalc> {
               'qty': int.tryParse(_qty.text) ?? 0,
               'options': _opts,
               'urgent': _urgent,
-              'design': int.tryParse(_design.text) ?? 0,
+              'design': moneyOf(_design.text),
             },
             idempotent: false);
         if (mounted) setState(() => _v = ((r['price']?['qty'] as num?) ?? 0) > 0 ? Map.from(r['view'] as Map) : null);
@@ -495,7 +495,7 @@ class _PriceCalcState extends State<PriceCalc> {
         for (var i = 0; i < opts.length; i++)
           ZCheckbox(
             value: _opts.contains(i),
-            label: '${opts[i]['label']} (+₦${_s(num.tryParse('${opts[i]['costPerUnit']}') ?? 0)} each)',
+            label: '${opts[i]['label']} (+${naira(num.tryParse('${opts[i]['costPerUnit']}'))} each)',
             onChanged: (x) {
               setState(() => x ? _opts.add(i) : _opts.remove(i));
               _calc();
@@ -514,7 +514,7 @@ class _PriceCalcState extends State<PriceCalc> {
       Field(
         label: 'Design fee (₦)',
         hint: 'Leave empty when the customer brings a ready design. Added as its own line.',
-        child: ZInput(controller: _design, keyboard: TextInputType.number, onChanged: (_) => _calc()),
+        child: ZInput(controller: _design, money: true, onChanged: (_) => _calc()),
       ),
       if (v != null) ...[
         const SizedBox(height: 12),
@@ -631,7 +631,7 @@ class _RulesFormState extends State<_RulesForm> {
           Field(
             label: '${x['label']}',
             hint: '${x['hint'] ?? ''}'.isEmpty ? null : '${x['hint']}',
-            child: ZInput(controller: f['${x['key']}'], keyboard: num),
+            child: '${x['label']}'.contains('₦') ? ZInput(controller: f['${x['key']}'], money: true) : ZInput(controller: f['${x['key']}'], keyboard: num),
           ),
       ]),
       const SizedBox(height: 16),
@@ -643,11 +643,11 @@ class _RulesFormState extends State<_RulesForm> {
           child: Row(children: [
             Text('Under ₦', style: T.sm.copyWith(color: c.muted)),
             const SizedBox(width: 8),
-            Expanded(child: ZInput(controller: a, hint: 'any price', keyboard: TextInputType.number)),
+            Expanded(child: ZInput(controller: a, hint: 'any price', money: true)),
             const SizedBox(width: 8),
             Text('round to ₦', style: T.sm.copyWith(color: c.muted)),
             const SizedBox(width: 8),
-            Expanded(child: ZInput(controller: b, keyboard: TextInputType.number)),
+            Expanded(child: ZInput(controller: b, money: true)),
           ]),
         ),
     ]);

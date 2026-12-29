@@ -9,7 +9,7 @@ import '../ui/kit.dart';
 import '../ui/rows.dart';
 import 'page.dart';
 import 'router.dart';
-import 'take_payment.dart' show ErrorBox, moneyOf, moneyText;
+import 'take_payment.dart' show ErrorBox;
 
 /// Count the cash box (approved 27 Dec 2026): what the books say, what is in the box, and why they differ.
 /// Data: GET /api/app/cash; saves POST /api/admin/cash-count.
@@ -107,11 +107,10 @@ class _CashCountPageState extends State<CashCountPage> {
                       child: Builder(builder: (context) => TextField(
                         controller: _counted,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        onChanged: (v) {
-                          final t = moneyText(v);
-                          if (t != v) _counted.value = TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
-                          setState(() => _error = '');
-                        },
+        inputFormatters: const [MoneyTyping()],
+        onChanged: (_) {
+          setState(() => _error = '');
+        },
                         style: big,
                         decoration: bigNairaDecoration(context, big),
                       )),

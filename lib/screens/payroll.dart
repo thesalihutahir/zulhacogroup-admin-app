@@ -309,14 +309,14 @@ class _PayrollPageState extends State<PayrollPage> {
         return gapCol([
           Field(
             label: 'Monthly basic pay (₦)',
-            child: ZInput(controller: basic, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+            child: ZInput(controller: basic, money: true),
           ),
           gapCol([
             _label(ctx, 'Allowances (monthly)'),
             for (final (i, a) in allowances.indexed)
               gapCol([
                 ZInput(controller: a.label, hint: 'e.g. Transport'),
-                ZInput(controller: a.amount, hint: '₦', keyboard: const TextInputType.numberWithOptions(decimal: true)),
+                ZInput(controller: a.amount, hint: '₦', money: true),
                 ZButton(
                   '',
                   icon: 'trash',
@@ -441,7 +441,9 @@ class _PayrollPageState extends State<PayrollPage> {
                 options: const [(value: 'percent', label: 'Percent'), (value: 'fixed', label: 'Fixed amount (₦)')],
                 onChanged: (v) => setState(() => r.kind = v),
               ),
-              ZInput(controller: r.value, hint: r.kind == 'percent' ? '%' : '₦', keyboard: const TextInputType.numberWithOptions(decimal: true)),
+              r.kind == 'fixed'
+                  ? ZInput(key: const ValueKey('fixed'), controller: r.value, hint: '₦', money: true)
+                  : ZInput(key: const ValueKey('percent'), controller: r.value, hint: '%', keyboard: const TextInputType.numberWithOptions(decimal: true)),
               if (r.kind == 'percent')
                 ZSelect(
                   value: r.base,
@@ -483,7 +485,7 @@ class _PayrollPageState extends State<PayrollPage> {
         ),
         for (final (i, b) in _bands.indexed)
           gapCol([
-            ZInput(controller: b.upTo, hint: 'Up to (yearly ₦)', keyboard: const TextInputType.numberWithOptions(decimal: true)),
+            ZInput(controller: b.upTo, hint: 'Up to (yearly ₦)', money: true),
             ZInput(controller: b.rate, hint: 'Rate %', keyboard: const TextInputType.numberWithOptions(decimal: true)),
             ZButton(
               'Remove',
@@ -814,7 +816,7 @@ class _PayRunPageState extends State<PayRunPage> {
                     ctx,
                     gapCol([
                       ZInput(controller: a.label, hint: 'Bonus'),
-                      ZInput(controller: a.amount, hint: '₦', keyboard: const TextInputType.numberWithOptions(decimal: true)),
+                      ZInput(controller: a.amount, hint: '₦', money: true),
                       ZSelect(
                         value: a.kind[0],
                         title: 'Kind',
