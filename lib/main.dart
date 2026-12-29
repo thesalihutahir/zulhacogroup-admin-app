@@ -56,7 +56,7 @@ class _Gate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final api = ApiScope.of(context);
-    if (api.minBuild > 0 && appBuild > 0 && appBuild < api.minBuild) return const UpdateNeeded({super.key});
+    if (api.minBuild > 0 && appBuild > 0 && appBuild < api.minBuild) return const UpdateNeeded();
     final screen = switch (api.state) {
       AuthState.loading => const Scaffold(body: Center(child: CircularProgressIndicator())),
       AuthState.signedOut => const LoginScreen(),
