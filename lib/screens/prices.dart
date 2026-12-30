@@ -7,6 +7,7 @@ import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/forms.dart';
 import '../ui/kit.dart';
+import '../ui/pictures.dart';
 import '../ui/rows.dart';
 import 'money_parts.dart' show AmountBox;
 import 'page.dart';
@@ -105,6 +106,9 @@ class _PriceItemPageState extends State<PriceItemPage> {
   final _name = TextEditingController(), _cost = TextEditingController();
   final List<_Row> _prices = [], _extras = [];
   String _division = '', _sold = 'number', _error = '';
+  String _group = '';
+  List<String> _pictures = [];
+  bool _sending = false;
   bool _online = true, _table = false, _ready = false, _dirty = false, _busy = false;
 
   bool get _new => widget.id == 'new';
@@ -135,6 +139,8 @@ class _PriceItemPageState extends State<PriceItemPage> {
       _sold = '${it['sold'] ?? 'number'}';
       _cost.text = moneyText(it['cost']);
       _online = it['online'] != false;
+      _group = '${it['group'] ?? ''}';
+      _pictures = List<String>.from(it['images'] ?? const []);
       _prices.addAll([for (final p in List<Map>.from(it['prices'] ?? const [])) _row(p['from'], p['each'])]);
       _extras.addAll([for (final o in List<Map>.from(it['options'] ?? const [])) _row(o['label'], o['price'])]);
     }
@@ -162,7 +168,13 @@ class _PriceItemPageState extends State<PriceItemPage> {
     return ((x * 100).round() / 100 / step - 1e-9).ceil() * step;
   }
 
-  Future<void> _save() async {
+  /// The website pages an item of this division can show on. None on a website from before January 2027.
+  List<Map> _groups(Map d) => List<Map>.from((d['groups'] as Map?)?[_division] ?? const []);
+
+  Future<void> _save(Map d) async {
+    if (_online && _groups(d).isNotEmpty && !_groups(d).any((g) => g['slug'] == _group)) {
+      return toast(context, 'Choose where customers find it on the website.', error: true);
+    }
     setState(() => (_busy = true, _error = ''));
     try {
       await ApiScope.read(context).post('/api/admin/pricing', {
@@ -176,6 +188,7 @@ class _PriceItemPageState extends State<PriceItemPage> {
           'prices': [for (final (a, b) in _prices) {'from': a.text, 'each': b.text}],
           'options': [for (final (a, b) in _extras) {'label': a.text, 'price': b.text}],
           'online': _online,
+          if (d['groups'] != null) ...{'group': _group, 'images': _pictures},
         },
       });
       if (!mounted) return;
@@ -227,15 +240,43 @@ class _PriceItemPageState extends State<PriceItemPage> {
               SoftFields(child: ZCard(child: _form(context, d))),
               ZCard(
                 padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-                child: Row(children: [
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('Customers can order this online', style: T.base.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: C.of(context).fg)),
-                      Text('Shows on the request form', style: T.sm.copyWith(fontSize: 13, color: C.of(context).muted)),
+                      Text('Shows on the website with an order button', style: T.sm.copyWith(fontSize: 13, color: C.of(context).muted)),
                     ]),
                   ),
                   const SizedBox(width: 12),
                   Semantics(label: 'Customers can order this online', child: ZSwitch(value: _online, onChanged: (v) => _set(() => _online = v))),
+                ]),
+                  if (_online && _groups(d).isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    SoftFields(
+                      child: Field(
+                        label: 'Where customers find it',
+                        child: ZSelect(
+                          value: _group,
+                          title: 'Where customers find it',
+                          placeholder: 'Choose a page',
+                          options: [for (final g in _groups(d)) (value: '${g['slug']}', label: '${g['title']}')],
+                          onChanged: (v) => _set(() => _group = v),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    PicturePicker(
+                      label: 'Sample pictures',
+                      hint: 'The first one shows on the website’s card.',
+                      folder: 'products',
+                      value: _pictures,
+                      onChanged: (v) => _set(() => _pictures = v),
+                      onBusy: (v) => setState(() => _sending = v),
+                    ),
+                    const SizedBox(height: 4),
+                  ],
                 ]),
               ),
               if (!_new) const Hint('Old quotes keep their old price.'),
@@ -245,7 +286,7 @@ class _PriceItemPageState extends State<PriceItemPage> {
           foot: (context, d, _) {
             final it = List<Map>.from(d['items'] ?? const []).where((x) => x['id'] == widget.id).firstOrNull;
             if (_new || (it != null && _mayEdit(d, '${it['division']}'))) {
-              return FootBar([ZButton(_new ? 'Save' : 'Save price', block: true, loading: _busy, onPressed: _busy ? null : _save)]);
+              return FootBar([ZButton(_new ? 'Save' : 'Save price', block: true, loading: _busy, onPressed: _busy || _sending ? null : () => _save(d))]);
             }
             if (it == null || !ApiScope.read(context).can('requests:create')) return null;
             return FootBar([

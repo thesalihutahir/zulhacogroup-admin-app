@@ -24,6 +24,7 @@ import 'money.dart';
 import 'new_job.dart';
 import 'customers.dart';
 import 'settings.dart';
+import 'site_pictures.dart';
 import 'hand_over.dart';
 import 'payroll.dart';
 import 'paystack.dart';
@@ -114,6 +115,7 @@ Widget pageFor(String href) {
   if (path == '/admin/settings/rules') return const RuleSettingsPage();
   if (settingsLists.any((l) => l.$1 == path)) return SettingsListPage(path: path);
   if (path == '/admin/settings/divisions') return const RequestFormPage();
+  if (path == '/admin/settings/pictures') return const SitePicturesPage();
   if (path == '/admin/activity') return const ActivityPage();
   if (path == '/admin/system') return const SystemPage();
   if (path == '/admin/governance') return GovernancePage(tab: q['tab']);
