@@ -65,6 +65,57 @@ void main() {
     expect(find.text('New item'), findsOneWidget);
   });
 
+  testWidgets('an online item needs its website page; its pictures can be put in order and removed', (t) async {
+    final items = [
+      for (final i in List<Map>.from(ownPrices['items'] as List)) i['id'] == 'a5' ? {...i, 'images': ['https://x/1.jpg', 'https://x/2.jpg']} : i,
+    ];
+    await openApp(t, '/admin/pricing?item=a5', over: {
+      ..._own,
+      '/api/app/pricing': {
+        ...ownPrices,
+        'items': items,
+        'groups': {
+          'prints': [{'slug': 'printed-materials', 'title': 'Printed materials'}, {'slug': 'packaging', 'title': 'Packaging'}],
+        },
+      },
+    });
+    t.view.physicalSize = const Size(360 * 3, 1500 * 3); // the whole form in view
+    await t.pumpAndSettle();
+    await tapOn(t, find.text('Save price'));
+    expect(find.text('Choose where customers find it on the website.'), findsOneWidget);
+    expect(posts, isEmpty);
+    await tapOn(t, find.text('Choose a page'));
+    await tapOn(t, find.text('Printed materials'));
+    await tapOn(t, find.bySemanticsLabel('Make picture 2 the first'));
+    await tapOn(t, find.text('Save price'));
+    expect((_saved()['item'] as Map)['group'], 'printed-materials');
+    expect((_saved()['item'] as Map)['images'], ['https://x/2.jpg', 'https://x/1.jpg']);
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('home page pictures: a replaced one can be put back', (t) async {
+    await openApp(t, '/admin/settings/pictures', over: {
+      '/api/app/site-pictures': {
+        'pages': [
+          {
+            'title': 'Zulhaco Prints home page',
+            'pictures': [
+              {'id': 'prints-1', 'src': 'https://x/1.jpg', 'alt': 'Bags', 'own': false},
+              {'id': 'prints-2', 'src': 'https://x/2.jpg', 'alt': 'Work', 'own': true},
+              {'id': 'prints-3', 'src': 'https://x/3.jpg', 'alt': 'Pens', 'own': false},
+            ],
+          },
+        ],
+      },
+      'POST /api/admin/site-pictures': {'ok': true},
+    });
+    expect(find.text('Picture 1, the large one'), findsOneWidget);
+    await tapOn(t, find.text('Put the first one back'));
+    expect(posts.last.$1, '/api/admin/site-pictures');
+    expect(posts.last.$2, {'id': 'prints-2', 'url': null});
+    await t.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('going back with something typed asks first; removing asks too', (t) async {
     await openApp(t, '/admin/pricing', over: _own);
     await tapOn(t, find.text('A5 flyer, both sides'));
