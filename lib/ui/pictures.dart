@@ -65,9 +65,10 @@ class WebPicture extends StatelessWidget {
 /// Up to [max] pictures in a row of squares, with one square to add more. The first is the main one; tap another to
 /// make it first.
 class PicturePicker extends StatefulWidget {
-  const PicturePicker({super.key, required this.label, this.hint, required this.folder, this.max = 4, required this.value, required this.onChanged, this.onBusy});
+  const PicturePicker({super.key, required this.label, this.hint, required this.folder, this.max = 4, this.cover, required this.value, required this.onChanged, this.onBusy});
   final String label, folder;
   final String? hint;
+  final String? cover; // a word on the first picture, such as "Cover"
   final int max;
   final List<String> value;
   final ValueChanged<List<String>> onChanged;
@@ -125,6 +126,18 @@ class _PicturePickerState extends State<PicturePicker> {
                   child: GestureDetector(onTap: i == 0 ? null : () => widget.onChanged([u, ...v.where((x) => x != u)]), child: WebPicture(u)),
                 ),
               ),
+              if (widget.cover != null && i == 0)
+                Positioned(
+                  left: 6,
+                  bottom: 6,
+                  child: IgnorePointer(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(color: c.band, borderRadius: BorderRadius.circular(999)),
+                      child: Text(widget.cover!, style: T.sm.copyWith(fontSize: 12, fontWeight: FontWeight.w600, color: c.onBand)),
+                    ),
+                  ),
+                ),
               Positioned(
                 right: 0,
                 top: 0,
