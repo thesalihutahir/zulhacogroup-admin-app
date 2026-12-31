@@ -220,6 +220,26 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('a quote starts from what the customer picked, with their extras', (t) async {
+    await openApp(t, '/admin/jobs/requestJob', over: {
+      'POST /api/admin/quotes': {'ok': true},
+      '/api/app/requests/requestJob': {
+        ...(flowData['/api/app/requests/requestJob']! as Map).cast<String, dynamic>(),
+        'canCreateQuote': true,
+        'priceList': [{'id': 'wed', 'name': 'Wedding card', 'sold': 'number', 'minQty': 50, 'options': [{'label': 'Foil paper', 'price': 50}, {'label': 'Hard cover', 'price': 150}]}],
+        'asked': {'description': 'Wedding card, Hard cover', 'qty': 200, 'unitPrice': 550, 'listUnitPrice': 550, 'floorUnitPrice': 400, 'priceItemId': 'wed', 'options': [1], 'urgent': false, 'size': null},
+      },
+    });
+    t.view.physicalSize = const Size(360 * 3, 2400 * 3);
+    await t.pumpAndSettle();
+    expect(find.text('With Hard cover'), findsOneWidget);
+    expect(find.text('₦110,000'), findsOneWidget);
+    await tapOn(t, find.text('Send quote'));
+    final item = (posts.lastWhere((p) => p.$1 == '/api/admin/quotes').$2['items'] as List).single as Map;
+    expect((item['priceItemId'], item['qty'], item['unitPrice'], '${item['options']}'), ('wed', 200, 550, '[1]'));
+    await t.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('large text and dark still fit', (t) async {
     for (final href in ['/admin/pricing', '/admin/pricing?item=a5', '/admin/pricing?item=new', '/admin/pricing/rules']) {
       await openApp(t, href, over: _own, scale: 1.5, b: Brightness.dark);

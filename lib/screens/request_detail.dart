@@ -187,8 +187,10 @@ class _QuoteEditorState extends State<QuoteEditor> {
   static num _num(String v) => num.tryParse(v.replaceAll(',', '')) ?? 0;
   static String _s(dynamic v) => v == null ? '' : (v is num && v == v.roundToDouble() ? '${v.round()}' : '$v');
 
+  /// What the customer picked, priced by the website with their extras (askedLine in request-form.js). Without it,
   /// "300 wedding cards" → 300 of "wedding cards": what they asked for starts the first price.
   _Line _first() {
+    if (widget.d['asked'] case final Map asked) return _newLine(asked);
     final what = '${(widget.d['job'] as Map?)?['what'] ?? ''}'.trim();
     if (List.from(widget.d['quotes'] ?? const []).isNotEmpty || what.isEmpty) return _newLine();
     final m = RegExp(r'^([\d,]+)\s+(.+)$').firstMatch(what);
@@ -240,6 +242,17 @@ class _QuoteEditorState extends State<QuoteEditor> {
         if (mounted) toast(context, '$e', error: true);
       }
     });
+  }
+
+  /// "With Foil paper, urgent (under 48 hours)": what a line's price counts besides the item itself.
+  String? _withExtras(Map extra) {
+    final own = List<Map>.from(_list.where((x) => x['id'] == extra['priceItemId']).firstOrNull?['options'] ?? const []);
+    final all = [
+      for (final i in List.from(extra['options'] ?? const []))
+        if (i is int && i < own.length) '${own[i]['label']}',
+      if (extra['urgent'] == true) 'urgent (under 48 hours)',
+    ];
+    return all.isEmpty ? null : 'With ${all.join(', ')}';
   }
 
   bool _bySize(String id) => _list.any((x) => x['id'] == id && x['sold'] == 'size');
@@ -480,6 +493,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
       if (list.isNotEmpty && !design) ...[
         Field(
           label: i > 0 ? 'Next item' : 'Item',
+          hint: _withExtras(l.extra),
           child: ZSelect(
             value: id.isEmpty ? _other : id,
             title: 'Item',
