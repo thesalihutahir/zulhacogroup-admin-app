@@ -299,7 +299,7 @@ class _TestData extends StatefulWidget {
 
 class _TestDataState extends State<_TestData> {
   final _confirm = TextEditingController();
-  String? _mode; // 'clear' | 'golive'
+  String? _mode; // 'clear'
   bool _busy = false;
 
   @override
@@ -344,7 +344,7 @@ class _TestDataState extends State<_TestData> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'The site is live. Test data was cleared and is switched off for good.',
+                'The site is live. Test data is switched off for good.',
                 style: T.base.copyWith(color: c.fg),
               ),
             ),
@@ -352,7 +352,7 @@ class _TestDataState extends State<_TestData> {
         ),
       );
     }
-    final word = _mode == 'golive' ? 'GO LIVE' : 'CLEAR';
+    const word = 'CLEAR';
     final (dbg, dfg) = toneColorsOf(context, 'danger');
     final (wbg, wfg) = toneColorsOf(context, 'warning');
     return Panel(
@@ -503,14 +503,6 @@ class _TestDataState extends State<_TestData> {
                       ? null
                       : () => setState(() => _mode = 'clear'),
                 ),
-                ZButton(
-                  'Clear and go live',
-                  icon: 'flag',
-                  variant: BtnVariant.danger,
-                  onPressed: _busy || blocked.isNotEmpty
-                      ? null
-                      : () => setState(() => _mode = 'golive'),
-                ),
               ],
             )
           else
@@ -525,9 +517,8 @@ class _TestDataState extends State<_TestData> {
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: _mode == 'golive'
-                            ? 'This deletes the records and accounts above and then switches test data off on this site for good. It cannot be undone. '
-                            : 'This deletes the records and accounts above. It cannot be undone; you can add fresh test data afterwards. ',
+                        text:
+                            'This deletes the records and accounts above. It cannot be undone; you can add fresh test data afterwards. ',
                       ),
                       const TextSpan(text: 'Type '),
                       TextSpan(
@@ -545,9 +536,7 @@ class _TestDataState extends State<_TestData> {
                   runSpacing: 8,
                   children: [
                     ZButton(
-                      _mode == 'golive'
-                          ? 'Clear and go live'
-                          : 'Clear test data',
+                      'Clear test data',
                       variant: BtnVariant.danger,
                       loading: _busy,
                       onPressed:
@@ -555,9 +544,7 @@ class _TestDataState extends State<_TestData> {
                           ? null
                           : () => _run(
                               {'action': _mode, 'confirm': _confirm.text},
-                              _mode == 'golive'
-                                  ? 'Cleared. The site is live.'
-                                  : 'Test data cleared.',
+                              'Test data cleared.',
                             ),
                     ),
                     ZButton(
@@ -574,6 +561,11 @@ class _TestDataState extends State<_TestData> {
                 ),
               ], 12),
             ),
+          const SizedBox(height: 12),
+          Text(
+            'To delete every record on the day you go live, use Start fresh on the website, under System health.',
+            style: T.sm.copyWith(color: c.muted),
+          ),
         ],
       ),
     );

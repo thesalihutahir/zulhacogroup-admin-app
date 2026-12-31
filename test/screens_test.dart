@@ -532,11 +532,11 @@ void main() {
     await t.scrollUntilVisible(find.text('Session signing key'), 300, scrollable: _vertical());
     await t.pumpAndSettle();
     expect(find.text('Set'), findsWidgets);
-    await t.scrollUntilVisible(find.text('Clear and go live'), 300, scrollable: _vertical());
+    await t.scrollUntilVisible(find.text('Clear test data'), 300, scrollable: _vertical());
     await t.pumpAndSettle();
-    await t.tap(find.text('Clear and go live'));
+    await t.tap(find.text('Clear test data'));
     await t.pumpAndSettle();
-    expect(find.textContaining('switches test data off on this site for good'), findsOneWidget);
+    expect(find.textContaining('you can add fresh test data afterwards'), findsOneWidget);
   });
 
   testWidgets('Job label and payslip', (t) async {
