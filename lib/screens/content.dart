@@ -7,6 +7,7 @@ import '../ui/forms.dart';
 import '../ui/kit.dart';
 import 'page.dart';
 import 'router.dart';
+import 'work_done.dart';
 
 /// /admin/content/{type}: the website's services, portfolio, insights or FAQs.
 class ContentListPage extends StatelessWidget {
@@ -18,6 +19,8 @@ class ContentListPage extends StatelessWidget {
         load: (ctx) async => Map<String, dynamic>.from(await ApiScope.read(ctx).get('/api/app/content/$type') as Map),
         builder: (context, d, reload) {
           final rows = List<Map>.from(d['rows'] ?? const []);
+          // Finished work has its own page, once the website sends its pictures.
+          if (type == 'portfolio' && (rows.isEmpty || rows.first['world'] != null)) return [WorkDoneList(d: d, reload: reload)];
           Future<void> open(String id) async {
             await openHref(context, '/admin/content/$type/$id');
             await reload();
@@ -62,7 +65,9 @@ class ContentEditPage extends StatelessWidget {
         path: '/admin/content/$type/$id',
         gap: 16,
         load: (ctx) async => Map<String, dynamic>.from(await ApiScope.read(ctx).get('/api/app/content/$type/$id') as Map),
-        builder: (context, d, _) => [
+        builder: (context, d, _) => d['work'] is Map
+            ? [PageHeader(title: id == 'new' ? 'Add finished work' : 'Edit work'), WorkDoneForm(id: id, w: d['work'] as Map)]
+            : [
           PageHeader(title: id == 'new' ? 'New ${'${d['label']}'.toLowerCase()} item' : 'Edit', sub: '${d['label']}'),
           ContentForm(type: type, id: id, d: d),
         ],
