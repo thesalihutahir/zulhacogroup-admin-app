@@ -208,7 +208,7 @@ class _CodeScreenState extends State<CodeScreen> {
                     _rec = !_rec;
                     _code.clear();
                   })),
-          QuietButton('Sign out', onTap: () => ApiScope.read(context).signOut()),
+          QuietButton('Sign out', onTap: () => askSignOut(context)),
         ]),
       ]),
     );
@@ -231,7 +231,7 @@ class EnrollScreen extends StatelessWidget {
             child: Row(children: [
               const ZLogo(height: 32),
               const Spacer(),
-              QuietButton('Sign out', onTap: () => ApiScope.read(context).signOut()),
+              QuietButton('Sign out', onTap: () => askSignOut(context)),
             ]),
           ),
           const Expanded(child: Material(type: MaterialType.transparency, child: SecurityPage())),

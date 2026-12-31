@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zulhaco_admin/main.dart';
 import 'package:zulhaco_admin/screens/router.dart';
 import 'package:zulhaco_admin/screens/shell.dart';
 import 'package:zulhaco_admin/ui/kit.dart';
@@ -69,6 +70,24 @@ void main() {
     shellNav.currentState!.pop();
     await t.pumpAndSettle();
     expect(menu().current, 'customers');
+  });
+
+  testWidgets('Sign out asks first, and staying keeps the person signed in', (t) async {
+    await openApp(t, '/admin', over: _over);
+    final api = ApiScope.read(t.element(find.byType(Shell)));
+    var left = 0;
+    api.beforeSignOut = () async => left++;
+    await _lit(t);
+    await _pick(t, 'out');
+    expect(find.text('Sign out?'), findsOneWidget);
+    await t.tap(find.text('Stay signed in'));
+    await t.pumpAndSettle();
+    expect(left, 0);
+    expect(find.byType(Shell), findsOneWidget);
+    await _pick(t, 'out');
+    await t.tap(find.widgetWithText(ZButton, 'Sign out'));
+    await t.pumpAndSettle();
+    expect(left, 1);
   });
 
   testWidgets('every position shows under the greeting, clear of the page', (t) async {

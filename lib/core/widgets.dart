@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../main.dart';
+import '../ui/forms.dart';
 import '../ui/kit.dart';
 
 final List<OverlayEntry> _toasts = [];
@@ -85,6 +87,18 @@ Future<bool> act(BuildContext context, Future<void> Function() fn, {String? done
   } catch (e) {
     if (context.mounted) toast(context, e.toString(), error: true);
     return false;
+  }
+}
+
+/// Signing out always asks first (founders, 31 Dec 2026), as on the website.
+Future<void> askSignOut(BuildContext context) async {
+  final api = ApiScope.read(context);
+  if (await confirmSheet(context,
+      title: 'Sign out?',
+      message: 'You will need to sign in again to use the app on this phone.',
+      confirmLabel: 'Sign out',
+      cancelLabel: 'Stay signed in')) {
+    await api.signOut();
   }
 }
 

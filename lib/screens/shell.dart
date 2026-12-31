@@ -7,6 +7,7 @@ import '../core/api.dart';
 import '../core/live.dart';
 import '../core/push.dart';
 import '../core/sound.dart';
+import '../core/widgets.dart';
 import '../main.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
@@ -174,7 +175,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                       _to(false);
                       openHref(context, href, tab: true);
                     },
-                    onSignOut: api.signOut,
+                    onSignOut: () => askSignOut(context),
                   ),
                 ),
               ),
